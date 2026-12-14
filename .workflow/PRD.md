@@ -6,6 +6,18 @@ Fonte: `PROJECT.md` e l'handoff tecnico di Fluently del 14 dicembre 2026. Il cod
 
 Chi impara Python da solo non sa a che livello è, non sa cosa studiare dopo e riceve correzioni o troppo tardi (corsi video) o senza spiegazione (judge online) o con la soluzione già pronta (chatbot). Manca un percorso che misuri, guidi e corregga in modo oggettivo, in italiano.
 
+## Principio guida: semplice e lineare, con contesto
+
+Decisioni di Luca (14 dicembre 2026): l'apprendimento deve essere semplice, lineare e mai tedioso, ma non scarno (scelta la "variante A", con il tutor a scomparsa).
+
+- **Struttura**: livello (P1–P5) → moduli (4–6 lezioni più un mini-progetto) → lezione di circa 10 minuti → passi. Esame alla fine del livello.
+- **Lezione sempre uguale**: il concetto (con un esempio da eseguire), poi 3 esercizi che salgono di difficoltà, poi una verifica. Ripasso di 2 minuti a inizio sessione.
+- **Percorso lineare ma visibile**: Oggi mostra "Continua la lezione" in grande, la barra dei moduli del livello e la mappa del modulo corrente con le lezioni fatte, quella di oggi e le prossime. La pagina Percorso permette di tornare indietro.
+- **Lezione in tre colonne su desktop**: a sinistra lo schema della lezione e il riassunto del concetto, al centro la consegna, a destra editor, feedback in una frase ed elenco compatto dei test. Su telefono è tutto in colonna.
+- **Tutor a scomparsa**: un pulsante "Tutor" nell'intestazione apre un pannello laterale con aiuti graduali (al massimo 3) e domande libere, e lo richiude.
+- **Feedback in una frase** in italiano semplice; il messaggio originale di Python è chiuso, a un clic.
+- **Gamification leggera**: obiettivo settimanale e settimane di fila, nient'altro.
+
 ## Solution overview
 
 Un'app web Next.js 16 in un monorepo (template di Fluently) con:
@@ -29,35 +41,35 @@ Un'app web Next.js 16 in un monorepo (template di Fluently) con:
 ## User stories
 
 ### Accesso
-- Come nuovo utente voglio registrarmi con un codice via email, senza password, così inizio in un minuto.
-- Come utente voglio accedere con una passkey, così non devo ricordare niente.
-- Come admin voglio invitare chi entra in beta, così controllo chi entra e quanto costa.
+- **US-1** Come nuovo utente voglio registrarmi con un codice via email, senza password, così inizio in un minuto.
+- **US-2** Come utente voglio accedere con una passkey, così non devo ricordare niente.
+- **US-3** Come admin voglio invitare chi entra in beta, così controllo chi entra e quanto costa.
 
 ### Test d'ingresso
-- Come principiante voglio un test che si adatti alle mie risposte, così non perdo tempo su domande troppo facili o impossibili.
-- Come utente voglio vedere un livello complessivo e uno per abilità, presentati come stima, così so dove sono forte e dove no.
-- Come utente voglio poter ripetere il test, così misuro i progressi.
+- **US-4** Come principiante voglio un test che si adatti alle mie risposte, così non perdo tempo su domande troppo facili o impossibili.
+- **US-5** Come utente voglio vedere un livello complessivo e uno per abilità, presentati come stima, così so dove sono forte e dove no.
+- **US-6** Come utente voglio poter ripetere il test, così misuro i progressi.
 
 ### Pratica quotidiana
-- Come studente voglio una sessione di 10–15 minuti già scelta per me, così so cosa fare oggi.
-- Come studente voglio scrivere codice in un editor e vedere subito quali test passano e quali no, così capisco cosa sbaglio.
-- Come studente voglio che un traceback mi venga spiegato nella mia lingua, così imparo dall'errore.
-- Come studente voglio suggerimenti graduati (prima un indizio, poi un indizio più forte), mai la soluzione intera, così il lavoro resta mio.
-- Come studente voglio ripassare concetti e snippet al momento giusto, così non li dimentico.
-- Come studente voglio un riepilogo degli errori a fine sessione, così vedo cosa migliorare.
+- **US-7** Come studente voglio una sessione di 10–15 minuti già scelta per me, così so cosa fare oggi.
+- **US-8** Come studente voglio scrivere codice in un editor e vedere subito quali test passano e quali no, così capisco cosa sbaglio.
+- **US-9** Come studente voglio che un traceback mi venga spiegato nella mia lingua, così imparo dall'errore.
+- **US-10** Come studente voglio suggerimenti graduati (prima un indizio, poi un indizio più forte), mai la soluzione intera, così il lavoro resta mio.
+- **US-11** Come studente voglio ripassare concetti e snippet al momento giusto, così non li dimentico.
+- **US-12** Come studente voglio un riepilogo degli errori a fine sessione, così vedo cosa migliorare.
 
 ### Esami
-- Come studente voglio sapere quando sono pronto per l'esame, così non lo tento troppo presto.
-- Come studente voglio un esame con regole chiare e fisse, così il livello che ottengo vale qualcosa.
-- Come studente non promosso voglio sapere cosa mi manca, così il percorso si aggiorna su quello.
+- **US-13** Come studente voglio sapere quando sono pronto per l'esame, così non lo tento troppo presto.
+- **US-14** Come studente voglio un esame con regole chiare e fisse, così il livello che ottengo vale qualcosa.
+- **US-15** Come studente non promosso voglio sapere cosa mi manca, così il percorso si aggiorna su quello.
 
 ### Contenuti e admin
-- Come author voglio scrivere esercizi con test nascosti e vedere la soluzione di riferimento eseguita contro i test, così pubblico solo item corretti.
-- Come admin voglio vedere la spesa AI per giorno e per funzione, così resto nel budget.
+- **US-16** Come author voglio scrivere esercizi con test nascosti e vedere la soluzione di riferimento eseguita contro i test, così pubblico solo item corretti.
+- **US-17** Come admin voglio vedere la spesa AI per giorno e per funzione, così resto nel budget.
 
 ### Account
-- Come utente voglio esportare i miei dati e cancellare l'account, così controllo cosa resta.
-- Come utente voglio disdire con un clic, mantenendo l'accesso fino alla fine del periodo pagato.
+- **US-18** Come utente voglio esportare i miei dati e cancellare l'account, così controllo cosa resta.
+- **US-19** Come utente in beta voglio vedere che il mio accesso è gratuito e fino a quando, senza pagine di pagamento, così so cosa aspettarmi. (Dopo la beta: disdetta con un clic, accesso fino alla fine del periodo pagato.)
 
 ## Tipi di item
 

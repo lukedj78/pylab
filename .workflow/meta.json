@@ -2,8 +2,8 @@
   "project_slug": "pylab",
   "project_name": "PyLab",
   "created_at": "2026-12-14T08:35:46Z",
-  "updated_at": "2026-12-14T08:46:29Z",
-  "phase": "prd_drafted",
+  "updated_at": "2026-12-14T10:10:54Z",
+  "phase": "design_extracted",
   "contract_version": 1,
   "stack": {
     "framework": null,
@@ -58,11 +58,113 @@
       ],
       "phase_before": "prd_drafted",
       "phase_after": null
+    },
+    {
+      "skill": "url-to-design-md",
+      "ran_at": "2026-12-14T08:50:50Z",
+      "inputs": {
+        "reference": "Refero Styles: Val Town (daylight IDE)",
+        "url": "https://styles.refero.design/style/4d0a5051-1c4c-4338-8406-2babdc97915c",
+        "shortlist": "Val Town, Upstash, Syllabus, MotherDuck, Quizlet, Replit, Fingerprint, Hugging Face, Deno, Google for Education"
+      },
+      "outputs": [
+        "DESIGN.md"
+      ],
+      "phase_before": "prd_drafted",
+      "phase_after": "design_extracted"
+    },
+    {
+      "skill": "wireframe-canvas",
+      "ran_at": "2026-12-14T09:00:06Z",
+      "inputs": {
+        "area": "C",
+        "artboards": 17,
+        "canvas": "https://claude.ai/artifact/AG7gU8PiBnAdwAEhJcR4iT"
+      },
+      "outputs": [
+        "docs/wireframes/screen-inventory.md",
+        "docs/wireframes/png/"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": null
+    },
+    {
+      "skill": "wireframe-canvas",
+      "ran_at": "2026-12-14T09:09:16Z",
+      "inputs": {
+        "area": "C",
+        "artboards": 17,
+        "variant": "A, tutor drawer"
+      },
+      "outputs": [
+        "docs/wireframes/png/"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": null
+    },
+    {
+      "skill": "wireframe-canvas",
+      "ran_at": "2026-12-14T09:49:46Z",
+      "inputs": {
+        "prd": ".workflow/PRD.md",
+        "inventory": "docs/wireframes/screen-inventory.md",
+        "areas": "A,B,D,E,F,I,X",
+        "canvas": "https://claude.ai/artifact/AG7gU8PiBnAdwAEhJcR4iT"
+      },
+      "outputs": [
+        "docs/wireframes/png"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": "design_extracted"
+    },
+    {
+      "skill": "wireframe-canvas",
+      "ran_at": "2026-12-14T10:01:50Z",
+      "inputs": {
+        "canvas": "https://claude.ai/artifact/AG7gU8PiBnAdwAEhJcR4iT",
+        "added": "skeletons, empty states, X3-X7 system pages, form fields in design system",
+        "approval": "Luca: ok vanno bene"
+      },
+      "outputs": [
+        "docs/wireframes/png",
+        "docs/wireframes/screen-inventory.md"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": null
+    },
+    {
+      "skill": "prd-to-tasks",
+      "ran_at": "2026-12-14T10:05:15Z",
+      "inputs": {
+        "prd": ".workflow/PRD.md"
+      },
+      "outputs": [
+        "tasks.md"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": "design_extracted",
+      "phase_requested": "tasks_split"
+    },
+    {
+      "skill": "scrum",
+      "ran_at": "2026-12-14T10:10:54Z",
+      "inputs": {
+        "action": "setup",
+        "repo": "lukedj78/pylab",
+        "issues": "#5-#40",
+        "milestones": "1-4",
+        "capacity": 40
+      },
+      "outputs": [
+        ".workflow/sprints.md"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": null
     }
   ],
   "meta_digest": {
-    "sha256": "0ee790c5c6f7dec2",
-    "checked_phase": "prd_drafted"
+    "sha256": "427db1cd9c74cf7e",
+    "checked_phase": "design_extracted"
   },
   "inventory": {
     "verdict": "adapts",
@@ -86,15 +188,120 @@
       "produced_at": "2026-12-14T08:41:52Z"
     },
     ".workflow/PRD.md": {
-      "sha256": "b5b1e4d3a65994c50f8001c75661bbbed071791908ca0649eb93e7373f52255e",
+      "sha256": "af09854f9fc74665372f67763df1ee5f32fa20820fe4b3366a475995b4d228b6",
       "produced_by": "prd-from-idea",
-      "produced_at": "2026-12-14T08:46:29Z",
+      "produced_at": "2026-12-14T09:09:16Z"
+    },
+    ".workflow/DESIGN.md": {
+      "sha256": "bb99f281ca3c1e9ecd6d7d4168f8050980b64544f9e475db216365c5c74e108f",
+      "produced_by": "url-to-design-md",
+      "produced_at": "2026-12-14T09:09:16Z"
+    },
+    "docs/wireframes/screen-inventory.md": {
+      "sha256": "ba18276e1ad600b949e5042a97e7cde479564aaba704b54d60aae9292030144c",
+      "produced_by": "wireframe-canvas",
+      "produced_at": "2026-12-14T10:01:49Z",
       "derived_from": [
         {
-          "path": ".workflow/PROJECT.md",
-          "sha256": "01fd162c981e83970eb8f80f18607b1026caa63da5ee8cbe458e9b3b7aed3afd"
+          "path": ".workflow/PRD.md",
+          "sha256": "af09854f9fc74665372f67763df1ee5f32fa20820fe4b3366a475995b4d228b6"
+        }
+      ]
+    },
+    ".workflow/tasks.md": {
+      "sha256": "28e48f9bdc92611047bf7c334442261ab289f95cfcaa05ffa868ac34a0ecb5ab",
+      "produced_by": "prd-to-tasks",
+      "produced_at": "2026-12-14T10:05:15Z",
+      "derived_from": [
+        {
+          "path": ".workflow/PRD.md",
+          "sha256": "af09854f9fc74665372f67763df1ee5f32fa20820fe4b3366a475995b4d228b6"
+        },
+        {
+          "path": "docs/wireframes/screen-inventory.md",
+          "sha256": "ba18276e1ad600b949e5042a97e7cde479564aaba704b54d60aae9292030144c"
         }
       ]
     }
+  },
+  "wireframes": {
+    "canvas_url": "https://claude.ai/artifact/AG7gU8PiBnAdwAEhJcR4iT",
+    "inventory": "docs/wireframes/screen-inventory.md",
+    "screens": 34,
+    "artboards": 68,
+    "approved_at": "2026-12-14T10:01:45Z",
+    "approved_by_user": true,
+    "approval_quote": "ok vanno bene ma considera se servono altre schermate considera gli empty state i loader con skeleton che rappresentano la pagina e le pagine di sistema es 404 500 ecc",
+    "argument": {
+      "skipped": "Beta solo su invito: la landing non deve convincere nessuno, spiega solo come entrare."
+    },
+    "screenshots_posted_at": null
+  },
+  "tracker": {
+    "provider": "github",
+    "issue_map": {
+      "fb93715b3407": "#5",
+      "c536ea5a730a": "#6",
+      "c48f0115b999": "#7",
+      "aa2d5cbbf5a5": "#8",
+      "74ed9ab55f11": "#9",
+      "14347a0d71b9": "#10",
+      "69ab3ae7db9c": "#11",
+      "680a39d6b467": "#12",
+      "506304e22a81": "#13",
+      "48b8debd6b9a": "#14",
+      "a274335f5cc8": "#15",
+      "de470a2730e4": "#16",
+      "587d9d766b97": "#17",
+      "d8f2a2d3a617": "#18",
+      "9a4cdf50642a": "#19",
+      "b2bc62b7ed65": "#20",
+      "24369376896c": "#21",
+      "e47e9fbe1f2c": "#22",
+      "2d780d1c9c55": "#23",
+      "2fb4b12c8ace": "#24",
+      "f9dfb29cbe9f": "#25",
+      "593dcca98d65": "#26",
+      "20fafbb3db17": "#27",
+      "c40bd063b400": "#28",
+      "ac7b52b42da8": "#29",
+      "78d760d207ba": "#30",
+      "4c93757ec081": "#31",
+      "a26b2c1884e6": "#32",
+      "7ecb47ef490b": "#33",
+      "6e943b3046dd": "#34",
+      "6f7fe16176df": "#35",
+      "45761c53621f": "#36",
+      "3c533030603f": "#37",
+      "bd8eb2ae0248": "#38",
+      "717da30a6b81": "#39",
+      "2568643785f4": "#40"
+    },
+    "last_synced_at": "2026-12-14T10:07:50Z",
+    "project": {
+      "repo": "lukedj78/pylab"
+    },
+    "url": "https://github.com/lukedj78/pylab"
+  },
+  "scrum": {
+    "cadence_weeks": 2,
+    "estimate_scale": "fibonacci",
+    "velocity_target": null,
+    "states": {
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "in_progress": "In Progress",
+      "in_review": "In Review",
+      "done": "Done",
+      "blocked_label": "blocked"
+    },
+    "labels": {},
+    "severity_labels": {
+      "S1": "severity: S1",
+      "S2": "severity: S2",
+      "S3": "severity: S3",
+      "S4": "severity: S4"
+    },
+    "bug_label": "bug"
   }
 }
