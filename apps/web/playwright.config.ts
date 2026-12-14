@@ -10,6 +10,7 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const port = Number(process.env.E2E_PORT ?? 3100);
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54329);
+export const modelPort = Number(process.env.E2E_MODEL_PORT ?? 4798);
 // localhost, not 127.0.0.1: a passkey's relying party is a domain, never an IP address (WebAuthn).
 export const baseURL = `http://localhost:${port}`;
 /** Each email the app would send, one JSON line (lib/email.ts): the tests read the sign-in code here. */
@@ -64,6 +65,13 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
+      command: "node e2e/mock-model.mjs",
+      port: modelPort,
+      env: { E2E_MODEL_PORT: String(modelPort) },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       command: `pnpm start --port ${port} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${port}/en`,
       // Node writes its coverage when the server exits: stop it with SIGTERM and wait for the file.
@@ -94,9 +102,15 @@ export default defineConfig({
         ANALYTICS_PROVIDER: "none",
         CRON_SECRET: "e2e-only-cron-secret",
         DATA_RETENTION_DAYS: "180",
+        // The tutor's model is the mock endpoint (e2e/mock-model.mjs): no provider, no key.
         AI_PROVIDER: "",
         ANTHROPIC_API_KEY: "",
         AI_GATEWAY_API_KEY: "",
+        AI_PROVIDERS_ALLOWED: "openai-compatible",
+        AI_OPENAI_COMPATIBLE_BASE_URL: `http://127.0.0.1:${modelPort}/v1`,
+        AI_OPENAI_COMPATIBLE_API_KEY: "e2e-not-a-key",
+        AI_MODEL_DEFAULT: "openai-compatible:mock-model",
+        AI_CONTEXT_WINDOW_DEFAULT: "128000",
       },
     },
   ],

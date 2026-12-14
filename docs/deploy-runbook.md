@@ -119,7 +119,7 @@ La CI gira su un solo runner (il Mac di Luca), quindi i job si mettono in coda. 
 Soglie di coverage (righe), tutte su `main`:
 
 - unit, per pacchetto (`vitest.config.ts`): logica di livello 95 (branch 85), services 90/75, db 85/72, lib e agent di `apps/web` 70/70;
-- unit + e2e uniti (`scripts/coverage-merge.mjs --min 91`): totale almeno 91%, misurato a 93,7%;
-- e2e da soli (`--min-e2e 63`): almeno 63%, misurato a 65,8% (14 dicembre 2026). Si alzano quando i valori reali salgono, mai per far passare un calo.
+- unit + e2e uniti (`scripts/coverage-merge.mjs --min 92`): totale almeno 92%, misurato a 94,1%;
+- e2e da soli (`--min-e2e 65`): almeno 65%, misurato a 68,2% (14 dicembre 2026). Si alzano quando i valori reali salgono, mai per far passare un calo.
 
 Regola: se `main` diventa rosso, si sistema subito, prima di unire altro. Per ridurre i run completi si raggruppano più PR e si unisce a ondate.

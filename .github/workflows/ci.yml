@@ -76,8 +76,8 @@ jobs:
           name: coverage-report
           path: coverage/
           retention-days: 14
-      # End-to-end in a real browser (apps/web/e2e, playwright.config.ts): a throwaway Postgres in memory, no model
-      # provider, no email provider. `e2e:coverage` builds the app with browser source maps, runs the tests with V8
+      # End-to-end in a real browser (apps/web/e2e, playwright.config.ts): a throwaway Postgres in memory, a mock model
+      # endpoint (e2e/mock-model.mjs) instead of a provider, no email provider. `e2e:coverage` builds the app with browser source maps, runs the tests with V8
       # coverage on (server and browser) and writes apps/web/coverage/e2e. On Luca's Mac the browser stays installed.
       - run: pnpm --filter @pylab/web exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
         if: github.event_name != 'pull_request'
@@ -85,7 +85,7 @@ jobs:
         if: github.event_name != 'pull_request'
       # The unit tests' and the end-to-end tests' coverage together (scripts/coverage-merge.mjs): a line counts when
       # either ran it. The total goes to the job summary and fails the job under its floor.
-      - run: node scripts/coverage-merge.mjs --min 91 --min-e2e 63 --json coverage/merged-summary.json
+      - run: node scripts/coverage-merge.mjs --min 92 --min-e2e 65 --json coverage/merged-summary.json
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}

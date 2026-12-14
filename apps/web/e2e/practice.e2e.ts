@@ -5,7 +5,7 @@ import { signInWithCode } from "./outbox";
 /**
  * The practice track (Sprint 2): Today starts the P1 path, the first lesson runs Python in the browser, closed answers
  * are checked on the server, a failing exercise gets three hints and, after a yes, the solution, and a Python error is
- * explained without a model. The e2e server has no model provider: the hints are the fallback ones.
+ * explained. The e2e server's model is a mock (e2e/mock-model.mjs; tutor.e2e.ts checks what it is asked).
  */
 test.describe
   .serial("Today and the first lesson", () => {
