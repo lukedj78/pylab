@@ -1,0 +1,42 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { normalizeOutput } from "../src/define.ts";
+import type { Construct } from "../src/types.ts";
+
+const HARNESS = fileURLToPath(new URL("./harness.py", import.meta.url));
+
+export interface RunResult {
+  /** Normalized stdout. */
+  readonly stdout: string;
+  /** Last line of the traceback, or null when the program ended normally. */
+  readonly error: string | null;
+  readonly timedOut: boolean;
+}
+
+/** Runs a program the way the sandbox does: 5 s, 1 MB of output, input() prompts not printed. */
+export function runPython(source: string, stdin = ""): RunResult {
+  const result = spawnSync("python3", ["-I", HARNESS, "run", source], {
+    input: stdin,
+    encoding: "utf8",
+    timeout: 5000,
+    maxBuffer: 1024 * 1024,
+  });
+  const timedOut = result.error !== undefined;
+  const stderr = (result.stderr ?? "").trim();
+  return {
+    stdout: normalizeOutput(result.stdout ?? ""),
+    error: timedOut ? "timeout" : result.status === 0 ? null : (stderr.split("\n").at(-1) ?? "error"),
+    timedOut,
+  };
+}
+
+/** The constructs each program uses, or null for a program Python cannot parse. */
+export function constructsOf(sources: readonly string[]): readonly (readonly Construct[] | null)[] {
+  const result = spawnSync("python3", ["-I", HARNESS, "constructs"], {
+    input: JSON.stringify(sources),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.status !== 0) throw new Error(`construct scan failed: ${result.stderr}`);
+  return JSON.parse(result.stdout) as (Construct[] | null)[];
+}

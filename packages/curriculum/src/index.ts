@@ -1,0 +1,56 @@
+import { P1_ITEMS } from "./p1/items/index.ts";
+import { P1_MISTAKES } from "./p1/mistakes.ts";
+import { P1_MODULES } from "./p1/modules.ts";
+import { P1_OBJECTIVES } from "./p1/objectives.ts";
+import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
+
+export * from "./define.ts";
+export type * from "./types.ts";
+export * from "./vocabulary.ts";
+export { P1_ITEMS, P1_MISTAKES, P1_MODULES, P1_OBJECTIVES };
+
+/** Every objective, in path order. */
+export const OBJECTIVES: readonly Objective[] = [...P1_OBJECTIVES];
+/** Every module, in path order. */
+export const MODULES: readonly Module[] = [...P1_MODULES];
+/** The practice item bank. */
+export const ITEMS: readonly Item[] = [...P1_ITEMS];
+/** Every beginner mistake that a fix_bug item can plant. */
+export const MISTAKES: readonly Mistake[] = [...P1_MISTAKES];
+
+const objectivesById = new Map(OBJECTIVES.map((objective) => [objective.id, objective]));
+const itemsById = new Map(ITEMS.map((item) => [item.id, item]));
+const lessonsById = new Map<string, Lesson | ModuleProject>(
+  MODULES.flatMap((module) => [...module.lessons, module.project].map((lesson) => [lesson.id, lesson] as const)),
+);
+
+export function getObjective(id: string): Objective | undefined {
+  return objectivesById.get(id);
+}
+
+export function getItem(id: string): Item | undefined {
+  return itemsById.get(id);
+}
+
+/** A lesson or a module project, by id. */
+export function getLesson(id: string): Lesson | ModuleProject | undefined {
+  return lessonsById.get(id);
+}
+
+/** Lessons and projects in path order, the order the learner meets them. */
+export function pathSteps(): readonly (Lesson | ModuleProject)[] {
+  return MODULES.flatMap((module) => [...module.lessons, module.project]);
+}
+
+/** The lesson after `id` on the path, or undefined at the end of the curriculum. */
+export function nextStep(id: string): Lesson | ModuleProject | undefined {
+  const steps = pathSteps();
+  const index = steps.findIndex((step) => step.id === id);
+  return index === -1 ? undefined : steps[index + 1];
+}
+
+/** The tests a learner may see: hidden tests stay on the server. */
+export function visibleTests(item: Item): readonly { name: string; stdin?: string; stdout: string }[] {
+  if (item.kind === "multiple_choice" || item.kind === "predict_output") return [];
+  return item.tests.filter((test) => !("hidden" in test && test.hidden));
+}

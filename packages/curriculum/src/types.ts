@@ -1,0 +1,185 @@
+import type { Band, ItemKind, Skill } from "./vocabulary.ts";
+
+/** Text shown to the learner, in both interface languages. Code is never translated. */
+export interface Localized {
+  readonly en: string;
+  readonly it: string;
+}
+
+/**
+ * A language construct the runner can find in a program with Python's `ast` module. Each lesson names the constructs
+ * it introduces, and no item may use one before its lesson: this is what keeps the path linear.
+ */
+export type Construct =
+  | "arithmetic" // + - * / // % ** (on numbers or strings)
+  | "f_string"
+  | "len"
+  | "input"
+  | "conversion" // int(), float(), str()
+  | "comparison" // == != < > <= >=
+  | "if"
+  | "elif"
+  | "bool_op" // and, or, not
+  | "for"
+  | "range"
+  | "while"
+  | "augmented_assignment" // +=, -=, ...
+  | "membership" // in, not in
+  | "break"
+  | "continue";
+
+/** A minimal piece of evidence an objective needs before it counts as mastered. */
+export type EvidenceCheck =
+  | {
+      /** Closed items (multiple choice, predict the output): share of right answers over the last attempts. */
+      readonly kind: "closed_accuracy";
+      readonly skills: readonly Extract<Skill, "concepts" | "read_code">[];
+      readonly minItems: number;
+      readonly minAccuracy: number;
+    }
+  | {
+      /** Code items: solved with every test green, without asking to see the solution. */
+      readonly kind: "solved_with_tests";
+      readonly skill: Extract<Skill, "write_code" | "debug">;
+      readonly minSolved: number;
+    };
+
+/** A "so fare" objective: something the learner can do, checked by items, never by a model's opinion. */
+export interface Objective {
+  readonly id: string;
+  readonly band: Band;
+  readonly canDo: Localized;
+  /** Short label for the path page and the session summary. */
+  readonly focus: Localized;
+  readonly evidence: {
+    readonly summary: string;
+    readonly checks: readonly EvidenceCheck[];
+  };
+}
+
+/**
+ * A recurring beginner mistake. `fix_bug` items name the one they plant; the session summary and the traceback
+ * explainer group errors by it.
+ */
+export interface Mistake {
+  readonly code: string;
+  /** The exception Python raises, or null when the program runs and is simply wrong. */
+  readonly exception: string | null;
+  readonly explanation: Localized;
+}
+
+/** One test of a code item: the program runs with this stdin and its stdout must match. */
+export interface ItemTest {
+  /** Shown as the test name (English, monospace in the UI). */
+  readonly name: string;
+  readonly stdin?: string;
+  readonly stdout: string;
+  /** Hidden tests are not shown to the learner and never reach the browser. */
+  readonly hidden?: boolean;
+}
+
+interface ItemBase {
+  readonly id: string;
+  readonly band: Band;
+  readonly objective: string;
+  readonly prompt: Localized;
+}
+
+export interface MultipleChoiceItem extends ItemBase {
+  readonly kind: "multiple_choice";
+  /** Code the question is about, if any. */
+  readonly code?: string;
+  readonly options: readonly [Localized, Localized, Localized, Localized];
+  readonly answer: 0 | 1 | 2 | 3;
+  readonly rationale: Localized;
+}
+
+export interface PredictOutputItem extends ItemBase {
+  readonly kind: "predict_output";
+  readonly code: string;
+  readonly stdin?: string;
+  /** Four possible outputs; the key is checked by running the code. */
+  readonly options: readonly [string, string, string, string];
+  readonly answer: 0 | 1 | 2 | 3;
+  readonly rationale: Localized;
+}
+
+export interface CompleteLineItem extends ItemBase {
+  readonly kind: "complete_line";
+  /** The program with one line written as `____`; the indentation before it is kept. */
+  readonly template: string;
+  /** The reference line, without indentation. */
+  readonly solution: string;
+  readonly tests: readonly ItemTest[];
+}
+
+export interface CodeExerciseItem extends ItemBase {
+  readonly kind: "code_exercise";
+  readonly starter: string;
+  readonly solution: string;
+  readonly tests: readonly ItemTest[];
+  /** Constructs the solution must use (checked on the learner's code too), e.g. `for` in a loop exercise. */
+  readonly requires?: readonly Construct[];
+}
+
+export interface FixBugItem extends ItemBase {
+  readonly kind: "fix_bug";
+  /** The buggy program the learner starts from. */
+  readonly code: string;
+  readonly solution: string;
+  readonly tests: readonly ItemTest[];
+  readonly mistake: string;
+}
+
+export type Item = MultipleChoiceItem | PredictOutputItem | CompleteLineItem | CodeExerciseItem | FixBugItem;
+
+/** The runnable example of a lesson's "Scopri" step. */
+export interface RunnableExample {
+  readonly code: string;
+  readonly stdin?: string;
+  readonly stdout: string;
+  /** The last line of the traceback, when the example is meant to fail. */
+  readonly error?: string;
+}
+
+/** A lesson of about ten minutes: Scopri → Prova → Verifica → Fatto. */
+export interface Lesson {
+  readonly id: string;
+  readonly title: Localized;
+  readonly minutes: number;
+  readonly objectives: readonly string[];
+  readonly introduces: readonly Construct[];
+  /** Scopri: a short explanation and an example the learner can run. */
+  readonly discover: {
+    readonly text: Localized;
+    readonly example: RunnableExample;
+  };
+  /** Prova: three items, easy to harder. */
+  readonly practice: readonly string[];
+  /** Verifica: one or two items, ideally of a kind not used in practice. */
+  readonly check: readonly string[];
+  /** Fatto: the one thing to remember; it also becomes the lesson's review card. */
+  readonly remember: Localized;
+}
+
+/** The mini-project that closes a module: one larger exercise that uses the whole module. */
+export interface ModuleProject {
+  readonly id: string;
+  readonly title: Localized;
+  readonly minutes: number;
+  readonly objectives: readonly string[];
+  readonly brief: Localized;
+  readonly item: string;
+  readonly remember: Localized;
+}
+
+export interface Module {
+  readonly id: string;
+  readonly band: Band;
+  readonly title: Localized;
+  readonly summary: Localized;
+  readonly lessons: readonly Lesson[];
+  readonly project: ModuleProject;
+}
+
+export type { ItemKind };

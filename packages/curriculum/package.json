@@ -1,0 +1,19 @@
+{
+  "name": "@pylab/curriculum",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the PyLab curriculum as typed data: can-do objectives per band, modules, lessons, beginner mistakes and the practice item bank with reference solutions and tests",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "items:report": "node scripts/items-report.ts"
+  },
+  "dependencies": {
+    "@pylab/contracts": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
