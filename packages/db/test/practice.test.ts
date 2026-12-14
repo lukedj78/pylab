@@ -81,9 +81,9 @@ describe("practice history", () => {
       results: [{ name: "prints_two_lines", passed: true }],
     });
     const outcomes = await practiceHistoryRepository.outcomesSince(db, USER_A, at("2000-01-01T00:00:00Z"));
-    expect(outcomes.map((o) => [o.itemId, o.passed])).toEqual([
-      ["mc-p1-01", false],
-      ["ex-p1-01", true],
+    expect(outcomes.map((o) => [o.itemId, o.passed, o.verified])).toEqual([
+      ["mc-p1-01", false, true],
+      ["ex-p1-01", true, false],
     ]);
     await lessonProgressRepository.advance(db, USER_A, "p1-m1-l1", 5, true, at("2026-12-10T09:00:00Z"));
     await lessonProgressRepository.advance(db, USER_A, "p1-m1-l2", 5, true, at("2026-12-11T09:00:00Z"));

@@ -10,7 +10,7 @@ import {
   practiceHistoryRepository,
   profileRepository,
 } from "@pylab/db";
-import { itemsSummary } from "@pylab/learner-model";
+import { examAttempts, itemsSummary, type ObjectiveRecord, objectiveRecords } from "@pylab/learner-model";
 import { isProject, type LessonPage, lessonPages, type PathStep, pathOfStep, placeOf } from "@pylab/paths";
 import {
   dayOf,
@@ -117,6 +117,21 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     reviewCards: reviewMix(records, now).length,
     lastResult,
   };
+}
+
+/**
+ * What counts towards the level-up exam (PRD Decisions 6, choice B of #50): the learner model read only from attempts
+ * the server graded. Code checks graded in the browser stay out — they drive practice, never the exam — and so do
+ * items whose solution was shown.
+ */
+export async function getExamEvidence(learner: Learner, options: PracticeOptions = {}): Promise<ObjectiveRecord[]> {
+  const db = options.db ?? getDb();
+  const [rows, outcomes] = await Promise.all([
+    lessonProgressRepository.list(db, learner.userId),
+    practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
+  ]);
+  const solutionShown = new Set(rows.flatMap((row) => row.solutionShown));
+  return objectiveRecords(examAttempts(outcomes), solutionShown);
 }
 
 /** "Parto da P1" on the first-access state: the learner skips the placement test and starts the P1 → P2 path. */

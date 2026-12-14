@@ -20,6 +20,17 @@ export interface Attempt {
   readonly itemId: string;
   readonly passed: boolean;
   readonly at: Date;
+  /**
+   * Whether the server graded it: a closed answer, or code run in the server sandbox. A code check graded in the
+   * learner's browser is `false` — it can be falsified, so it counts for practice but never towards the exam (PRD
+   * Decisions 6). Required, so that no caller can forget to say where a result came from.
+   */
+  readonly verified: boolean;
+}
+
+/** The attempts that may count towards the exam: only those the server graded (PRD Decisions 6, choice B of #50). */
+export function examAttempts<T extends Attempt>(attempts: readonly T[]): T[] {
+  return attempts.filter((attempt) => attempt.verified);
 }
 
 export type ObjectiveState = "not_started" | "practising" | "evidenced";
@@ -68,6 +79,8 @@ function checkMet(
 /**
  * Every objective's state from the learner's attempts (oldest first) and the items whose solution they asked to see.
  * Attempts on unknown items are ignored (an item rewritten takes a new id; the old one is gone).
+ * This counts browser-graded attempts too: anything about the exam reads `examAttempts(...)` first (services
+ * `getExamEvidence`).
  */
 export function objectiveRecords(
   attempts: readonly Attempt[],

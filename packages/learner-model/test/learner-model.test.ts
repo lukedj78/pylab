@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Attempt, itemsSummary, objectiveRecords, objectiveState } from "../src/index.ts";
+import { type Attempt, examAttempts, itemsSummary, objectiveRecords, objectiveState } from "../src/index.ts";
 
 let clock = Date.parse("2026-12-14T09:00:00Z");
 const attempt = (itemId: string, passed: boolean): Attempt => {
   clock += 1000;
-  return { itemId, passed, at: new Date(clock) };
+  return { itemId, passed, at: new Date(clock), verified: true };
 };
 
 describe("objective states", () => {
@@ -37,6 +37,18 @@ describe("objective states", () => {
     const records = objectiveRecords([attempt("ex-p1-999", true)]);
     expect(records.every((r) => r.state === "not_started")).toBe(true);
     expect(records.find((r) => r.objective.id === "P1.BAS.1")?.closedAccuracy).toBeNull();
+  });
+});
+
+describe("exam attempts", () => {
+  it("keep only what the server graded: a browser-graded code check never counts towards the exam", () => {
+    const closed = attempt("out-p1-01", true);
+    const browser = { ...attempt("ex-p1-01", true), verified: false };
+    const server = { ...attempt("ex-p1-01", true), verified: true };
+    expect(examAttempts([closed, browser, server])).toEqual([closed, server]);
+    const attempts = [attempt("out-p1-01", true), attempt("mc-p1-01", true), browser];
+    expect(objectiveState("P1.BAS.1", attempts)).toBe("evidenced");
+    expect(objectiveState("P1.BAS.1", examAttempts(attempts))).toBe("practising");
   });
 });
 

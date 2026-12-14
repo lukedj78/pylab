@@ -150,6 +150,7 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 3. **Prezzi nascosti.** Nessuna pagina di prezzi, checkout o abbonamento visibile in beta. Chi si registra con un invito riceve subito un diritto gratuito ("beta") che sblocca tutto; il pacchetto `billing` resta nel codice con `PAYMENTS_PROVIDER=none` e la UI di abbonamento dietro un flag spento. I prezzi si decidono quando si apre al pubblico.
 4. **Bande e soglie d'esame** come proposte sopra (P1 10–25, P2 26–42, P3 43–58, P4 59–75, P5 76–90; scrittura 3 esercizi su 4 in P1–P3, 2 su 3 più progetto finale in P4–P5), da tarare con i primi dati.
 5. **Repository GitHub privato `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy.
+6. **Chi decide l'esito della pratica (#50, scelta B).** Nella pratica, per gli esercizi senza test nascosti, decide il browser (Pyodide): niente costo di sandbox per ogni "Controlla". Ogni consegna registra il runner (`browser` o `server`). Gli esiti `browser` contano per la pratica (avanzare nella lezione, riepiloghi, settimana) ma **mai per l'esame**: la prontezza all'esame legge solo esiti verificati dal server (risposte chiuse, esecuzioni nella sandbox server, `getExamEvidence` in `services`), e l'esame stesso riesegue tutto sul server con test nascosti. Chi falsifica il risultato nel browser inganna solo la propria pratica.
 
 ## Open questions
 

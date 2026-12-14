@@ -7,8 +7,12 @@ import { codeSubmissions } from "../schema/submissions.ts";
 export type LessonProgressRow = typeof lessonProgress.$inferSelect;
 export type ItemAnswerRow = typeof itemAnswers.$inferSelect;
 
-/** One graded attempt on an item, code or closed, as the learner model and the summaries read it. */
-export type ItemOutcome = { itemId: string; passed: boolean; at: Date };
+/**
+ * One graded attempt on an item, code or closed, as the learner model and the summaries read it. `verified` is false
+ * for a code check graded by the learner's browser (runner "browser"): the server never saw it run, so it counts for
+ * practice but never towards the exam (PRD Decisions 6). Closed answers and server runs are graded on the server.
+ */
+export type ItemOutcome = { itemId: string; passed: boolean; at: Date; verified: boolean };
 
 export const lessonProgressRepository = {
   /** Every lesson the learner opened, oldest first. */
@@ -119,17 +123,26 @@ export const practiceHistoryRepository = {
    * the week and the last-result card read. Code runs without tests (a plain "Run") are not stored, so every row here
    * is graded.
    */
+  // Every context (practice, placement, exam) together: placement and exam runs are always server-graded.
   outcomesSince: (db: Db, userId: string, since: Date) =>
     withUser(db, userId, async (tx): Promise<ItemOutcome[]> => {
       const code = await tx
-        .select({ itemId: codeSubmissions.itemId, passed: codeSubmissions.passed, at: codeSubmissions.createdAt })
+        .select({
+          itemId: codeSubmissions.itemId,
+          passed: codeSubmissions.passed,
+          at: codeSubmissions.createdAt,
+          runner: codeSubmissions.runner,
+        })
         .from(codeSubmissions)
         .where(and(eq(codeSubmissions.userId, userId), gte(codeSubmissions.createdAt, since)));
       const closed = await tx
         .select({ itemId: itemAnswers.itemId, passed: itemAnswers.correct, at: itemAnswers.createdAt })
         .from(itemAnswers)
         .where(and(eq(itemAnswers.userId, userId), gte(itemAnswers.createdAt, since)));
-      return [...code, ...closed].sort((a, b) => a.at.getTime() - b.at.getTime());
+      return [
+        ...code.map(({ runner, ...outcome }) => ({ ...outcome, verified: runner === "server" })),
+        ...closed.map((outcome) => ({ ...outcome, verified: true })),
+      ].sort((a, b) => a.at.getTime() - b.at.getTime());
     }),
 
   /**
