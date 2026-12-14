@@ -26,7 +26,25 @@ export type Construct =
   | "augmented_assignment" // +=, -=, ...
   | "membership" // in, not in
   | "break"
-  | "continue";
+  | "continue"
+  // Band P2
+  | "def"
+  | "return"
+  | "default_arg" // a default value in a def
+  | "keyword_arg" // name=value in a call to your own function
+  | "list" // a list written with [ ]
+  | "index" // sequence[i], mapping[key]
+  | "append"
+  | "slice" // sequence[a:b]
+  | "list_method" // insert, pop, remove, sort, reverse, extend, copy
+  | "dict" // a dictionary written with { }
+  | "dict_method" // get, items, keys, values
+  | "str_method" // upper, lower, strip, replace, find, count, startswith, ...
+  | "split_join"
+  | "format_spec" // {value:.2f}
+  | "open"
+  | "with"
+  | "try";
 
 /** A minimal piece of evidence an objective needs before it counts as mastered. */
 export type EvidenceCheck =

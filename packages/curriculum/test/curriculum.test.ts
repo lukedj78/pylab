@@ -49,11 +49,13 @@ describe("ids", () => {
   });
 
   it("number items of each kind without gaps, so a missing id is a deliberate removal", () => {
-    for (const prefix of Object.values(ITEM_KIND_PREFIX)) {
-      const numbers = ITEMS.filter((item) => item.id.startsWith(`${prefix}-p1-`))
-        .map((item) => Number(item.id.split("-")[2]))
-        .sort((a, b) => a - b);
-      expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+    for (const band of ["p1", "p2"]) {
+      for (const prefix of Object.values(ITEM_KIND_PREFIX)) {
+        const numbers = ITEMS.filter((item) => item.id.startsWith(`${prefix}-${band}-`))
+          .map((item) => Number(item.id.split("-")[2]))
+          .sort((a, b) => a - b);
+        expect(numbers, `${prefix}-${band}`).toEqual(numbers.map((_, index) => index + 1));
+      }
     }
   });
 });

@@ -10,13 +10,18 @@ The run follows the PyLab run conventions (see src/define.ts): input("prompt") d
 import ast
 import builtins
 import json
+import os
 import sys
+import tempfile
 import traceback
 
 
 def run(source: str) -> int:
     real_input = builtins.input
     builtins.input = lambda prompt="": real_input()
+    # Programs may write files (band P2): do it in a throwaway directory, as the sandbox does.
+    workdir = tempfile.TemporaryDirectory(prefix="pylab-run-")
+    os.chdir(workdir.name)
     try:
         code = compile(source, "main.py", "exec")
         exec(code, {"__name__": "__main__"})
@@ -31,6 +36,29 @@ ARITHMETIC = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Po
 CALLS = {"len": "len", "input": "input", "range": "range", "int": "conversion", "float": "conversion", "str": "conversion"}
 
 
+KEYWORD_BUILTINS = {"print", "sorted", "open", "max", "min", "round", "sum", "enumerate", "dict", "list", "set", "zip"}
+LIST_METHODS = {"insert", "pop", "remove", "sort", "reverse", "extend", "copy", "clear"}
+DICT_METHODS = {"get", "items", "keys", "values", "setdefault", "update"}
+STR_METHODS = {
+    "upper", "lower", "strip", "lstrip", "rstrip", "replace", "find", "count", "startswith", "endswith",
+    "title", "capitalize", "isdigit", "isalpha",
+}
+
+
+def attribute_constructs(attr: str) -> str | None:
+    if attr == "append":
+        return "append"
+    if attr in LIST_METHODS:
+        return "list_method"
+    if attr in DICT_METHODS:
+        return "dict_method"
+    if attr in STR_METHODS:
+        return "str_method"
+    if attr in ("split", "join"):
+        return "split_join"
+    return None
+
+
 def constructs(source: str) -> list[str] | None:
     try:
         tree = ast.parse(source)
@@ -42,8 +70,36 @@ def constructs(source: str) -> list[str] | None:
             found.add("arithmetic")
         elif isinstance(node, ast.JoinedStr):
             found.add("f_string")
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CALLS:
-            found.add(CALLS[node.func.id])
+            if any(isinstance(v, ast.FormattedValue) and v.format_spec is not None for v in node.values):
+                found.add("format_spec")
+        elif isinstance(node, ast.FunctionDef):
+            found.add("def")
+            if node.args.defaults or node.args.kw_defaults:
+                found.add("default_arg")
+        elif isinstance(node, ast.Return):
+            found.add("return")
+        elif isinstance(node, ast.List):
+            found.add("list")
+        elif isinstance(node, ast.Dict):
+            found.add("dict")
+        elif isinstance(node, ast.Subscript):
+            found.add("slice" if isinstance(node.slice, ast.Slice) else "index")
+        elif isinstance(node, ast.With):
+            found.add("with")
+        elif isinstance(node, ast.Try):
+            found.add("try")
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                if node.func.id in CALLS:
+                    found.add(CALLS[node.func.id])
+                if node.func.id == "open":
+                    found.add("open")
+                if node.keywords and node.func.id not in KEYWORD_BUILTINS and node.func.id not in CALLS:
+                    found.add("keyword_arg")
+            elif isinstance(node.func, ast.Attribute):
+                kind = attribute_constructs(node.func.attr)
+                if kind is not None:
+                    found.add(kind)
         elif isinstance(node, ast.Compare):
             for op in node.ops:
                 found.add("membership" if isinstance(op, (ast.In, ast.NotIn)) else "comparison")

@@ -163,7 +163,8 @@ describe("an exam attempt", () => {
     expect([...new Set(seen)]).toEqual(["1:read_code", "1:concepts", "2:write_code", "3:debug"]);
     expect(await getExamView(anna, { db })).toEqual({ kind: "none" });
     const profile = await profileRepository.get(db, anna.userId);
-    expect(profile).toMatchObject({ earnedBand: "P2", overallBand: "P2", currentPath: "P1_P2" });
+    // The P2 lessons exist, so the promotion moves the learner on to the P2 path.
+    expect(profile).toMatchObject({ earnedBand: "P2", overallBand: "P2", currentPath: "P2_P3" });
     const outcome = await getExamOutcome(anna, { db });
     expect(outcome).toMatchObject({ attemptId, band: "P1", target: "P2", promoted: true, nextPath: "P2_P3" });
     expect(outcome?.parts).toEqual([
@@ -174,7 +175,8 @@ describe("an exam attempt", () => {
     const passed = analytics.events.filter((event) => event.event === "exam_passed");
     expect(passed).toHaveLength(1);
     expect(passed[0]?.properties).toMatchObject({ target: "P2", retake: false, locale: "en" });
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P1", earned: "P2" });
+    // On the P2 path now; the P2 exam is not written yet.
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P2" });
   }, 60_000);
 
   it("a missed part: not promoted, the parts passed carried, the next attempt waits", async () => {
@@ -221,7 +223,9 @@ describe("an exam attempt", () => {
     const { attemptId } = await startExam(anna, { db, seed: 0 });
     await examRepository.finish(db, anna.userId, attemptId, { promoted: true, passedNow: [], verdict: {} });
     expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBeNull();
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P1", earned: "P2" });
+    // The status read repairs the promotion: the learner is on the P2 path, and the P2 exam is not written yet.
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P2" });
+    expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBe("P2");
     await getExamOutcome(anna, { db });
     expect(analytics.events.filter((event) => event.event === "exam_passed")).toHaveLength(1);
   });
