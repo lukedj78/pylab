@@ -1,0 +1,87 @@
+import { pathBands } from "@pylab/contracts";
+import { getLesson } from "@pylab/curriculum";
+import { pathMap } from "@pylab/paths";
+import { getTodayOverview } from "@pylab/services";
+import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import {
+  ContinueCard,
+  ExamCard,
+  LastResultCard,
+  ModuleBar,
+  ModuleMapCard,
+  StartEmpty,
+  WeekCard,
+} from "@/components/today/today";
+import { requireCaller } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Today");
+  return { title: t("title") };
+}
+
+type Props = { params: Promise<{ locale: string }> };
+
+/**
+ * Today (board C1, `/app`): "Continue the lesson" in large, the level's modules, the current module's map and the
+ * week. The lesson is chosen by @pylab/progress-policy; one primary action only.
+ */
+export default async function TodayPage({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const lang = locale === "it" ? "it" : "en";
+  const caller = await requireCaller("/app");
+  const t = await getTranslations("Today");
+  const overview = await getTodayOverview({ userId: caller.userId });
+  const firstName = caller.name.trim().split(/\s+/)[0] ?? "";
+
+  if (!overview.path || !overview.next) {
+    return (
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-(--page-gutter) py-12">
+        <h1 className="m-0 font-heading text-heading-lg">{t("welcome")}</h1>
+        <StartEmpty />
+      </main>
+    );
+  }
+
+  const map = pathMap(overview.path, new Set(overview.completed));
+  const current = overview.next.kind === "lesson" ? overview.next.place : null;
+  const currentModule =
+    map.modules.find((entry) => entry.module.id === current?.module.id) ?? map.modules.at(-1) ?? null;
+  const last = overview.lastResult ? getLesson(overview.lastResult.lessonId) : undefined;
+  const { from } = pathBands(overview.path);
+
+  return (
+    <main className="mx-auto flex max-w-[1180px] flex-col gap-6 px-(--page-gutter) py-10 max-md:py-6">
+      <h1 className="m-0 font-heading text-heading-lg">{firstName ? t("hello", { name: firstName }) : t("title")}</h1>
+      <ModuleBar map={map} band={from} lang={lang} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {overview.next.kind === "lesson" && current ? (
+            <ContinueCard
+              lang={lang}
+              place={current}
+              started={overview.next.started}
+              resumeStep={overview.next.resumeStep}
+              reviewCards={overview.reviewCards}
+            />
+          ) : (
+            <ExamCard band={from} />
+          )}
+          <div className="grid gap-6 md:grid-cols-2">
+            <WeekCard week={overview.week} streak={overview.streakWeeks} lang={lang} />
+            {overview.lastResult && last ? (
+              <LastResultCard
+                lessonId={overview.lastResult.lessonId}
+                title={last.title[lang]}
+                firstTry={overview.lastResult.firstTry}
+                total={overview.lastResult.total}
+              />
+            ) : null}
+          </div>
+        </div>
+        {currentModule ? <ModuleMapCard module={currentModule} lang={lang} /> : null}
+      </div>
+    </main>
+  );
+}

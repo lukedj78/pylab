@@ -1,0 +1,155 @@
+import { type Band, type LearningPath, learningPathSchema, pathBands } from "@pylab/contracts";
+import { type Lesson, MODULES, type Module, type ModuleProject } from "@pylab/curriculum";
+
+/**
+ * @pylab/paths — the learning paths (PRD §Solution overview, 4): P1→P2, P2→P3, P3→P4, P4→P5, each one band step,
+ * built from the curriculum. A path is the modules of its starting band in curriculum order, then the level-up exam.
+ * Linear: a lesson comes after the one before it. Pure logic; the services store the path in use
+ * (`user_profiles.current_path`).
+ */
+
+export const PATHS: readonly LearningPath[] = learningPathSchema.options;
+
+/** A lesson or a module's mini-project: one step of the path. */
+export type PathStep = Lesson | ModuleProject;
+
+/** The path that starts at a band: P1 → P1_P2. P5 is the top of the scale and has none. */
+export function pathForBand(band: Band): LearningPath | null {
+  return PATHS.find((path) => pathBands(path).from === band) ?? null;
+}
+
+/** The modules a path is made of: those of its starting band, in curriculum order. */
+export function pathModules(path: LearningPath): readonly Module[] {
+  const { from } = pathBands(path);
+  return MODULES.filter((module) => module.band === from);
+}
+
+/** A module's steps in order: its lessons, then its mini-project. */
+export function moduleSteps(module: Module): readonly PathStep[] {
+  return [...module.lessons, module.project];
+}
+
+/** Every step of the path in order. */
+export function pathSteps(path: LearningPath): readonly PathStep[] {
+  return pathModules(path).flatMap(moduleSteps);
+}
+
+/** Whether the path has any content yet (only P1 is written so far; later bands arrive lot by lot). */
+export function pathHasContent(path: LearningPath): boolean {
+  return pathModules(path).length > 0;
+}
+
+export function isProject(step: PathStep): step is ModuleProject {
+  return "item" in step;
+}
+
+/** Where a step sits: its module, its 1-based position in the module and the module's length. */
+export interface StepPlace {
+  readonly path: LearningPath;
+  readonly module: Module;
+  readonly moduleIndex: number;
+  readonly step: PathStep;
+  /** 1-based, lessons then the project. */
+  readonly position: number;
+  readonly of: number;
+}
+
+/** The place of a step on a path, or null when the step is not on it. */
+export function placeOf(path: LearningPath, stepId: string): StepPlace | null {
+  const modules = pathModules(path);
+  for (const [moduleIndex, module] of modules.entries()) {
+    const steps = moduleSteps(module);
+    const index = steps.findIndex((step) => step.id === stepId);
+    if (index !== -1) {
+      return { path, module, moduleIndex, step: steps[index] as PathStep, position: index + 1, of: steps.length };
+    }
+  }
+  return null;
+}
+
+/** The path a step belongs to, from the module's band. */
+export function pathOfStep(stepId: string): LearningPath | null {
+  for (const path of PATHS) if (placeOf(path, stepId)) return path;
+  return null;
+}
+
+export type StepStatus = "done" | "current" | "upcoming";
+export type ModuleStatus = "done" | "current" | "upcoming";
+
+export interface ModuleMap {
+  readonly module: Module;
+  readonly status: ModuleStatus;
+  readonly steps: readonly { readonly step: PathStep; readonly status: StepStatus }[];
+  readonly done: number;
+}
+
+export interface PathMap {
+  readonly path: LearningPath;
+  readonly modules: readonly ModuleMap[];
+  /** The first step not done, in path order; null once every step is done (the exam is next). */
+  readonly current: StepPlace | null;
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * The path as Today (C1) and the Path page (D1) draw it: every module and step with its status. Linear: the first
+ * step not done is current, everything after it upcoming, even if a later lesson was opened by going back and forth.
+ */
+export function pathMap(path: LearningPath, completed: ReadonlySet<string>): PathMap {
+  let current: StepPlace | null = null;
+  let done = 0;
+  let total = 0;
+  const modules = pathModules(path).map((module, moduleIndex): ModuleMap => {
+    const steps = moduleSteps(module).map((step, index) => {
+      total += 1;
+      if (completed.has(step.id)) {
+        done += 1;
+        return { step, status: "done" as const };
+      }
+      if (!current) {
+        current = { path, module, moduleIndex, step, position: index + 1, of: moduleSteps(module).length };
+        return { step, status: "current" as const };
+      }
+      return { step, status: "upcoming" as const };
+    });
+    const moduleDone = steps.filter((entry) => entry.status === "done").length;
+    const status: ModuleStatus =
+      moduleDone === steps.length ? "done" : steps.some((entry) => entry.status === "current") ? "current" : "upcoming";
+    return { module, status, steps, done: moduleDone };
+  });
+  return { path, modules, current, done, total };
+}
+
+/** One page of a lesson: the concept (or a project's brief), then one item per page. */
+export type LessonPage =
+  | { readonly kind: "concept" }
+  | {
+      readonly kind: "item";
+      readonly phase: "practice" | "check" | "project";
+      readonly itemId: string;
+      readonly number: number;
+    };
+
+/**
+ * The fixed flow of a lesson (PRD §Principio guida): the concept with a runnable example, three exercises that get
+ * harder, then the check. A module's project is its brief, then its one larger exercise.
+ */
+export function lessonPages(step: PathStep): readonly LessonPage[] {
+  if (isProject(step)) return [{ kind: "concept" }, { kind: "item", phase: "project", itemId: step.item, number: 1 }];
+  return [
+    { kind: "concept" },
+    ...step.practice.map((itemId, index) => ({
+      kind: "item" as const,
+      phase: "practice" as const,
+      itemId,
+      number: index + 1,
+    })),
+    ...step.check.map((itemId, index) => ({
+      kind: "item" as const,
+      phase: "check" as const,
+      itemId,
+      number: index + 1,
+    })),
+  ];
+}

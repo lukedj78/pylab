@@ -20,3 +20,6 @@ coverage/
 # Playwright (apps/web/e2e)
 test-results/
 playwright-report/
+
+# Pyodide runtime, copied from the npm package before dev and build (apps/web/scripts/copy-pyodide.mjs)
+apps/web/public/pyodide/

@@ -1,0 +1,18 @@
+{
+  "name": "@pylab/paths",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the learning paths P1→P2 … P4→P5 built from the curriculum: their modules and lessons, and where a learner is on them",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/contracts": "workspace:*",
+    "@pylab/curriculum": "workspace:*"
+  }
+}

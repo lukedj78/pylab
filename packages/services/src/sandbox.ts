@@ -1,0 +1,34 @@
+import { readSandboxEnv } from "@pylab/config";
+import type { SandboxRunner } from "@pylab/sandbox";
+import { createServerRunner, localProcessClient, vercelSandboxClient } from "@pylab/sandbox/server";
+
+const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner };
+
+/**
+ * The server sandbox (PRD §Sandbox): Vercel Sandbox in Frankfurt with no network, or a local python3 in development
+ * and tests (SANDBOX_PROVIDER=local, refused in production). Built on first use from the environment.
+ */
+export function serverRunner(): SandboxRunner {
+  if (!g.__pylabServerRunner) {
+    const env = readSandboxEnv();
+    const client =
+      env.SANDBOX_PROVIDER === "local"
+        ? localProcessClient()
+        : vercelSandboxClient(
+            env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
+              ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
+              : undefined,
+          );
+    g.__pylabServerRunner = createServerRunner({
+      client,
+      region: "fra1",
+      limits: { timeoutMs: env.SANDBOX_TIMEOUT_MS, memoryMb: env.SANDBOX_MEMORY_MB, maxOutputBytes: 64 * 1024 },
+    });
+  }
+  return g.__pylabServerRunner;
+}
+
+/** For tests: replace (or forget, with undefined) the cached runner. */
+export function setServerRunner(runner: SandboxRunner | undefined) {
+  g.__pylabServerRunner = runner;
+}

@@ -1,0 +1,75 @@
+"use server";
+
+import type { PublicRunResult } from "@pylab/sandbox";
+import {
+  advanceLesson,
+  answerClosedItem,
+  type BrowserRun,
+  type CheckOutcome,
+  checkPracticeCode,
+  DailyLimitError,
+  explainError,
+  giveHint,
+  PracticeError,
+  revealSolution,
+  runOnServer,
+} from "@pylab/services";
+import { revalidatePath } from "next/cache";
+import { currentCaller } from "@/lib/session";
+
+/**
+ * The lesson's server actions. Each one reads the learner from the verified session (never from its arguments) and
+ * goes through @pylab/services. Failures come back as a code the page turns into words: `session` (signed out:
+ * the session-expired dialog keeps the code), `limit` (the daily cap), `refused` (not allowed yet) or `failed`.
+ */
+export type ActionResult<T> = { ok: true; value: T } | { ok: false; error: "session" | "limit" | "refused" | "failed" };
+
+async function guarded<T>(fn: (learner: { userId: string }) => Promise<T>): Promise<ActionResult<T>> {
+  const caller = await currentCaller();
+  if (!caller) return { ok: false, error: "session" };
+  try {
+    return { ok: true, value: await fn({ userId: caller.userId }) };
+  } catch (error) {
+    if (error instanceof DailyLimitError) return { ok: false, error: "limit" };
+    if (error instanceof PracticeError) return { ok: false, error: "refused" };
+    console.error(`[lesson] action failed (${error instanceof Error ? error.name : "error"})`);
+    return { ok: false, error: "failed" };
+  }
+}
+
+export async function advanceAction(lessonId: string, toStep: number) {
+  const result = await guarded((learner) => advanceLesson(learner, lessonId, toStep));
+  if (result.ok && result.value.completed) revalidatePath("/[locale]/app", "page");
+  return result;
+}
+
+export async function answerAction(lessonId: string, itemId: string, choice: number) {
+  return guarded((learner) => answerClosedItem(learner, { lessonId, itemId, choice }));
+}
+
+export async function checkCodeAction(
+  lessonId: string,
+  itemId: string,
+  code: string,
+  browser: BrowserRun | null,
+): Promise<ActionResult<CheckOutcome>> {
+  return guarded((learner) => checkPracticeCode(learner, { lessonId, itemId, code, browser }));
+}
+
+export async function runOnServerAction(code: string, stdin?: string): Promise<ActionResult<PublicRunResult>> {
+  return guarded((learner) => runOnServer(learner, { code, stdin }));
+}
+
+export type TutorError = { type: string; message: string; line: number | null; traceback: string };
+
+export async function hintAction(lessonId: string, itemId: string, code: string, lang: "en" | "it") {
+  return guarded((learner) => giveHint(learner, { lessonId, itemId, code, lang }));
+}
+
+export async function explainAction(code: string, error: TutorError, lang: "en" | "it") {
+  return guarded((learner) => explainError(learner, { code, error, lang }));
+}
+
+export async function revealSolutionAction(lessonId: string, itemId: string) {
+  return guarded((learner) => revealSolution(learner, { lessonId, itemId }));
+}

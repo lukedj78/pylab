@@ -41,7 +41,13 @@ describe("agent authority (PRD §Tabella di autorità degli agenti)", () => {
     expect(toolAuthority("read_hidden_tests")).toEqual(agentAuthority.read_hidden_tests);
     expect(toolAuthority("bash")).toEqual({ authority: "never", why: '"bash" is not a registered PyLab tool.' });
     // An allowed action with no tool yet is not a tool either.
-    expect(toolAuthority("give_hint").authority).toBe("never");
+    expect(toolAuthority("draft_exercise").authority).toBe("never");
+  });
+
+  it("maps the tutor's tools to their actions", () => {
+    expect(isAgentToolName("give_hint")).toBe(true);
+    expect(toolAuthority("give_hint").authority).toBe("alone");
+    expect(toolAuthority("explain_traceback").authority).toBe("alone");
   });
 
   it("fills the consent sentence from the input", () => {

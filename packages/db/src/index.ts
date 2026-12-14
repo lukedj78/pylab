@@ -16,6 +16,16 @@ export {
   type NewAiUsageRow,
 } from "./repositories/ai-usage.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
+export {
+  hintRepository,
+  type ItemAnswerRow,
+  type ItemOutcome,
+  itemAnswerRepository,
+  type LessonProgressRow,
+  lessonProgressRepository,
+  MAX_HINTS,
+  practiceHistoryRepository,
+} from "./repositories/practice.ts";
 export { type ProfilePatch, type ProfileRow, profileRepository } from "./repositories/profiles.ts";
 export { type PurgeResult, retentionRepository } from "./repositories/retention.ts";
 export {

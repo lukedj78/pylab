@@ -110,7 +110,10 @@ export function defineAgentTools<const T extends Record<string, AgentToolSpec>>(
  * the rows and the files in tools/ match one to one. The first tools arrive with the traceback explanation (#24), the
  * graded hints (#25) and the exercise drafts (#34).
  */
-export const agentTools = defineAgentTools({});
+export const agentTools = defineAgentTools({
+  explain_traceback: { role: "tutor", action: "explain_traceback" },
+  give_hint: { role: "tutor", action: "give_hint" },
+});
 export type AgentToolName = keyof typeof agentTools;
 
 export function isAgentToolName(name: string): name is AgentToolName {

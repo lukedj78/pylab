@@ -68,6 +68,8 @@ export default defineConfig({
         ADMIN_EMAILS: ADMIN_EMAIL,
         // Invite-only, as in production: the tests prove that a stranger cannot open an account.
         SIGNUP_MODE: "invite",
+        // The server checks of exercises with hidden tests run python3 on this machine (never in production).
+        SANDBOX_PROVIDER: "local",
         PAYMENTS_PROVIDER: "none",
         ANALYTICS_PROVIDER: "none",
         CRON_SECRET: "e2e-only-cron-secret",

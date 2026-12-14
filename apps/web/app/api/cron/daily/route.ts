@@ -7,8 +7,8 @@ import { retentionDays } from "@/lib/retention";
 export const maxDuration = 300;
 
 /**
- * The daily job (vercel.json, 03:00 UTC). For now one task: when DATA_RETENTION_DAYS is set, the learner's code older
- * than that is cleared from code_submissions (the outcome stays). Vercel Cron calls it with the CRON_SECRET bearer.
+ * The daily job (vercel.json, 03:00 UTC). For now one task: the learner's code older than DATA_RETENTION_DAYS (180 by
+ * default, "off" to keep it) is cleared from code_submissions (the outcome stays). Vercel Cron calls it with the CRON_SECRET bearer.
  */
 export async function GET(request: Request) {
   if (!cronAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {

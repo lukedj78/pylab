@@ -1,0 +1,98 @@
+import { ADMIN_EMAIL } from "../playwright.config";
+import { expect, test } from "./coverage";
+import { signInWithCode } from "./outbox";
+
+/**
+ * The practice track (Sprint 2): Today starts the P1 path, the first lesson runs Python in the browser, closed answers
+ * are checked on the server, a failing exercise gets three hints and, after a yes, the solution, and a Python error is
+ * explained without a model. The e2e server has no model provider: the hints are the fallback ones.
+ */
+test.describe
+  .serial("Today and the first lesson", () => {
+    test("Today starts P1 and opens lesson 1, whose example runs in the browser", async ({ page }) => {
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/en/app");
+      // A fresh account has no path yet (C1 empty): the one action starts P1.
+      await page.getByRole("button", { name: "Start from P1" }).click();
+      await expect(page.getByRole("heading", { name: "Your first program" })).toBeVisible();
+      await expect(page.getByText("0 of 5 days")).toBeVisible();
+
+      await page.getByTestId("continue-lesson").click();
+      await page.waitForURL(/\/en\/app\/lesson\/p1-m1-l1$/);
+      // Python starts in the browser (Pyodide from PyLab's own origin), then the example runs.
+      const run = page.getByRole("button", { name: /^Run/ });
+      await expect(run).toBeEnabled({ timeout: 45_000 });
+      await run.click();
+      await expect(page.getByTestId("output")).toContainText("2 + 3 = 5");
+      await page.getByTestId("next-step").click();
+      await expect(page.getByText("Exercise 1 of 3")).toBeVisible();
+    });
+
+    test("a closed answer is checked on the server and lets the learner move on", async ({ page }) => {
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/en/app/lesson/p1-m1-l1");
+      await page.getByRole("radio", { name: "Total:10" }).click();
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("closed-feedback")).toContainText("Not quite");
+      await page.getByTestId("next-step").click();
+      await expect(page.getByText("Exercise 2 of 3")).toBeVisible();
+    });
+
+    test("a failing exercise gets three hints, then the solution after the warning", async ({ page }) => {
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/en/app/lesson/p1-m1-l1");
+      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+      await page.getByRole("textbox", { name: "Code editor" }).click();
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type('print("Hello")');
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("verdict")).toContainText("Not yet");
+      await expect(page.getByTestId("next-step")).toHaveCount(0);
+
+      await page.getByTestId("tutor-toggle").click();
+      const drawer = page.getByTestId("tutor-drawer");
+      await expect(drawer).toBeVisible();
+      for (const level of [1, 2, 3]) {
+        await drawer.getByTestId("tutor-next-hint").click();
+        await expect(drawer.getByTestId("tutor-hint")).toHaveCount(level);
+      }
+      await expect(drawer.getByTestId("tutor-hint").last()).toContainText("Hint 3 of 3");
+      await drawer.getByTestId("tutor-show-solution").click();
+      await expect(page.getByText("The exercise will not count as solved.")).toBeVisible();
+      await page.getByTestId("tutor-confirm-solution").click();
+      await expect(drawer.getByTestId("tutor-solution")).toContainText('print("I am learning Python")');
+      await page.getByRole("button", { name: "Close the tutor" }).click();
+      // Seen the solution: the learner can move on, and the exercise is not counted as solved.
+      await expect(page.getByText("You saw the solution")).toBeVisible();
+      await page.getByTestId("next-step").click();
+      await expect(page.getByText("Exercise 3 of 3")).toBeVisible();
+    });
+
+    test("a Python error is shown in plain words and explained without a model", async ({ page }) => {
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/en/app/lesson/p1-m1-l1");
+      await page.getByRole("radio", { name: "Nothing: it is a comment" }).click();
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("closed-feedback")).toContainText("Right!");
+      await page.getByTestId("next-step").click();
+
+      // The check: fix_bug starts with an unclosed string. Checking it as it is stops Python.
+      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+      await page.getByTestId("check").click();
+      const error = page.getByTestId("error-panel");
+      await expect(error).toContainText("line 1");
+      await error.getByTestId("explain-error").click();
+      await expect(page.getByTestId("tutor-explain")).toBeVisible();
+      await page.getByRole("button", { name: "Close the tutor" }).click();
+
+      await page.getByRole("textbox", { name: "Code editor" }).click();
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type('print("Good morning")');
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("verdict")).toContainText("Solved");
+      await page.getByTestId("next-step").click();
+      await expect(page.getByText("Lesson done")).toBeVisible();
+      await page.getByTestId("back-to-today").click();
+      await expect(page.getByRole("heading", { name: "Variables" })).toBeVisible();
+    });
+  });

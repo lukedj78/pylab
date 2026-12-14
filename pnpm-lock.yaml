@@ -272,12 +272,30 @@ importers:
       '@pylab/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pylab/curriculum':
+        specifier: workspace:*
+        version: link:../../packages/curriculum
       '@pylab/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@pylab/email-templates':
         specifier: workspace:*
         version: link:../../packages/email-templates
+      '@pylab/feedback':
+        specifier: workspace:*
+        version: link:../../packages/feedback
+      '@pylab/learner-model':
+        specifier: workspace:*
+        version: link:../../packages/learner-model
+      '@pylab/paths':
+        specifier: workspace:*
+        version: link:../../packages/paths
+      '@pylab/progress-policy':
+        specifier: workspace:*
+        version: link:../../packages/progress-policy
+      '@pylab/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
       '@pylab/services':
         specifier: workspace:*
         version: link:../../packages/services
@@ -339,6 +357,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       just-bash:
         specifier: 3.6.3
         version: 3.6.3(supports-color@7.2.0)
@@ -478,6 +499,26 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
 
+  packages/feedback: {}
+
+  packages/learner-model:
+    dependencies:
+      '@pylab/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@pylab/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
+
+  packages/paths:
+    dependencies:
+      '@pylab/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@pylab/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
+
   packages/payments-mock:
     dependencies:
       '@pylab/billing':
@@ -486,6 +527,21 @@ importers:
       '@pylab/contracts':
         specifier: workspace:*
         version: link:../contracts
+
+  packages/progress-policy:
+    dependencies:
+      '@pylab/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@pylab/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
+      '@pylab/learner-model':
+        specifier: workspace:*
+        version: link:../learner-model
+      '@pylab/paths':
+        specifier: workspace:*
+        version: link:../paths
 
   packages/sandbox:
     dependencies:
@@ -526,9 +582,30 @@ importers:
       '@pylab/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@pylab/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
       '@pylab/db':
         specifier: workspace:*
         version: link:../db
+      '@pylab/feedback':
+        specifier: workspace:*
+        version: link:../feedback
+      '@pylab/learner-model':
+        specifier: workspace:*
+        version: link:../learner-model
+      '@pylab/paths':
+        specifier: workspace:*
+        version: link:../paths
+      '@pylab/progress-policy':
+        specifier: workspace:*
+        version: link:../progress-policy
+      '@pylab/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
+      ai:
+        specifier: 7.1.4
+        version: 7.1.4(zod@4.6.7)
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.3

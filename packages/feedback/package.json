@@ -1,0 +1,15 @@
+{
+  "name": "@pylab/feedback",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "plain-words feedback on a run: the one-sentence verdict and the static explanations of the most common Python errors; pure, no model",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {}
+}

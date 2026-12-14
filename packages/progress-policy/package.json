@@ -1,0 +1,20 @@
+{
+  "name": "@pylab/progress-policy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the rules that decide what to do today: next lesson, review mix, weekly goal and streak weeks, exam readiness; in code, no model",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/contracts": "workspace:*",
+    "@pylab/curriculum": "workspace:*",
+    "@pylab/paths": "workspace:*",
+    "@pylab/learner-model": "workspace:*"
+  }
+}

@@ -9,6 +9,8 @@ import { adminAudit, passkey, session, user } from "../schema/auth.ts";
 export const USER_DATA_TABLES = [
   "user_profiles",
   "code_submissions",
+  "lesson_progress",
+  "item_answers",
   "daily_usage",
   "subscriptions",
   "billing_events",

@@ -1,0 +1,518 @@
+import type { LearningPath } from "@pylab/contracts";
+import { getItem, type Item, type Localized, type RunnableExample, visibleTests } from "@pylab/curriculum";
+import {
+  codeSubmissionRepository,
+  type Db,
+  getDb,
+  itemAnswerRepository,
+  type LessonProgressRow,
+  lessonProgressRepository,
+  practiceHistoryRepository,
+  profileRepository,
+} from "@pylab/db";
+import { itemsSummary } from "@pylab/learner-model";
+import { isProject, type LessonPage, lessonPages, type PathStep, pathOfStep, placeOf } from "@pylab/paths";
+import {
+  dayOf,
+  type LessonRecord,
+  type NextStep,
+  nextStep,
+  reviewMix,
+  streakWeeks,
+  type WeekProgress,
+  weekProgress,
+} from "@pylab/progress-policy";
+import type { PublicRunResult, RunResult, SandboxRunner } from "@pylab/sandbox";
+import { toPublicResult } from "@pylab/sandbox";
+import { trackProductEvent } from "./analytics.ts";
+import type { Learner } from "./learner.ts";
+import { serverRunner } from "./sandbox.ts";
+import { consumeDailyQuota, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
+
+/**
+ * Daily practice (PRD US-7, US-8): Today, the lesson flow, and every graded attempt in it. The pages only ever reach
+ * the database and the sandbox through here, for the signed-in learner. What leaves for the browser never holds an
+ * answer key, a reference solution or a hidden test (PRD §Sandbox: hidden tests never reach the browser).
+ */
+
+export type PracticeOptions = { db?: Db; now?: Date; timeZone?: string };
+
+/** Italian learners first: days and weeks are counted in Rome's time until a profile setting exists. */
+export const DEFAULT_TIME_ZONE = "Europe/Rome";
+
+const DAYS_OF_HISTORY = 7 * 12;
+
+export class PracticeError extends Error {
+  override name = "PracticeError";
+  constructor(
+    readonly code: "not_found" | "not_reachable" | "bad_request",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const recordsOf = (rows: readonly LessonProgressRow[]): LessonRecord[] =>
+  rows.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
+
+// ── Today ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface TodayOverview {
+  /** No path yet: the first-access state (C1-empty). */
+  readonly path: LearningPath | null;
+  readonly band: string | null;
+  readonly completed: readonly string[];
+  readonly next: NextStep | null;
+  readonly week: WeekProgress;
+  readonly streakWeeks: number;
+  /** Cards due in the 2-minute review before the lesson. */
+  readonly reviewCards: number;
+  readonly lastResult: {
+    readonly lessonId: string;
+    readonly firstTry: number;
+    readonly solved: number;
+    readonly total: number;
+  } | null;
+}
+
+/** Everything Today (C1) shows, from the stored progress and the rules of @pylab/progress-policy. */
+export async function getTodayOverview(learner: Learner, options: PracticeOptions = {}): Promise<TodayOverview> {
+  const db = options.db ?? getDb();
+  const now = options.now ?? new Date();
+  const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
+  const [profile, rows, outcomes, last] = await Promise.all([
+    profileRepository.get(db, learner.userId),
+    lessonProgressRepository.list(db, learner.userId),
+    practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(now.getTime() - DAYS_OF_HISTORY * 86_400_000)),
+    practiceHistoryRepository.lastCompleted(db, learner.userId),
+  ]);
+  const records = recordsOf(rows);
+  const today = dayOf(now, timeZone);
+  const practiceDays = new Set([
+    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
+    ...records.flatMap((record) => (record.completedAt ? [dayOf(record.completedAt, timeZone)] : [])),
+  ]);
+  const path = profile?.currentPath ?? null;
+  let lastResult: TodayOverview["lastResult"] = null;
+  if (last) {
+    const step = placeOf(pathOfStep(last.lessonId) ?? "P1_P2", last.lessonId)?.step;
+    if (step) {
+      const itemIds = lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
+      const summary = itemsSummary(itemIds, outcomes, new Set(last.solutionShown));
+      lastResult = {
+        lessonId: last.lessonId,
+        firstTry: summary.firstTry,
+        solved: summary.solved,
+        total: summary.total,
+      };
+    }
+  }
+  return {
+    path,
+    band: profile?.overallBand ?? null,
+    completed: records.filter((record) => record.completedAt).map((record) => record.lessonId),
+    next: path ? nextStep(path, records) : null,
+    week: weekProgress(practiceDays, today),
+    streakWeeks: streakWeeks(practiceDays, today),
+    reviewCards: reviewMix(records, now).length,
+    lastResult,
+  };
+}
+
+/** "Parto da P1" on the first-access state: the learner skips the placement test and starts the P1 → P2 path. */
+export async function startPath(learner: Learner, path: LearningPath = "P1_P2", options: PracticeOptions = {}) {
+  const db = options.db ?? getDb();
+  const profile = await profileRepository.get(db, learner.userId);
+  // Never moves a learner off a path they are on: changing path asks first (D2, another screen).
+  if (profile?.currentPath) return profile.currentPath;
+  return (await profileRepository.upsert(db, learner.userId, { currentPath: path })).currentPath;
+}
+
+// ── The lesson ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A visible test, as the editor's test panel shows it. Hidden tests are only counted. */
+export type ClientTest = { readonly name: string; readonly stdin?: string; readonly stdout: string };
+
+/** An item as the browser may see it: no key, no solution, no hidden test. */
+export type ClientItem =
+  | {
+      readonly id: string;
+      readonly kind: "multiple_choice";
+      readonly prompt: Localized;
+      readonly code?: string;
+      readonly options: readonly Localized[];
+    }
+  | {
+      readonly id: string;
+      readonly kind: "predict_output";
+      readonly prompt: Localized;
+      readonly code: string;
+      readonly options: readonly string[];
+    }
+  | {
+      readonly id: string;
+      readonly kind: "code_exercise" | "fix_bug" | "complete_line";
+      readonly prompt: Localized;
+      /** What the editor starts with. */
+      readonly starter: string;
+      readonly tests: readonly ClientTest[];
+      readonly hiddenTests: number;
+    };
+
+export function clientItem(item: Item): ClientItem {
+  switch (item.kind) {
+    case "multiple_choice":
+      return { id: item.id, kind: item.kind, prompt: item.prompt, code: item.code, options: item.options };
+    case "predict_output":
+      return { id: item.id, kind: item.kind, prompt: item.prompt, code: item.code, options: item.options };
+    default: {
+      const tests = visibleTests(item);
+      const starter =
+        item.kind === "code_exercise" ? item.starter : item.kind === "fix_bug" ? item.code : item.template;
+      return {
+        id: item.id,
+        kind: item.kind,
+        prompt: item.prompt,
+        starter,
+        tests,
+        hiddenTests: item.tests.length - tests.length,
+      };
+    }
+  }
+}
+
+export type ClientPage =
+  | { readonly kind: "concept" }
+  | {
+      readonly kind: "item";
+      readonly phase: Extract<LessonPage, { kind: "item" }>["phase"];
+      readonly number: number;
+      readonly item: ClientItem;
+    };
+
+export interface LessonView {
+  readonly id: string;
+  readonly path: LearningPath;
+  readonly title: Localized;
+  readonly minutes: number;
+  readonly module: { readonly id: string; readonly title: Localized; readonly position: number; readonly of: number };
+  readonly project: boolean;
+  /** The concept: its text and runnable example; a project's brief has no example. */
+  readonly concept: { readonly text: Localized; readonly example: RunnableExample | null };
+  readonly remember: Localized;
+  readonly pages: readonly ClientPage[];
+  readonly progress: {
+    readonly step: number;
+    readonly completed: boolean;
+    /** Items passed (or answered, for closed items), so the outline can tick them. */
+    readonly resolved: readonly string[];
+    readonly solutionShown: readonly string[];
+    readonly hints: Readonly<Record<string, number>>;
+  };
+}
+
+function stepOf(lessonId: string): {
+  step: PathStep;
+  path: LearningPath;
+  position: number;
+  of: number;
+  module: { id: string; title: Localized };
+} {
+  const path = pathOfStep(lessonId);
+  const place = path ? placeOf(path, lessonId) : null;
+  if (!path || !place) throw new PracticeError("not_found", `no lesson ${lessonId}`);
+  return { step: place.step, path, position: place.position, of: place.of, module: place.module };
+}
+
+function itemOrThrow(itemId: string): Item {
+  const item = getItem(itemId);
+  if (!item) throw new PracticeError("not_found", `no item ${itemId}`);
+  return item;
+}
+
+async function resolvedItems(db: Db, learner: Learner, itemIds: readonly string[]) {
+  const status = await practiceHistoryRepository.itemStatus(db, learner.userId, itemIds);
+  return new Set([...status.passed, ...status.answered]);
+}
+
+/** The lesson page's data for the learner, with where they are in it. */
+export async function getLessonView(
+  learner: Learner,
+  lessonId: string,
+  options: PracticeOptions = {},
+): Promise<LessonView> {
+  const db = options.db ?? getDb();
+  const { step, path, position, of, module } = stepOf(lessonId);
+  const pages = lessonPages(step);
+  const itemIds = pages.flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
+  const [row, resolved] = await Promise.all([
+    lessonProgressRepository.get(db, learner.userId, lessonId),
+    resolvedItems(db, learner, itemIds),
+  ]);
+  return {
+    id: step.id,
+    path,
+    title: step.title,
+    minutes: step.minutes,
+    module: { id: module.id, title: module.title, position, of },
+    project: isProject(step),
+    concept: isProject(step)
+      ? { text: step.brief, example: null }
+      : { text: step.discover.text, example: step.discover.example },
+    remember: step.remember,
+    pages: pages.map((page) =>
+      page.kind === "concept"
+        ? page
+        : { kind: "item", phase: page.phase, number: page.number, item: clientItem(itemOrThrow(page.itemId)) },
+    ),
+    progress: {
+      step: Math.min(row?.step ?? 0, pages.length - 1),
+      completed: Boolean(row?.completedAt),
+      resolved: itemIds.filter((id) => resolved.has(id)),
+      solutionShown: row?.solutionShown ?? [],
+      hints: row?.hints ?? {},
+    },
+  };
+}
+
+function itemIndexIn(lessonId: string, itemId: string): { pages: readonly LessonPage[]; index: number } {
+  const { step } = stepOf(lessonId);
+  const pages = lessonPages(step);
+  const index = pages.findIndex((page) => page.kind === "item" && page.itemId === itemId);
+  if (index === -1) throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
+  return { pages, index };
+}
+
+/**
+ * Moves to a page of the lesson. Linear: the next page opens once the current item is passed, answered (closed
+ * items), or its solution was shown. Going back is always allowed and changes nothing. Past the last page the lesson
+ * is finished.
+ */
+export async function advanceLesson(
+  learner: Learner,
+  lessonId: string,
+  toStep: number,
+  options: PracticeOptions = {},
+): Promise<{ step: number; completed: boolean }> {
+  const db = options.db ?? getDb();
+  const { step } = stepOf(lessonId);
+  const pages = lessonPages(step);
+  if (!Number.isInteger(toStep) || toStep < 0 || toStep > pages.length) {
+    throw new PracticeError("bad_request", "no such step");
+  }
+  const row = await lessonProgressRepository.get(db, learner.userId, lessonId);
+  const reached = row?.step ?? 0;
+  if (toStep <= reached && toStep < pages.length) {
+    const opened = row ?? (await lessonProgressRepository.advance(db, learner.userId, lessonId, 0, false, options.now));
+    return { step: toStep, completed: Boolean(opened.completedAt) };
+  }
+  if (toStep > reached + 1) throw new PracticeError("not_reachable", "finish the current step first");
+  const current = pages[reached];
+  if (current?.kind === "item") {
+    const resolved = await resolvedItems(db, learner, [current.itemId]);
+    const shown = row?.solutionShown.includes(current.itemId) ?? false;
+    if (!resolved.has(current.itemId) && !shown)
+      throw new PracticeError("not_reachable", "finish the current step first");
+  }
+  const complete = toStep === pages.length;
+  const saved = await lessonProgressRepository.advance(
+    db,
+    learner.userId,
+    lessonId,
+    Math.min(toStep, pages.length - 1),
+    complete,
+    options.now,
+  );
+  return { step: Math.min(toStep, pages.length - 1), completed: Boolean(saved.completedAt) };
+}
+
+/** The answer to a closed item, checked against the key on the server. */
+export async function answerClosedItem(
+  learner: Learner,
+  input: { lessonId: string; itemId: string; choice: number },
+  options: PracticeOptions = {},
+): Promise<{ correct: boolean; answer: number; rationale: Localized }> {
+  const db = options.db ?? getDb();
+  itemIndexIn(input.lessonId, input.itemId);
+  const item = itemOrThrow(input.itemId);
+  if (item.kind !== "multiple_choice" && item.kind !== "predict_output") {
+    throw new PracticeError("bad_request", "not a closed item");
+  }
+  if (!Number.isInteger(input.choice) || input.choice < 0 || input.choice > 3) {
+    throw new PracticeError("bad_request", "choice out of range");
+  }
+  const correct = input.choice === item.answer;
+  await itemAnswerRepository.record(db, learner.userId, {
+    itemId: item.id,
+    context: "practice",
+    choice: input.choice,
+    correct,
+  });
+  await trackProductEvent("exercise_submitted", learner.userId, {
+    itemId: item.id,
+    kind: item.kind,
+    passed: correct,
+    testsPassed: correct ? 1 : 0,
+    testsTotal: 1,
+    context: "practice",
+  });
+  return { correct, answer: item.answer, rationale: item.rationale };
+}
+
+/** What the browser reports after running the visible tests with Pyodide. */
+export type BrowserRun = {
+  readonly results: readonly { name: string; passed: boolean }[];
+  /** The exception type when the code did not run to the end (SyntaxError, TimeoutError…), else null. */
+  readonly errorKind: string | null;
+  readonly durationMs?: number;
+};
+
+export type CheckOutcome = {
+  readonly passed: boolean;
+  /** Visible tests by name, then hidden ones as "hidden" (never their content). */
+  readonly tests: readonly { name: string; passed: boolean; hidden: boolean }[];
+  readonly passedCount: number;
+  readonly total: number;
+  /** Where the verdict was decided. */
+  readonly runner: "browser" | "server";
+  /** The server run's public result, when the server ran the code (its error, its output). */
+  readonly server: PublicRunResult | null;
+};
+
+function codeItem(item: Item) {
+  if (item.kind === "multiple_choice" || item.kind === "predict_output") {
+    throw new PracticeError("bad_request", "not a code item");
+  }
+  return item;
+}
+
+/** All of an item's tests as output cases for the sandbox: expected outputs stay on the server. */
+function casesOf(item: ReturnType<typeof codeItem>) {
+  return item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout }));
+}
+
+export type CheckOptions = PracticeOptions & QuotaOptions & { runner?: SandboxRunner };
+
+/**
+ * "Check" on a code item (PRD US-8). The browser has run the visible tests with Pyodide and reports them. A failed
+ * visible test decides on its own (the code is wrong whatever the hidden tests say). When every visible test passed
+ * and the item has hidden tests, the server runs every test in its sandbox and decides: hidden tests never reach the
+ * browser. Right only when every test is green; a model never decides. Stored in code_submissions, with
+ * `exercise_submitted`.
+ */
+export async function checkPracticeCode(
+  learner: Learner,
+  input: { lessonId: string; itemId: string; code: string; browser: BrowserRun | null },
+  options: CheckOptions = {},
+): Promise<CheckOutcome> {
+  const db = options.db ?? getDb();
+  itemIndexIn(input.lessonId, input.itemId);
+  const item = codeItem(itemOrThrow(input.itemId));
+  if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
+  const visible = visibleTests(item);
+  const hidden = item.tests.length - visible.length;
+
+  let outcome: CheckOutcome;
+  const browser = input.browser;
+  const browserComplete =
+    browser !== null && visible.every((test) => browser.results.some((result) => result.name === test.name));
+  const browserFailed =
+    browserComplete && (browser.errorKind !== null || browser.results.some((result) => !result.passed));
+
+  if (browser && browserComplete && (browserFailed || hidden === 0)) {
+    const results = visible.map((test) => ({
+      name: test.name,
+      passed: browser.results.find((result) => result.name === test.name)?.passed === true && !browser.errorKind,
+    }));
+    await codeSubmissionRepository.record(db, learner.userId, {
+      itemId: item.id,
+      context: "practice",
+      runner: "browser",
+      code: input.code,
+      results,
+      durationMs: browser.durationMs ?? null,
+      errorKind: browser.errorKind,
+    });
+    const tests = results.map((result) => ({ ...result, hidden: false }));
+    const passedCount = tests.filter((test) => test.passed).length;
+    outcome = {
+      passed: !browser.errorKind && passedCount === tests.length && tests.length > 0,
+      tests,
+      passedCount,
+      total: tests.length,
+      runner: "browser",
+      server: null,
+    };
+  } else {
+    // The server decides: hidden tests, or no trustworthy browser run (Python could not start in the browser, X7).
+    const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
+    if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
+    const runner = options.runner ?? serverRunner();
+    const result: RunResult = await runner.run({ code: input.code, cases: casesOf(item) });
+    const hiddenNames = new Set(item.tests.filter((test) => test.hidden).map((test) => test.name));
+    const results = item.tests.map((test) => ({
+      name: test.name,
+      passed: result.tests.find((run) => run.name === test.name)?.passed === true,
+    }));
+    const errorKind = result.status === "ok" ? null : (result.error?.type ?? statusError(result.status));
+    await codeSubmissionRepository.record(db, learner.userId, {
+      itemId: item.id,
+      context: "practice",
+      runner: "server",
+      code: input.code,
+      results,
+      durationMs: result.durationMs,
+      errorKind,
+    });
+    // Hidden tests are named only as hidden, in order: their names can hint at their inputs.
+    const tests = results.map((test) =>
+      hiddenNames.has(test.name) ? { name: "hidden", passed: test.passed, hidden: true } : { ...test, hidden: false },
+    );
+    const passedCount = tests.filter((test) => test.passed).length;
+    const server = toPublicResult(result);
+    outcome = {
+      passed: result.allPassed && passedCount === tests.length,
+      tests,
+      passedCount,
+      total: tests.length,
+      runner: "server",
+      // The output of runs on hidden inputs stays on the server too.
+      server: { ...server, stdout: "", tests: tests.map(({ name, passed }) => ({ name, passed })) },
+    };
+  }
+  await trackProductEvent("exercise_submitted", learner.userId, {
+    itemId: item.id,
+    kind: item.kind,
+    passed: outcome.passed,
+    testsPassed: outcome.passedCount,
+    testsTotal: outcome.total,
+    context: "practice",
+  });
+  return outcome;
+}
+
+function statusError(status: RunResult["status"]): string {
+  return status === "timeout" ? "TimeoutError" : status === "memory" ? "MemoryError" : "RunnerError";
+}
+
+/**
+ * "Run" on the server, when Python cannot start in the browser (X7, "Continue on the server"): the learner's code
+ * with the example's or the item's first visible input, no tests. Counted against the daily server-run cap.
+ */
+export async function runOnServer(
+  learner: Learner,
+  input: { code: string; stdin?: string },
+  options: CheckOptions = {},
+): Promise<PublicRunResult> {
+  const db = options.db ?? getDb();
+  if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
+  const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
+  if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
+  const runner = options.runner ?? serverRunner();
+  return toPublicResult(await runner.run({ code: input.code, stdin: input.stdin }));
+}
+
+/** The learner's profile (band, path), or null before the first choice. */
+export async function getProfile(learner: Learner, options: PracticeOptions = {}) {
+  return profileRepository.get(options.db ?? getDb(), learner.userId);
+}

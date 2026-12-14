@@ -1,0 +1,36 @@
+import { getLessonView, PracticeError } from "@pylab/services";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { LessonFlow } from "@/components/lesson/lesson-flow";
+import { requireLearner } from "@/lib/session";
+
+type Props = { params: Promise<{ locale: string; id: string }> };
+
+async function load(id: string) {
+  const learner = await requireLearner(`/app/lesson/${id}`);
+  try {
+    return await getLessonView(learner, id);
+  } catch (error) {
+    if (error instanceof PracticeError && error.code === "not_found") notFound();
+    throw error;
+  }
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, id } = await params;
+  const view = await load(id);
+  return { title: view.title[locale === "it" ? "it" : "en"] };
+}
+
+/**
+ * The lesson (board C2, `/app/lesson/[id]`): the fixed flow, concept with a runnable example, three exercises, the
+ * check. Three columns on a computer, one on a phone. Python runs in the browser with Pyodide; the server's sandbox
+ * decides when hidden tests are involved, and takes over when Python cannot start (X7).
+ */
+export default async function LessonPage({ params }: Props) {
+  const { locale, id } = await params;
+  setRequestLocale(locale);
+  const view = await load(id);
+  return <LessonFlow view={view} lang={locale === "it" ? "it" : "en"} />;
+}

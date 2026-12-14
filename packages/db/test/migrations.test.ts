@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { testDatabase } from "./db.ts";
 
-const USER_OWNED = ["billing_events", "code_submissions", "daily_usage", "subscriptions", "user_profiles"];
+const USER_OWNED = [
+  "billing_events",
+  "code_submissions",
+  "daily_usage",
+  "item_answers",
+  "lesson_progress",
+  "subscriptions",
+  "user_profiles",
+];
 
 /**
  * No row-level security: Better Auth's tables, its rate limiter and the sign-up invites (read outside any user context),

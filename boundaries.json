@@ -13,6 +13,22 @@
       "purpose": "the P1 → P5 curriculum as typed data: can-do objectives per band, concepts, beginners' typical mistakes; pure data, no database access",
       "may_depend_on": ["contracts"]
     },
+    "packages/paths": {
+      "purpose": "the learning paths P1→P2 … P4→P5 built from the curriculum: modules, steps and where a learner is; pure logic",
+      "may_depend_on": ["contracts", "curriculum"]
+    },
+    "packages/learner-model": {
+      "purpose": "objective states and item summaries from a learner's graded attempts; pure logic, no database, no model",
+      "may_depend_on": ["contracts", "curriculum"]
+    },
+    "packages/progress-policy": {
+      "purpose": "what to do today: next lesson, review mix, weekly goal and streak weeks, exam readiness; rules in code, no model, no database",
+      "may_depend_on": ["contracts", "curriculum", "paths", "learner-model"]
+    },
+    "packages/feedback": {
+      "purpose": "a run's outcome in plain words: the one-sentence verdict and the static explanations of the common Python errors; pure, no model",
+      "may_depend_on": []
+    },
     "packages/sandbox": {
       "purpose": "runs the learner's Python against an item's tests behind a port: Pyodide in the browser for practice, a closed-network server sandbox for placement and exams; the provider is an adapter",
       "may_depend_on": ["contracts", "config"]
@@ -43,7 +59,20 @@
     },
     "packages/services": {
       "purpose": "application service facade: the only domain door for pages, jobs and agents, with ownership checks",
-      "may_depend_on": ["contracts", "curriculum", "sandbox", "db", "auth", "agent-kit", "billing", "config"]
+      "may_depend_on": [
+        "contracts",
+        "curriculum",
+        "paths",
+        "learner-model",
+        "progress-policy",
+        "feedback",
+        "sandbox",
+        "db",
+        "auth",
+        "agent-kit",
+        "billing",
+        "config"
+      ]
     },
     "apps/web": {
       "purpose": "the Next.js 16 app, with the agent in agent/",
@@ -52,7 +81,7 @@
   },
   "paths": {
     "apps/web/agent": {
-      "may_import": ["contracts", "curriculum", "services", "agent-kit"]
+      "may_import": ["contracts", "curriculum", "feedback", "services", "agent-kit"]
     }
   }
 }

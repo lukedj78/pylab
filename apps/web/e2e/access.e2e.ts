@@ -1,6 +1,6 @@
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
-import { latestCode } from "./outbox";
+import { latestCode, signInWithCode } from "./outbox";
 
 const GUEST = `guest-${Date.now()}@e2e.test`;
 let inviteLink = "";
@@ -78,13 +78,3 @@ test.describe
       await expect(page.getByText("Per ora PyLab è solo su invito.")).toBeVisible();
     });
   });
-
-async function signInWithCode(page: import("@playwright/test").Page, email: string) {
-  const sent = await page.request.post("/api/auth/email-otp/send-verification-otp", {
-    data: { email, type: "sign-in" },
-  });
-  expect(sent.ok()).toBe(true);
-  const otp = await latestCode(email);
-  const signedIn = await page.request.post("/api/auth/sign-in/email-otp", { data: { email, otp } });
-  expect(signedIn.ok()).toBe(true);
-}

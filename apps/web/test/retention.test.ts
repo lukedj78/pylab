@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { retentionDays } from "../lib/retention";
 
 describe("retentionDays", () => {
-  it("is off when unset or empty", () => {
-    expect(retentionDays({})).toBeNull();
-    expect(retentionDays({ DATA_RETENTION_DAYS: "  " })).toBeNull();
+  it("is 180 days when unset or empty, and off only when asked", () => {
+    expect(retentionDays({})).toBe(180);
+    expect(retentionDays({ DATA_RETENTION_DAYS: "  " })).toBe(180);
+    expect(retentionDays({ DATA_RETENTION_DAYS: "off" })).toBeNull();
   });
 
   it("reads a whole number of days from 30 up", () => {
