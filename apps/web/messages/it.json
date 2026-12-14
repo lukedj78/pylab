@@ -362,7 +362,7 @@
     "weekSummary": "{done} di {goal} giorni",
     "streak": "{count, plural, =0 {Ancora nessuna settimana di fila} one {# settimana di fila} other {# settimane di fila}}",
     "lastResult": "Ultima lezione",
-    "lastResultLine": "<b>{title}</b>: {firstTry} esercizi su {total} giusti al primo colpo.",
+    "lastResultLine": "<b>{title}</b>: {firstTry, plural, one {# esercizio} other {# esercizi}} su {total} {firstTry, plural, one {giusto} other {giusti}} al primo colpo.",
     "reviewLesson": "Ripassa la lezione",
     "moduleTitle": "Modulo: {module}",
     "stepStatus": {
@@ -377,7 +377,7 @@
     "takeTest": "Fai il test d'ingresso",
     "seeResult": "Vedi il risultato del test",
     "examOpen": "Vai all'esame",
-    "trailSummary": "{done} moduli su {total} · poi l'esame {band}",
+    "trailSummary": "{done, plural, one {# modulo} other {# moduli}} su {total} · poi l'esame {band}",
     "trailLesson": "lezione {position} di {of}",
     "trailLabel": "Moduli del percorso",
     "weekHistoryTitle": "Ultime 8 settimane",
@@ -521,7 +521,7 @@
       "backToToday": "Torna a Oggi",
       "enough": "Basta per oggi",
       "path": "Percorso {band}",
-      "pathSummary": "{done} moduli su {total} · poi l'esame {target}"
+      "pathSummary": "{done, plural, one {# modulo} other {# moduli}} su {total} · poi l'esame {target}"
     }
   },
   "Tutor": {

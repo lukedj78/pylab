@@ -362,7 +362,7 @@
     "weekSummary": "{done} of {goal} days",
     "streak": "{count, plural, =0 {No weeks in a row yet} one {# week in a row} other {# weeks in a row}}",
     "lastResult": "Last lesson",
-    "lastResultLine": "<b>{title}</b>: {firstTry} of {total} exercises right the first time.",
+    "lastResultLine": "<b>{title}</b>: {firstTry} of {total, plural, one {# exercise} other {# exercises}} right the first time.",
     "reviewLesson": "Review the lesson",
     "moduleTitle": "Module: {module}",
     "stepStatus": {
@@ -377,7 +377,7 @@
     "takeTest": "Take the placement test",
     "seeResult": "See your placement result",
     "examOpen": "See the exam",
-    "trailSummary": "{done} of {total} modules · then the {band} exam",
+    "trailSummary": "{done} of {total, plural, one {# module} other {# modules}} · then the {band} exam",
     "trailLesson": "lesson {position} of {of}",
     "trailLabel": "Modules of the path",
     "weekHistoryTitle": "Last 8 weeks",
@@ -521,7 +521,7 @@
       "backToToday": "Back to Today",
       "enough": "That's enough for today",
       "path": "Path {band}",
-      "pathSummary": "{done} of {total} modules · then the {target} exam"
+      "pathSummary": "{done} of {total, plural, one {# module} other {# modules}} · then the {target} exam"
     }
   },
   "Tutor": {
