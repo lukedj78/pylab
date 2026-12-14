@@ -16,7 +16,9 @@ export const PROTECTED = ["/app"];
 export default function proxy(request: NextRequest) {
   const { locale, path } = splitLocale(request.nextUrl.pathname);
   const isProtected = PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
-  if (isProtected && !getSessionCookie(request)) {
+  // A server action (Next-Action header) is not a page: redirected, the page could never learn that the session ended.
+  // The action checks the session itself and answers "session", so the page keeps the code and asks to sign in (X6).
+  if (isProtected && !getSessionCookie(request) && !request.headers.has("next-action")) {
     const signIn = new URL(`/${locale}/sign-in`, request.url);
     signIn.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(signIn);

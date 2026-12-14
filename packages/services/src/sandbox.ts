@@ -1,4 +1,4 @@
-import { readSandboxEnv } from "@pylab/config";
+import { localSandboxInProduction, readSandboxEnv } from "@pylab/config";
 import type { SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, localProcessClient, vercelSandboxClient } from "@pylab/sandbox/server";
 
@@ -13,7 +13,7 @@ export function serverRunner(): SandboxRunner {
     const env = readSandboxEnv();
     const client =
       env.SANDBOX_PROVIDER === "local"
-        ? localProcessClient()
+        ? localProcessClient({ allowInProduction: localSandboxInProduction(env) })
         : vercelSandboxClient(
             env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
               ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }

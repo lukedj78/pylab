@@ -49,7 +49,7 @@ export default async function Landing({ params }: Props) {
             {t("haveInvite")}
           </LinkButton>
         </div>
-        <p className="text-caption text-subtle-foreground">{t("inviteOnly")}</p>
+        <p className="text-caption text-muted-foreground">{t("inviteOnly")}</p>
       </section>
 
       <Card aria-hidden="true" className="gap-0 p-0 shadow-popup">

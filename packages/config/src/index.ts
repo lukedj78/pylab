@@ -7,6 +7,7 @@ export {
   billingEnvSchema,
   type Env,
   envSchema,
+  localSandboxInProduction,
   type PaymentsProvider,
   paymentsEnvSchema,
   readAccessMode,

@@ -100,7 +100,7 @@ export function SignInFlow({ next }: { next: string }) {
         </Button>
       </AuthCard>
       {error && <AuthNotice tone="error">{t(`errors.${error}`)}</AuthNotice>}
-      <p className="text-center text-sm text-subtle-foreground">{t("signIn.needInvite")}</p>
+      <p className="text-center text-sm text-muted-foreground">{t("signIn.needInvite")}</p>
     </AuthColumn>
   );
 }

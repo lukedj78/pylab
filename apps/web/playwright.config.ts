@@ -36,7 +36,17 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/learner.e2e.ts" },
+    // The lesson flow on a phone (390 px, touch) and in Italian (#54). Chromium with an iPhone's screen: WebKit is not
+    // installed on CI.
+    {
+      name: "phone",
+      use: { ...devices["iPhone 14"], browserName: "chromium", defaultBrowserType: "chromium" },
+      testMatch: "**/learner.e2e.ts",
+    },
+    { name: "italian", use: { ...devices["Desktop Chrome"], locale: "it-IT" }, testMatch: "**/learner.e2e.ts" },
+  ],
   webServer: [
     {
       command: "pnpm --filter @pylab/db db:e2e-server",
@@ -70,6 +80,8 @@ export default defineConfig({
         SIGNUP_MODE: "invite",
         // The server checks of exercises with hidden tests run python3 on this machine (never in production).
         SANDBOX_PROVIDER: "local",
+        // `next start` is a production server: this lets it use the local python3 all the same (never on Vercel).
+        SANDBOX_LOCAL_E2E: "1",
         PAYMENTS_PROVIDER: "none",
         ANALYTICS_PROVIDER: "none",
         CRON_SECRET: "e2e-only-cron-secret",

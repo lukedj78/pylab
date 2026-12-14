@@ -13,7 +13,7 @@ type Props = { params: Promise<{ locale: string; id: string }> };
 async function load(id: string) {
   const learner = await requireLearner(`/app/lesson/${id}`);
   try {
-    return await getLessonView(learner, id);
+    return { learner, view: await getLessonView(learner, id) };
   } catch (error) {
     if (error instanceof PracticeError && error.code === "not_found") notFound();
     throw error;
@@ -22,7 +22,7 @@ async function load(id: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const view = await load(id);
+  const { view } = await load(id);
   return { title: view.title[locale === "it" ? "it" : "en"] };
 }
 
@@ -34,6 +34,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LessonPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const view = await load(id);
-  return <LessonFlow view={view} lang={locale === "it" ? "it" : "en"} />;
+  const { learner, view } = await load(id);
+  return <LessonFlow view={view} learnerId={learner.userId} lang={locale === "it" ? "it" : "en"} />;
 }

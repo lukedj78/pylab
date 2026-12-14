@@ -64,6 +64,10 @@ describe("readSandboxEnv", () => {
 
   it("refuses the local runner in production", () => {
     expect(() => readSandboxEnv({ NODE_ENV: "production", SANDBOX_PROVIDER: "local" })).toThrow("not in production");
+    // The e2e server (`next start`) may use python3, never on Vercel.
+    const e2e = { NODE_ENV: "production", SANDBOX_PROVIDER: "local", SANDBOX_LOCAL_E2E: "1" } as const;
+    expect(readSandboxEnv(e2e).SANDBOX_PROVIDER).toBe("local");
+    expect(() => readSandboxEnv({ ...e2e, VERCEL: "1" })).toThrow("not in production");
   });
 
   it("needs Vercel credentials in production, all three together", () => {

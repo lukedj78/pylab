@@ -19,6 +19,18 @@ export async function latestCode(email: string): Promise<string> {
   return code;
 }
 
+/** The code of an email sent after `previous` was read: waits until the newest code is a different one. */
+export async function nextCode(email: string, previous: string): Promise<string> {
+  let code = "";
+  await expect
+    .poll(async () => {
+      code = await latestCode(email);
+      return code;
+    })
+    .not.toBe(previous);
+  return code;
+}
+
 /** Signs in through the API with the emailed code (the page itself is tested in access.e2e.ts). */
 export async function signInWithCode(page: Page, email: string) {
   const sent = await page.request.post("/api/auth/email-otp/send-verification-otp", {

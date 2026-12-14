@@ -25,6 +25,14 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   return { title: { default: "PyLab", template: "%s · PyLab" }, description: t("description") };
 }
 
+/** Adds `.dark` to the document while the system asks for a dark scheme, and follows it when it changes. */
+const FOLLOW_SYSTEM_THEME = `(() => {
+  const query = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => document.documentElement.classList.toggle("dark", query.matches);
+  apply();
+  query.addEventListener("change", apply);
+})();`;
+
 /**
  * The document, in the page's language, in PyLab's design (`data-theme="pylab"`, generated from .workflow/DESIGN.md).
  */
@@ -33,7 +41,12 @@ export default async function LocaleLayout({ children, params }: Props) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   return (
-    <html lang={locale} data-theme="pylab">
+    <html lang={locale} data-theme="pylab" suppressHydrationWarning>
+      <head>
+        {/* Dark follows the system, set before the first paint so the page never flashes light (DESIGN.md dark-*). */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed script written here, no input in it. */}
+        <script dangerouslySetInnerHTML={{ __html: FOLLOW_SYSTEM_THEME }} />
+      </head>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

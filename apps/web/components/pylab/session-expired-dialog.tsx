@@ -88,7 +88,11 @@ export function SessionExpiredDialog({ open, email: known, onSignedIn }: Props) 
       <DialogContent showCloseButton={false} className="sm:max-w-110">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>{step === "code" ? tAuth("code.lead", { email }) : t("body")}</DialogDescription>
+          <DialogDescription>
+            {step === "code"
+              ? tAuth.rich("code.lead", { email, b: (chunks) => <b className="font-medium">{chunks}</b> })
+              : t("body")}
+          </DialogDescription>
         </DialogHeader>
 
         {step === "email" && (

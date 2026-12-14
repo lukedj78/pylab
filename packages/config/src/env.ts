@@ -156,9 +156,15 @@ export const sandboxEnvSchema = envSchema
     /** Per-run limits; @pylab/sandbox still caps them (30 s, 1024 MB). */
     SANDBOX_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
     SANDBOX_MEMORY_MB: z.coerce.number().int().min(64).max(1024).default(128),
+    /**
+     * The e2e server only: `next start` runs as production, where python3 on the machine is refused. "1" lets it run
+     * there for the end-to-end tests (X7, hidden tests); never honoured on Vercel (VERCEL=1).
+     */
+    SANDBOX_LOCAL_E2E: z.enum(["0", "1"]).default("0"),
+    VERCEL: z.string().optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.SANDBOX_PROVIDER === "local" && env.NODE_ENV === "production")
+    if (env.SANDBOX_PROVIDER === "local" && env.NODE_ENV === "production" && !localSandboxInProduction(env))
       ctx.addIssue({ code: "custom", path: ["SANDBOX_PROVIDER"], message: "local is not isolated: not in production" });
     const explicit = [env.VERCEL_TEAM_ID, env.VERCEL_PROJECT_ID, env.VERCEL_TOKEN].filter(Boolean).length;
     if (explicit !== 0 && explicit !== 3)
@@ -176,6 +182,11 @@ export const sandboxEnvSchema = envSchema
   });
 
 export type SandboxEnv = z.infer<typeof sandboxEnvSchema>;
+
+/** Whether python3 on the machine may run under a production build: the e2e server only, never on Vercel. */
+export function localSandboxInProduction(env: { SANDBOX_LOCAL_E2E?: string; VERCEL?: string }): boolean {
+  return env.SANDBOX_LOCAL_E2E === "1" && env.VERCEL !== "1";
+}
 
 export function readSandboxEnv(source: Record<string, string | undefined> = process.env): SandboxEnv {
   return sandboxEnvSchema.parse(source);

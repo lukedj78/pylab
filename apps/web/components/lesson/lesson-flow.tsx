@@ -2,8 +2,8 @@
 
 import type { LessonView } from "@pylab/services";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
-import { advanceAction } from "@/app/[locale]/app/lesson/[id]/actions";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { advanceAction, checkCodeAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import { PylabMark } from "@/components/app/pylab-mark";
 import { SessionExpiredDialog } from "@/components/pylab/session-expired-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { ClosedItem } from "./closed-item";
 import { CodeItem } from "./code-item";
 import { ConceptPage } from "./concept-page";
+import { flushChecks } from "./offline-queue";
 import { TutorDrawer } from "./tutor-drawer";
 import type { Lang, LessonContext, TutorRequest } from "./types";
 import { useOnline, usePython } from "./use-python";
@@ -27,7 +28,7 @@ import { useOnline, usePython } from "./use-python";
  * On a phone everything is one column and the outline becomes a row of chips. Linear: a page opens once the one
  * before it is done; going back is always possible.
  */
-export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
+export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learnerId: string; lang: Lang }) {
   const t = useTranslations("Lesson");
   const python = usePython();
   const online = useOnline();
@@ -43,6 +44,35 @@ export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
   const [sessionLost, setSessionLost] = useState(false);
   const [tutor, setTutor] = useState<TutorRequest | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
+
+  // Checks made offline are saved once the network is back, on opening the page (those left from before) and after
+  // signing back in.
+  const [signedInAgain, setSignedInAgain] = useState(0);
+  useEffect(() => {
+    if (!online) return;
+    void signedInAgain;
+    let live = true;
+    void flushChecks(learnerId, async (check) => {
+      const result = await checkCodeAction(check.lessonId, check.itemId, check.code, check.browser).catch(() => null);
+      if (!result) return "stop";
+      if (!result.ok) {
+        if (result.error === "session") {
+          if (live) setSessionLost(true);
+          return "stop";
+        }
+        // Refused: the server will never take this one (an item no longer in the lesson…), so it is dropped. A
+        // failure or the daily cap: kept for the next time, the others still go.
+        return result.error === "refused" ? "saved" : "skip";
+      }
+      if (live && result.value.passed && check.lessonId === view.id) {
+        setResolved((set) => new Set(set).add(check.itemId));
+      }
+      return "saved";
+    });
+    return () => {
+      live = false;
+    };
+  }, [online, view.id, learnerId, signedInAgain]);
 
   const page = pages[current];
   const itemPages = pages.filter((entry) => entry.kind === "item");
@@ -64,8 +94,10 @@ export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
       if (index < pages.length) return;
     }
     setMoving(true);
-    const result = await advanceAction(view.id, index);
+    const result = await advanceAction(view.id, index).catch(() => null);
     setMoving(false);
+    // No network (the request never reached the server): stay on this page.
+    if (!result) return;
     if (!result.ok) {
       if (result.error === "session") setSessionLost(true);
       return;
@@ -82,6 +114,7 @@ export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
   const context: LessonContext = useMemo(
     () => ({
       lessonId: view.id,
+      learnerId,
       lang,
       python,
       online,
@@ -94,7 +127,7 @@ export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
         setTutorOpen(true);
       },
     }),
-    [view.id, lang, python, online, serverMode],
+    [view.id, learnerId, lang, python, online, serverMode],
   );
 
   const next = () => void goTo(current + 1);
@@ -173,7 +206,13 @@ export function LessonFlow({ view, lang }: { view: LessonView; lang: Lang }) {
       ) : null}
 
       {/* X6: the session ended. The code stays in this browser (drafts); once back in, the page goes on. */}
-      <SessionExpiredDialog open={sessionLost} onSignedIn={() => setSessionLost(false)} />
+      <SessionExpiredDialog
+        open={sessionLost}
+        onSignedIn={() => {
+          setSessionLost(false);
+          setSignedInAgain((n) => n + 1);
+        }}
+      />
 
       {finished ? (
         <LessonDone view={view} lang={lang} onBack={() => void goTo(0)} />

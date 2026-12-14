@@ -16,6 +16,8 @@ export type TutorRequest =
 /** What every page of the lesson shares: Python, the network, the mode and the hooks back to the flow. */
 export type LessonContext = {
   lessonId: string;
+  /** The person signed in: offline checks are queued under their id. */
+  learnerId: string;
   lang: Lang;
   python: ReturnType<typeof usePython>;
   online: boolean;

@@ -16,6 +16,7 @@ import { TestResult, TestResults } from "@/components/ui/test-results";
 import { cn } from "@/lib/cn";
 import { useModKey } from "@/lib/use-mod-key";
 import { ErrorPanel } from "./error-panel";
+import { queueCheck } from "./offline-queue";
 import { type RunView, runCode } from "./run-code";
 import type { CodeClientItem, LessonContext } from "./types";
 import { PythonWarmup } from "./warmup";
@@ -28,6 +29,8 @@ type Checked = {
   received: Record<string, string>;
   error: PythonError | null;
   code: string;
+  /** Checked offline in the browser: saved once the network is back (offline-queue.ts). */
+  queued?: boolean;
 };
 
 export const draftKey = (itemId: string) => `pylab:draft:${itemId}`;
@@ -67,6 +70,8 @@ export function CodeItem({
   const [busy, setBusy] = useState<"run" | "check" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const ready = context.serverMode || context.python.state === "ready";
+  // Offline, Python in the browser still checks the visible tests; only the server can check hidden ones.
+  const canCheck = context.online || (!context.serverMode && item.hiddenTests === 0);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(draftKey(item.id));
@@ -99,8 +104,9 @@ export function CodeItem({
   };
 
   const check = async () => {
-    if (!ready || busy || !context.online) return;
+    if (!ready || busy || !canCheck) return;
     if (blankLeft) return setProblem(t("fillBlank"));
+    const offline = !context.online;
     setBusy("check");
     setProblem(null);
     let browser = null;
@@ -132,6 +138,27 @@ export function CodeItem({
         browser = null;
       }
     }
+    if (offline) {
+      setBusy(null);
+      if (!browser) return setProblem(t("checkFailed"));
+      const run = browser;
+      queueCheck({ learnerId: context.learnerId, lessonId: context.lessonId, itemId: item.id, code, browser: run });
+      const tests = run.results.map((test) => ({
+        name: test.name,
+        passed: test.passed && !run.errorKind,
+        hidden: false,
+      }));
+      const passedCount = tests.filter((test) => test.passed).length;
+      const local: CheckOutcome = {
+        passed: !run.errorKind && passedCount === tests.length && tests.length > 0,
+        tests,
+        passedCount,
+        total: tests.length,
+        runner: "browser",
+        server: null,
+      };
+      return setChecked({ outcome: local, received, error, code, queued: true });
+    }
     const response = await checkCodeAction(context.lessonId, item.id, code, browser);
     setBusy(null);
     if (!response.ok) {
@@ -153,7 +180,11 @@ export function CodeItem({
   const unsaved = checked ? checked.code !== code : code !== item.starter;
   const errorLine = (checked?.error ?? output?.error)?.line ?? null;
 
-  const status = !ready ? null : !context.online ? (
+  const status = !ready ? null : !context.online && checked?.queued && !unsaved ? (
+    <RunBarStatus className="text-warning" data-testid="check-queued">
+      {t("checkQueued", { passed: checked.outcome.passedCount, total: checked.outcome.total })}
+    </RunBarStatus>
+  ) : !context.online && !canCheck ? (
     <RunBarStatus className="text-warning">{unsaved ? t("waitingNetworkUnsaved") : t("waitingNetwork")}</RunBarStatus>
   ) : outcome ? (
     <RunBarStatus tone={passed ? "success" : checked?.error ? "destructive" : "default"}>
@@ -219,7 +250,13 @@ export function CodeItem({
             {ready ? status : <PythonWarmup />}
             <RunBarActions>
               {passed || (canMoveOn && !outcome) ? (
-                <Button variant="brand" onClick={onNext} pending={moving} data-testid="next-step">
+                <Button
+                  variant="brand"
+                  onClick={onNext}
+                  pending={moving}
+                  disabled={!context.online}
+                  data-testid="next-step"
+                >
                   {nextLabel}
                 </Button>
               ) : (
@@ -241,7 +278,7 @@ export function CodeItem({
                   <Button
                     variant={solutionShown ? "secondary" : "brand"}
                     onClick={check}
-                    disabled={!ready || !context.online}
+                    disabled={!ready || !canCheck}
                     pending={busy === "check"}
                     data-testid="check"
                   >
@@ -249,7 +286,13 @@ export function CodeItem({
                   </Button>
                   {/* Seen the solution: they may still try, or move on. */}
                   {solutionShown ? (
-                    <Button variant="brand" onClick={onNext} pending={moving} data-testid="next-step">
+                    <Button
+                      variant="brand"
+                      onClick={onNext}
+                      pending={moving}
+                      disabled={!context.online}
+                      data-testid="next-step"
+                    >
                       {nextLabel}
                     </Button>
                   ) : null}
