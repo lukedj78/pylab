@@ -172,4 +172,11 @@ test("a learner at the end of the path takes the level exam and is promoted", as
   // E1 now says the level is earned.
   await page.goto("/en/app/exam");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are P2 · Basics");
+
+  // Today no longer offers the exam: it shows the level earned (#99).
+  await page.goto("/en/app");
+  await expect(page.getByTestId("today-exam-passed")).toBeVisible();
+  await expect(page.getByTestId("today-earned-band")).toContainText("P2");
+  await expect(page.getByTestId("today-exam")).toHaveCount(0);
+  await axe(page);
 });

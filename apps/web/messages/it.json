@@ -355,6 +355,8 @@
     "examEyebrow": "Esame {band}",
     "examTitle": "Hai finito il percorso: ora c'è l'esame di livello",
     "examSoon": "Le regole dell'esame sono fisse e uguali per tutti.",
+    "examPassedTitle": "Esame superato: ora sei {band}",
+    "examPassedText": "Il percorso successivo arriva presto: Oggi te lo proporrà appena è pronto.",
     "week": "Questa settimana",
     "dayDone": "fatto",
     "dayToday": "oggi",

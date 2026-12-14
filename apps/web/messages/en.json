@@ -355,6 +355,8 @@
     "examEyebrow": "Exam {band}",
     "examTitle": "You finished the path: the level exam is next",
     "examSoon": "The exam's rules are fixed and the same for everyone.",
+    "examPassedTitle": "Exam passed: you are now {band}",
+    "examPassedText": "The next path is coming soon: Today will offer it as soon as it is ready.",
     "week": "This week",
     "dayDone": "practised",
     "dayToday": "today",

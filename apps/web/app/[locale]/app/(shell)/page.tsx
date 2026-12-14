@@ -1,12 +1,13 @@
 import { pathBands } from "@pylab/contracts";
 import { getLesson } from "@pylab/curriculum";
 import { pathMap } from "@pylab/paths";
-import { getMilestones, getPlacementOutcome, getTodayOverview } from "@pylab/services";
+import { getExamStatus, getMilestones, getPlacementOutcome, getTodayOverview } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
   ContinueCard,
   ExamCard,
+  ExamPassedCard,
   LastResultCard,
   LevelTrail,
   MilestonesCard,
@@ -58,11 +59,14 @@ export default async function TodayPage({ params }: Props) {
     map.modules.find((entry) => entry.module.id === current?.module.id) ?? map.modules.at(-1) ?? null;
   const last = overview.lastResult ? getLesson(overview.lastResult.lessonId) : undefined;
   const { from, to } = pathBands(overview.path);
+  // The path is finished: if the exam of this band is already passed, Today does not offer it again.
+  const exam = overview.next.kind === "lesson" ? null : await getExamStatus(caller, { locale });
+  const examPassed = exam?.kind === "passed" ? exam : null;
 
   return (
     <main className="mx-auto flex max-w-[1180px] flex-col gap-6 px-(--page-gutter) py-10 max-md:py-6">
       <h1 className="m-0 font-heading text-heading-lg">{firstName ? t("hello", { name: firstName }) : t("title")}</h1>
-      <LevelTrail map={map} band={from} target={to} lang={lang} />
+      <LevelTrail map={map} band={from} target={to} lang={lang} examDone={examPassed !== null} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           {overview.next.kind === "lesson" && current ? (
@@ -73,6 +77,8 @@ export default async function TodayPage({ params }: Props) {
               resumeStep={overview.next.resumeStep}
               reviewCards={overview.reviewCards}
             />
+          ) : examPassed ? (
+            <ExamPassedCard band={examPassed.band} earned={examPassed.earned} />
           ) : (
             <ExamCard band={from} />
           )}

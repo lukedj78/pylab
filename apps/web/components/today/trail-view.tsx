@@ -24,11 +24,14 @@ export function TrailView({
   modules,
   lesson,
   labels,
+  examDone = false,
 }: {
   modules: readonly { id: string; title: string; status: Status; fill: number }[];
   /** The lesson reached in the module in progress, when there is one. */
   lesson: { position: number; of: number } | null;
   labels: TrailLabels;
+  /** The exam is passed: its node is done. */
+  examDone?: boolean;
 }) {
   const current = modules.find((entry) => entry.status === "current");
   return (
@@ -71,9 +74,15 @@ export function TrailView({
         <li className="flex flex-col gap-1.5">
           <span
             aria-hidden
-            className="grid size-6 place-items-center rounded-(--radius-check) border border-dashed border-halo text-muted-foreground [--icon-size:14px]"
+            className={cn(
+              "grid size-6 place-items-center rounded-(--radius-check) [--icon-size:14px]",
+              examDone
+                ? "bg-success text-success-foreground"
+                : "border border-dashed border-halo text-muted-foreground",
+            )}
+            data-done={examDone ? "" : undefined}
           >
-            <Icon name="graduation-cap" />
+            <Icon name={examDone ? "check" : "graduation-cap"} />
           </span>
           <span aria-hidden className="text-sm text-muted-foreground max-md:hidden">
             {labels.exam}

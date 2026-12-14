@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { MILESTONE_ICON } from "@/components/milestones/milestone-icon";
 import { milestoneParts } from "@/components/milestones/milestone-text";
 import { LinkButton } from "@/components/pylab/link-button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Progress } from "@/components/ui/progress";
@@ -21,7 +22,20 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 /**
  * The level as a trail (Level Trail, board G1): see `TrailView`. The words come from the Today namespace.
  */
-export async function LevelTrail({ map, band, target, lang }: { map: PathMap; band: Band; target: Band; lang: Lang }) {
+export async function LevelTrail({
+  map,
+  band,
+  target,
+  lang,
+  examDone = false,
+}: {
+  map: PathMap;
+  band: Band;
+  target: Band;
+  lang: Lang;
+  /** The exam of this band is already passed. */
+  examDone?: boolean;
+}) {
   const t = await getTranslations("Today");
   const current = map.current;
   return (
@@ -33,6 +47,7 @@ export async function LevelTrail({ map, band, target, lang }: { map: PathMap; ba
         fill: entry.status === "done" ? 100 : entry.status === "current" ? (entry.done / entry.steps.length) * 100 : 0,
       }))}
       // The module's closing project is not a lesson: it counts as the last one.
+      examDone={examDone}
       lesson={current ? { position: Math.min(current.position, current.of - 1), of: current.of - 1 } : null}
       labels={{
         eyebrow: t("pathEyebrow", { band }),
@@ -122,6 +137,24 @@ export async function ExamCard({ band }: { band: Band }) {
       <LinkButton href="/app/exam" variant="brand" className="w-fit" data-testid="today-exam">
         {t("examOpen")}
       </LinkButton>
+    </Card>
+  );
+}
+
+/** The exam of this band is passed: the level earned, and the next path on its way (the lessons of the next band are not written yet). */
+export async function ExamPassedCard({ band, earned }: { band: Band; earned: Band }) {
+  const t = await getTranslations("Today");
+  const tBands = await getTranslations("PlacementResult.bands");
+  return (
+    <Card className="gap-3 p-8 max-md:p-5" data-testid="today-exam-passed">
+      <p className={eyebrow}>{t("examEyebrow", { band })}</p>
+      <div>
+        <Badge variant="success" data-testid="today-earned-band">
+          {earned} · {tBands(earned)}
+        </Badge>
+      </div>
+      <h2 className="m-0 font-heading text-heading-lg">{t("examPassedTitle", { band: earned })}</h2>
+      <p className="m-0 text-muted-foreground">{t("examPassedText")}</p>
     </Card>
   );
 }
