@@ -1,4 +1,4 @@
-import { getPlacementStatus } from "@pylab/services";
+import { getPlacementStatus, getProfile } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PlacementStartActions } from "@/components/placement/start-actions";
@@ -21,14 +21,15 @@ const SKILLS = [
 
 /**
  * The placement test's start (board B1, `/app/placement`): what it is, its four parts, and one primary action, Start
- * or Resume when a test is under way. "I have never programmed" skips it for P1.
+ * or Resume when a test is under way. "I have never programmed" skips it for P1, before any path. Taken again (from B4
+ * or the Path page) it measures progress: the result stays an estimate and never lowers a level earned by exam.
  */
 export default async function PlacementPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const learner = await requireLearner("/app/placement");
   const t = await getTranslations("Placement");
-  const status = await getPlacementStatus(learner, { locale });
+  const [status, profile] = await Promise.all([getPlacementStatus(learner, { locale }), getProfile(learner)]);
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-(--page-gutter) py-12 max-md:py-8">
@@ -53,7 +54,8 @@ export default async function PlacementPage({ params }: Props) {
           {t("resumeNote", { answered: status.answered, total: status.total })}
         </p>
       ) : null}
-      <PlacementStartActions resume={status.open} />
+      {/* A retake (US-6): already on a path, "Start from P1" has nothing to skip. */}
+      <PlacementStartActions resume={status.open} offerP1={!profile?.currentPath} />
     </main>
   );
 }

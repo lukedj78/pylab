@@ -9,6 +9,7 @@ import { type PathModuleRow, PathModules } from "@/components/path/path-modules"
 import { PathTrainingCard } from "@/components/path/training-card";
 import { StartEmptyActions } from "@/components/today/start-empty-actions";
 import { Card } from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
 import { requireLearner } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -100,6 +101,15 @@ export default async function PathPage({ params }: Props) {
       <PathModules modules={modules} />
       {training && training.sessions.length > 0 ? <PathTrainingCard training={training} lang={lang} /> : null}
       {exam.kind === "none" ? null : <PathExamCard card={exam} />}
+      <p className="m-0 mt-2 text-sm text-muted-foreground">
+        {t.rich("retake", {
+          link: (chunks) => (
+            <Link href="/app/placement" className="text-(--link) underline" data-testid="path-retake">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
     </main>
   );
 }

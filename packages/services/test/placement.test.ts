@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { getPlacementItem } from "@pylab/curriculum";
-import { type Db, placementRepository, schema } from "@pylab/db";
+import { type Db, placementRepository, profileRepository, schema } from "@pylab/db";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -15,6 +15,7 @@ import {
   memoryAnalytics,
   type PlacementAnswer,
   PracticeError,
+  placementBand,
   placementEstimate,
   setAnalyticsAdapter,
   startPlacement,
@@ -217,5 +218,32 @@ describe("the placement test", () => {
     expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P4_P5", pathReady: false, startPath: "P1_P2" });
     expect((await getProfile(anna, { db }))?.overallBand).toBe("P5");
     expect(await startPlacementPath(anna, attemptId, { db })).toBe("P1_P2");
+  }, 120_000);
+
+  it("a retake never lowers the level earned by exam, and keeps every estimate (US-6)", async () => {
+    const db = await database();
+    await profileRepository.upsert(db, anna.userId, { overallBand: "P2", earnedBand: "P2", currentPath: "P2_P3" });
+    const { attemptId } = await startPlacement(anna, { db });
+    for (;;) {
+      const view = await getPlacementView(anna, { db });
+      if (view.kind !== "item") break;
+      const answer: PlacementAnswer =
+        view.item.kind === "multiple_choice" || view.item.kind === "predict_output"
+          ? { attemptId, itemId: view.item.id, kind: "skip" }
+          : { attemptId, itemId: view.item.id, kind: "code", code: "print('nope')" };
+      if ((await answerPlacement(anna, answer, options(db))).done) break;
+    }
+    // The estimate says P1; the profile keeps the P2 earned by exam, and the path does not point below it.
+    const profile = await getProfile(anna, { db });
+    expect(profile).toMatchObject({ overallBand: "P2", earnedBand: "P2", currentPath: "P2_P3" });
+    const outcome = await getPlacementOutcome(anna, { db });
+    expect(outcome).toMatchObject({ overall: { band: "P1" }, path: "P2_P3", earnedBand: "P2", currentPath: "P2_P3" });
+    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P2_P3");
+    // A second test: both estimates stay, the first one included.
+    await startPlacement(anna, { db });
+    expect(await getPlacementOutcome(anna, { db })).toMatchObject({ attemptId, retakeOpen: true });
+    expect(placementBand("P1", "P3")).toBe("P3");
+    expect(placementBand("P4", "P3")).toBe("P4");
+    expect(placementBand("P2", null)).toBe("P2");
   }, 120_000);
 });

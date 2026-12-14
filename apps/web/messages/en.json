@@ -558,7 +558,8 @@
     "changeFailed": "The path could not be changed. Try again.",
     "trainingTitle": "Training before the retry",
     "trainingSession": "Session {number} · {focus}",
-    "trainingNote": "Added after the exam, on the objectives you missed. A day of practice on them counts as one session."
+    "trainingNote": "Added after the exam, on the objectives you missed. A day of practice on them counts as one session.",
+    "retake": "Want to measure your progress? <link>Take the placement test again</link>: it is an estimate and never lowers a level earned by exam."
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -790,7 +791,8 @@
     "loadingText": "Running your code on the hidden tests. It takes a few seconds.",
     "switchNote": "You are on the {current} path: starting this one replaces it, your completed lessons stay.",
     "switchPath": "Switch to the {path} path",
-    "continueToday": "Continue on Today"
+    "continueToday": "Continue on Today",
+    "earnedNote": "The estimate is below the {earned} level you earned with the exam: your level stays {earned}, and so does the path it gives."
   },
   "Exam": {
     "eyebrow": "Level exam",

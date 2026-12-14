@@ -7,7 +7,14 @@ import { startPlacementAction } from "@/app/[locale]/app/placement/actions";
 import { Button } from "@/components/ui/button";
 
 /** B1's actions: Start (or Resume) the test, the primary one; "I have never programmed: start from P1" beside it. */
-export function PlacementStartActions({ resume }: { resume: boolean }) {
+export function PlacementStartActions({
+  resume,
+  offerP1 = true,
+}: {
+  resume: boolean;
+  /** "Start from P1": offered before any path, not on a retake. */
+  offerP1?: boolean;
+}) {
   const t = useTranslations("Placement");
   const [starting, start] = useTransition();
   const [skipping, skip] = useTransition();
@@ -22,7 +29,7 @@ export function PlacementStartActions({ resume }: { resume: boolean }) {
       >
         {resume ? t("resume") : t("start")}
       </Button>
-      {resume ? null : (
+      {resume || !offerP1 ? null : (
         <Button
           variant="secondary"
           pending={skipping}

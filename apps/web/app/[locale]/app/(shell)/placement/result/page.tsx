@@ -97,6 +97,12 @@ export default async function PlacementResultPage({ params }: Props) {
         </p>
       </aside>
 
+      {outcome.earnedBand && BANDS.indexOf(outcome.earnedBand) > BANDS.indexOf(band) ? (
+        <p className="m-0 rounded-(--radius-surface) bg-info-soft p-3 text-sm" data-testid="placement-earned-note">
+          {t("earnedNote", { earned: outcome.earnedBand })}
+        </p>
+      ) : null}
+
       {outcome.pathReady ? null : (
         <p className="m-0 rounded-(--radius-surface) bg-warning-soft p-3 text-sm" data-testid="placement-not-ready">
           {t("notReady", { path: pathFrom })}

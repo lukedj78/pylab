@@ -6,7 +6,7 @@ import {
   placementProgress,
   placementResult,
 } from "@pylab/assessment";
-import { type Band, bandOf, type LearningPath, type Skill } from "@pylab/contracts";
+import { type Band, bandOf, bandSchema, type LearningPath, type Skill } from "@pylab/contracts";
 import { getPlacementItem, ITEM_KIND_SKILL, type Item, PLACEMENT_ITEMS } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
@@ -45,6 +45,16 @@ const BANK: readonly AssessmentItem[] = PLACEMENT_ITEMS.map((item) => ({
   band: item.band,
   ...(item.kind === "multiple_choice" || item.kind === "predict_output" ? { options: item.options.length } : {}),
 }));
+
+const BANDS = bandSchema.options;
+
+/**
+ * The band a test puts on the profile: its estimate, never below the band earned by exam. A new test measures progress
+ * and is always an estimate; the level earned with the exam's fixed rules is never lowered by it (US-6).
+ */
+export function placementBand(estimate: Band, earned: Band | null | undefined): Band {
+  return earned && BANDS.indexOf(earned) > BANDS.indexOf(estimate) ? earned : estimate;
+}
 
 /** Where the learner is, for `placement_completed` (the page's locale). */
 type PlacementOptions = PracticeOptions & { locale?: string };
@@ -104,7 +114,10 @@ async function finishAttempt(
   const finished = await placementRepository.finish(db, learner.userId, attempt.id);
   if (!finished) return;
   const result = placementResult(BANK, responses, { memory: memoryOf(attempt) });
-  await profileRepository.upsert(db, learner.userId, { overallBand: result.overall.band });
+  const profile = await profileRepository.get(db, learner.userId);
+  await profileRepository.upsert(db, learner.userId, {
+    overallBand: placementBand(result.overall.band, profile?.earnedBand),
+  });
   const skills: Partial<Record<Skill, Band>> = {};
   for (const [skill, estimate] of Object.entries(result.skills) as [Skill, (typeof result.skills)[Skill]][]) {
     if (estimate.answered > 0) skills[skill] = bandOf(estimate.score);
@@ -287,13 +300,18 @@ export type PlacementOutcome = {
   readonly overall: { readonly score: number; readonly band: Band };
   readonly skills: Readonly<Record<Skill, { readonly score: number; readonly band: Band; readonly answered: number }>>;
   readonly weakest: Skill | null;
-  /** The path the test points to (P5, the top, keeps P4→P5), and whether its lessons exist yet. */
+  /**
+   * The path the test points to (P5, the top, keeps P4→P5), never below the band earned by exam, and whether its
+   * lessons exist yet.
+   */
   readonly path: LearningPath;
   readonly pathReady: boolean;
   /** The path "Start" gives: `path`, or P1→P2 while `path` has no lessons. */
   readonly startPath: LearningPath;
   /** The path the learner is on now, if any. */
   readonly currentPath: LearningPath | null;
+  /** The band earned by exam, if any: the path never points below it, whatever the estimate (US-6). */
+  readonly earnedBand: Band | null;
   /** A newer test is under way (a retake): Today offers to resume it rather than this result. */
   readonly retakeOpen: boolean;
 };
@@ -320,9 +338,11 @@ export async function getPlacementOutcome(
   ) as PlacementOutcome["skills"];
   // The band write was lost after the finish (a failure between the two): written now.
   if (profile?.overallBand == null) {
-    await profileRepository.upsert(db, learner.userId, { overallBand: result.overall.band });
+    await profileRepository.upsert(db, learner.userId, {
+      overallBand: placementBand(result.overall.band, profile?.earnedBand),
+    });
   }
-  const path = pathForBand(result.overall.band) ?? "P4_P5";
+  const path = pathForBand(placementBand(result.overall.band, profile?.earnedBand)) ?? "P4_P5";
   const ready = pathHasContent(path);
   return {
     attemptId: latest.id,
@@ -333,6 +353,7 @@ export async function getPlacementOutcome(
     pathReady: ready,
     startPath: ready ? path : "P1_P2",
     currentPath: profile?.currentPath ?? null,
+    earnedBand: profile?.earnedBand ?? null,
     retakeOpen: Boolean(open && !open.finished),
   };
 }

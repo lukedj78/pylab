@@ -558,7 +558,8 @@
     "changeFailed": "Non è stato possibile cambiare percorso. Riprova.",
     "trainingTitle": "Allenamento prima del nuovo tentativo",
     "trainingSession": "Sessione {number} · {focus}",
-    "trainingNote": "Aggiunte dopo l'esame, sugli obiettivi mancati. Un giorno di pratica su di essi vale una sessione."
+    "trainingNote": "Aggiunte dopo l'esame, sugli obiettivi mancati. Un giorno di pratica su di essi vale una sessione.",
+    "retake": "Vuoi misurare i progressi? <link>Rifai il test d'ingresso</link>: è una stima e non abbassa mai un livello ottenuto con l'esame."
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -790,7 +791,8 @@
     "loadingText": "Rieseguo il tuo codice sui test nascosti. Ci vogliono pochi secondi.",
     "switchNote": "Sei sul percorso {current}: iniziare questo lo sostituisce, le lezioni fatte restano.",
     "switchPath": "Passa al percorso {path}",
-    "continueToday": "Continua da Oggi"
+    "continueToday": "Continua da Oggi",
+    "earnedNote": "La stima è sotto il livello {earned} che hai ottenuto con l'esame: il tuo livello resta {earned}, e così il percorso che ne viene."
   },
   "Exam": {
     "eyebrow": "Esame di livello",

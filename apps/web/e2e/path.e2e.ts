@@ -124,6 +124,12 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
   await expect(modules.first()).toContainText("1/5 lessons");
   await expect(page.getByTestId("path-step").first()).toContainText(say(lang, "Path.stepStatus.done"));
+
+  // Retaking the placement test (#18) starts from the Path page; on a path, B1 has no "Start from P1" to skip to.
+  await page.getByTestId("path-retake").click();
+  await page.waitForURL(/\/en\/app\/placement$/);
+  await expect(page.getByTestId("placement-start")).toBeVisible();
+  await expect(page.getByRole("button", { name: say(lang, "Placement.fromP1") })).toHaveCount(0);
 });
 
 test("with every module done the exam card opens, on the Path page and on Today", async ({ page }) => {
