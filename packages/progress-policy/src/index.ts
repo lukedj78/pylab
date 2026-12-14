@@ -158,6 +158,39 @@ export function weekProgress(practiceDays: ReadonlySet<Day>, today: Day): WeekPr
   return { days, practisedDays, goalDays: POLICY.week.goalDays, goalMet: practisedDays >= POLICY.week.goalDays };
 }
 
+export type WeekState = "met" | "partial" | "none" | "current";
+
+export interface WeekSummary {
+  /** The Monday of the week. */
+  readonly start: Day;
+  readonly practisedDays: number;
+  /** `met`: the goal was reached; `partial`: some days, short of the goal; `none`: no session; `current`: this week, still going. */
+  readonly state: WeekState;
+}
+
+/**
+ * The last `weeks` weeks, oldest first, the current one last (Week History, board G1). A week is never a failure: it
+ * is met, partial or empty, and the current one is shown as it is, not judged, because it is still going.
+ */
+export function weekHistory(practiceDays: ReadonlySet<Day>, today: Day, weeks = 8): WeekSummary[] {
+  const thisMonday = weekStart(today);
+  return Array.from({ length: weeks }, (_, index) => {
+    const start = addDays(thisMonday, -7 * (weeks - 1 - index));
+    const practisedDays = Array.from({ length: 7 }, (_, offset) => addDays(start, offset)).filter((day) =>
+      practiceDays.has(day),
+    ).length;
+    const state: WeekState =
+      start === thisMonday
+        ? "current"
+        : practisedDays >= POLICY.week.goalDays
+          ? "met"
+          : practisedDays > 0
+            ? "partial"
+            : "none";
+    return { start, practisedDays, state };
+  });
+}
+
 /**
  * Streak weeks: consecutive weeks, back from last week, that met the weekly goal, plus this week once it has met it.
  * This week not met yet does not break the streak: it is still going.

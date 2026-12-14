@@ -9,6 +9,7 @@ import {
   POLICY,
   reviewMix,
   streakWeeks,
+  weekHistory,
   weekProgress,
   weekStart,
 } from "../src/index.ts";
@@ -122,5 +123,49 @@ describe("the week and the streak", () => {
     expect(streakWeeks(withThisWeek, "2026-12-19")).toBe(4);
     const broken = new Set([...weekOf("2026-11-23", 5), ...weekOf("2026-12-07", 2)]);
     expect(streakWeeks(broken, "2026-12-15")).toBe(0);
+  });
+});
+
+describe("weekHistory", () => {
+  // 2026-12-14 is a Monday; today is Friday 2026-12-18 of the week that starts on the 14th.
+  const days = (...list: string[]) => new Set(list);
+  const week = (monday: string, count: number) =>
+    Array.from({ length: count }, (_, index) => new Date(Date.parse(`${monday}T00:00:00Z`) + index * 86_400_000)).map(
+      (date) => date.toISOString().slice(0, 10),
+    );
+
+  it("lists eight weeks, oldest first, the current one last", () => {
+    const history = weekHistory(days(), "2026-12-18");
+    expect(history).toHaveLength(8);
+    expect(history[7]).toEqual({ start: "2026-12-14", practisedDays: 0, state: "current" });
+    expect(history[0]?.start).toBe("2026-10-26");
+  });
+
+  it("tells a met week, a partial one and an empty one apart", () => {
+    const practised = days(...week("2026-12-07", 5), ...week("2026-11-30", 2));
+    const history = weekHistory(practised, "2026-12-18");
+    expect(history[6]).toMatchObject({ start: "2026-12-07", practisedDays: 5, state: "met" });
+    expect(history[5]).toMatchObject({ start: "2026-11-30", practisedDays: 2, state: "partial" });
+    expect(history[4]).toMatchObject({ practisedDays: 0, state: "none" });
+  });
+
+  it("shows the current week as it is going, never as missed", () => {
+    expect(weekHistory(days("2026-12-14"), "2026-12-18")[7]).toMatchObject({ practisedDays: 1, state: "current" });
+    expect(weekHistory(days(...week("2026-12-14", 5)), "2026-12-18")[7]).toMatchObject({
+      practisedDays: 5,
+      state: "current",
+    });
+  });
+
+  it("holds on a Sunday, over a new year and over a leap day", () => {
+    // 2027-01-03 is a Sunday: its week started on Monday 2026-12-28.
+    const sunday = weekHistory(days("2026-12-28", "2027-01-03"), "2027-01-03");
+    expect(sunday[7]).toMatchObject({ start: "2026-12-28", practisedDays: 2, state: "current" });
+    expect(sunday[0]?.start).toBe("2026-11-09");
+    // 2028-02-29 exists: it counts in the week of Monday 2028-02-28.
+    expect(weekHistory(days("2028-02-28", "2028-02-29"), "2028-03-01")[7]).toMatchObject({
+      start: "2028-02-28",
+      practisedDays: 2,
+    });
   });
 });

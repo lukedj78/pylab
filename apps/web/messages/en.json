@@ -376,7 +376,23 @@
     "startP1": "Start from P1",
     "takeTest": "Take the placement test",
     "seeResult": "See your placement result",
-    "examOpen": "See the exam"
+    "examOpen": "See the exam",
+    "trailSummary": "{done} of {total} modules · then the {band} exam",
+    "trailLesson": "lesson {position} of {of}",
+    "trailLabel": "Modules of the path",
+    "weekHistoryTitle": "Last 8 weeks",
+    "weekHistoryWeek": "Week of {date}: {days, plural, =0 {no sessions} one {# session} other {# sessions}}",
+    "weekState": {
+      "met": "goal reached",
+      "partial": "short of the goal",
+      "none": "no sessions",
+      "current": "this week"
+    },
+    "milestonesTitle": "Milestones · {earned} of {total}",
+    "milestonesNew": "New",
+    "milestonesNext": "Next:",
+    "milestonesAll": "See all milestones",
+    "milestonesFirst": "Your first milestone is one run away."
   },
   "Lesson": {
     "finish": "Finish the lesson",

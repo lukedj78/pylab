@@ -1,14 +1,15 @@
 import { pathBands } from "@pylab/contracts";
 import { getLesson } from "@pylab/curriculum";
 import { pathMap } from "@pylab/paths";
-import { getPlacementOutcome, getTodayOverview } from "@pylab/services";
+import { getMilestones, getPlacementOutcome, getTodayOverview } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
   ContinueCard,
   ExamCard,
   LastResultCard,
-  ModuleBar,
+  LevelTrail,
+  MilestonesCard,
   ModuleMapCard,
   StartEmpty,
   WeekCard,
@@ -33,7 +34,11 @@ export default async function TodayPage({ params }: Props) {
   const lang = locale === "it" ? "it" : "en";
   const caller = await requireCaller("/app");
   const t = await getTranslations("Today");
-  const overview = await getTodayOverview({ userId: caller.userId });
+  const [overview, milestones] = await Promise.all([
+    getTodayOverview({ userId: caller.userId }),
+    // The milestones are a bonus on Today: a failed read must not take the page down.
+    getMilestones({ userId: caller.userId }).catch(() => []),
+  ]);
   const firstName = displayName(caller).split(/\s+/)[0] ?? "";
 
   if (!overview.path || !overview.next) {
@@ -52,12 +57,12 @@ export default async function TodayPage({ params }: Props) {
   const currentModule =
     map.modules.find((entry) => entry.module.id === current?.module.id) ?? map.modules.at(-1) ?? null;
   const last = overview.lastResult ? getLesson(overview.lastResult.lessonId) : undefined;
-  const { from } = pathBands(overview.path);
+  const { from, to } = pathBands(overview.path);
 
   return (
     <main className="mx-auto flex max-w-[1180px] flex-col gap-6 px-(--page-gutter) py-10 max-md:py-6">
       <h1 className="m-0 font-heading text-heading-lg">{firstName ? t("hello", { name: firstName }) : t("title")}</h1>
-      <ModuleBar map={map} band={from} lang={lang} />
+      <LevelTrail map={map} band={from} target={to} lang={lang} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           {overview.next.kind === "lesson" && current ? (
@@ -72,16 +77,17 @@ export default async function TodayPage({ params }: Props) {
             <ExamCard band={from} />
           )}
           <div className="grid gap-6 md:grid-cols-2">
-            <WeekCard week={overview.week} streak={overview.streakWeeks} lang={lang} />
-            {overview.lastResult && last ? (
-              <LastResultCard
-                lessonId={overview.lastResult.lessonId}
-                title={last.title[lang]}
-                firstTry={overview.lastResult.firstTry}
-                total={overview.lastResult.total}
-              />
-            ) : null}
+            <WeekCard week={overview.week} history={overview.weekHistory} streak={overview.streakWeeks} lang={lang} />
+            <MilestonesCard milestones={milestones} lang={lang} />
           </div>
+          {overview.lastResult && last ? (
+            <LastResultCard
+              lessonId={overview.lastResult.lessonId}
+              title={last.title[lang]}
+              firstTry={overview.lastResult.firstTry}
+              total={overview.lastResult.total}
+            />
+          ) : null}
         </div>
         {currentModule ? <ModuleMapCard module={currentModule} lang={lang} /> : null}
       </div>

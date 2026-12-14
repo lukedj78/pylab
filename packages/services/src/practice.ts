@@ -20,6 +20,8 @@ import {
   reviewMix,
   streakWeeks,
   type WeekProgress,
+  type WeekSummary,
+  weekHistory,
   weekProgress,
 } from "@pylab/progress-policy";
 import type { PublicRunResult, RunResult, SandboxRunner } from "@pylab/sandbox";
@@ -66,6 +68,8 @@ export interface TodayOverview {
   readonly completed: readonly string[];
   readonly next: NextStep | null;
   readonly week: WeekProgress;
+  /** The last eight weeks, oldest first (Week History). */
+  readonly weekHistory: readonly WeekSummary[];
   readonly streakWeeks: number;
   /** Cards due in the 2-minute review before the lesson. */
   readonly reviewCards: number;
@@ -115,6 +119,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     completed: records.filter((record) => record.completedAt).map((record) => record.lessonId),
     next: path ? nextStep(path, records) : null,
     week: weekProgress(practiceDays, today),
+    weekHistory: weekHistory(practiceDays, today),
     streakWeeks: streakWeeks(practiceDays, today),
     reviewCards: reviewMix(records, now).length,
     lastResult,

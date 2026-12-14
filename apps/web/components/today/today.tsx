@@ -1,10 +1,14 @@
 import type { Band } from "@pylab/contracts";
 import { isProject, lessonPages, type ModuleMap, type PathMap, type StepPlace } from "@pylab/paths";
-import type { WeekProgress } from "@pylab/progress-policy";
+import type { WeekProgress, WeekSummary } from "@pylab/progress-policy";
+import type { MilestoneView } from "@pylab/services";
 import { getTranslations } from "next-intl/server";
+import { MILESTONE_ICON } from "@/components/milestones/milestone-icon";
+import { milestoneParts } from "@/components/milestones/milestone-text";
 import { LinkButton } from "@/components/pylab/link-button";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { Progress } from "@/components/ui/progress";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { StartEmptyActions } from "./start-empty-actions";
@@ -13,45 +17,109 @@ type Lang = "en" | "it";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
-/** The level's modules as a bar of segments: done in green, the current in cyan, then the exam (board C1). */
-export async function ModuleBar({ map, band, lang }: { map: PathMap; band: Band; lang: Lang }) {
+/**
+ * The level as a trail (Level Trail, board G1): a node per module, done in green with a tick, the current one ringed in
+ * cyan with the line filled up to the lesson reached, the next ones in grey, and the exam as a dashed square at the
+ * end. On a phone only the nodes show, with one line of caption for the module in progress.
+ */
+export async function LevelTrail({ map, band, target, lang }: { map: PathMap; band: Band; target: Band; lang: Lang }) {
   const t = await getTranslations("Today");
+  const doneModules = map.modules.filter((entry) => entry.status === "done").length;
+  const current = map.modules.find((entry) => entry.status === "current");
+  const currentPlace = map.current;
   return (
     <Card size="sm" className="gap-3">
-      <p className={eyebrow}>{t("pathEyebrow", { band })}</p>
-      <ol
-        className="m-0 grid list-none gap-2 p-0"
-        style={{ gridTemplateColumns: `repeat(${map.modules.length}, minmax(0,1fr)) auto` }}
-      >
-        {map.modules.map((entry) => (
-          <li key={entry.module.id} className="flex min-w-0 flex-col gap-2">
-            <span
-              aria-hidden
-              className={cn(
-                "h-1.5 rounded-pill",
-                entry.status === "done" ? "bg-success" : entry.status === "current" ? "bg-brand" : "bg-track",
-              )}
-            />
-            <span
-              className={cn(
-                "truncate text-sm",
-                entry.status === "current" ? "font-label text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {entry.module.title[lang]}
-              <span className="sr-only">
-                {" · "}
-                {t(`moduleStatus.${entry.status}`)}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className={eyebrow}>{t("pathEyebrow", { band })}</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("trailSummary", { done: doneModules, total: map.modules.length, band: target })}
+        </p>
+      </div>
+      <ol aria-label={t("trailLabel")} className="m-0 flex list-none items-start p-0">
+        {map.modules.map((entry) => {
+          const fill =
+            entry.status === "done" ? 100 : entry.status === "current" ? (entry.done / entry.steps.length) * 100 : 0;
+          return (
+            <li key={entry.module.id} className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="flex items-center">
+                <TrailNode status={entry.status} />
+                <span aria-hidden className="mx-2 h-0.5 flex-1 overflow-hidden rounded-pill bg-track">
+                  <span
+                    className={cn("block h-full", entry.status === "done" ? "bg-success" : "bg-brand")}
+                    style={{ width: `${fill}%` }}
+                  />
+                </span>
               </span>
-            </span>
-          </li>
-        ))}
-        <li className="flex flex-col gap-2">
-          <span aria-hidden className="h-1.5 w-14 rounded-pill border border-dashed border-halo" />
-          <span className="text-sm text-muted-foreground">{t("exam")}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "truncate text-sm max-md:hidden",
+                  entry.status === "current" ? "font-label text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {entry.module.title[lang]}
+              </span>
+              <span className="sr-only">
+                {entry.module.title[lang]} · {t(`moduleStatus.${entry.status}`)}
+              </span>
+              {entry.status === "current" && currentPlace ? (
+                <span className="font-mono text-caption text-(--link) max-md:hidden">
+                  {t("trailLesson", {
+                    position: Math.min(currentPlace.position, currentPlace.of - 1),
+                    of: currentPlace.of - 1,
+                  })}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+        <li className="flex flex-col gap-1.5">
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-(--radius-check) border border-dashed border-halo text-muted-foreground [--icon-size:14px]"
+          >
+            <Icon name="graduation-cap" />
+          </span>
+          <span aria-hidden className="text-sm text-muted-foreground max-md:hidden">
+            {t("exam")}
+          </span>
+          <span className="sr-only">{t("examEyebrow", { band: target })}</span>
         </li>
       </ol>
+      {current ? (
+        <p className="m-0 hidden truncate text-sm max-md:block">
+          <span className="font-label">{current.module.title[lang]}</span>
+          {currentPlace ? (
+            <span className="text-muted-foreground">
+              {" · "}
+              {t("trailLesson", {
+                position: Math.min(currentPlace.position, currentPlace.of - 1),
+                of: currentPlace.of - 1,
+              })}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
     </Card>
+  );
+}
+
+function TrailNode({ status }: { status: "done" | "current" | "upcoming" }) {
+  if (status === "done") {
+    return (
+      <span
+        aria-hidden
+        className="grid size-6 shrink-0 place-items-center rounded-full bg-success text-success-foreground [--icon-size:14px]"
+      >
+        <Icon name="check" />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn("size-6 shrink-0 rounded-full border-2", status === "current" ? "border-brand" : "border-halo")}
+    />
   );
 }
 
@@ -131,10 +199,25 @@ export async function ExamCard({ band }: { band: Band }) {
 }
 
 /** This week: one square per day, the goal and the streak weeks. Nothing else (PRD: light gamification). */
-export async function WeekCard({ week, streak, lang }: { week: WeekProgress; streak: number; lang: Lang }) {
+export async function WeekCard({
+  week,
+  history,
+  streak,
+  lang,
+}: {
+  week: WeekProgress;
+  history: readonly WeekSummary[];
+  streak: number;
+  lang: Lang;
+}) {
   const t = await getTranslations("Today");
   const format = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", { weekday: "narrow", timeZone: "UTC" });
   const long = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", { weekday: "long", timeZone: "UTC" });
+  const short = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
   return (
     <Card size="sm" className="gap-3">
       <p className={eyebrow}>{t("week")}</p>
@@ -165,6 +248,100 @@ export async function WeekCard({ week, streak, lang }: { week: WeekProgress; str
         {t("weekSummary", { done: week.practisedDays, goal: week.goalDays })}
         {streak > 0 ? ` · ${t("streak", { count: streak })}` : null}
       </p>
+      <div className="flex flex-col gap-2 border-t border-halo pt-3">
+        <p className={eyebrow}>{t("weekHistoryTitle")}</p>
+        <ol className="m-0 flex list-none gap-1.5 p-0">
+          {history.map((entry) => (
+            <li key={entry.start} className="inline-flex">
+              <span
+                className={cn(
+                  "size-3.5 rounded-(--radius-day,4px)",
+                  entry.state === "met" && "bg-success",
+                  entry.state === "partial" && "border border-success bg-(--success-soft)",
+                  entry.state === "none" && "bg-track",
+                  entry.state === "current" && "border-2 border-brand bg-background",
+                )}
+              >
+                <span className="sr-only">
+                  {t("weekHistoryWeek", {
+                    date: short.format(new Date(`${entry.start}T12:00:00Z`)),
+                    days: entry.practisedDays,
+                  })}
+                  {" · "}
+                  {t(`weekState.${entry.state}`)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The latest milestone and the closest one to earning (Milestones card, board G1). Nothing is locked and nothing is
+ * taken away: the card only says what happened and what is near.
+ */
+export async function MilestonesCard({ milestones, lang }: { milestones: readonly MilestoneView[]; lang: Lang }) {
+  const t = await getTranslations("Today");
+  const m = await getTranslations("Milestones");
+  const earned = milestones.filter((entry) => entry.state === "earned");
+  const last = [...earned].sort((a, b) => (b.earnedAt?.getTime() ?? 0) - (a.earnedAt?.getTime() ?? 0))[0];
+  const next = milestones
+    .filter((entry) => entry.state === "progress" && entry.progress)
+    .sort(
+      (a, b) =>
+        (b.progress ? b.progress.done / b.progress.total : 0) - (a.progress ? a.progress.done / a.progress.total : 0),
+    )[0];
+  const date = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Rome",
+  });
+  const name = (key: string) => {
+    const { id, band } = milestoneParts(key);
+    return m(`names.${id}` as "names.first-run", { band: band ?? "" });
+  };
+  return (
+    <Card size="sm" className="gap-3">
+      <p className={eyebrow}>{t("milestonesTitle", { earned: earned.length, total: milestones.length })}</p>
+      {last ? (
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-(--radius-sm) bg-(--success-soft) text-success [--icon-size:20px]">
+            <Icon name={MILESTONE_ICON[last.id] ?? "check"} />
+          </span>
+          <div className="min-w-0">
+            <p className="m-0 truncate font-label">{name(last.key)}</p>
+            <p className="m-0 font-mono text-caption text-success uppercase">
+              {last.isNew ? `${t("milestonesNew")} · ` : null}
+              {last.earnedAt ? date.format(last.earnedAt) : null}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="m-0 text-muted-foreground">{t("milestonesFirst")}</p>
+      )}
+      {next?.progress ? (
+        <div className="flex flex-col gap-1.5 border-t border-halo pt-3">
+          <p className="m-0 flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate">
+              {t("milestonesNext")} <b>{name(next.key)}</b>
+            </span>
+            <span className="font-mono text-caption text-muted-foreground">
+              {next.progress.done}/{next.progress.total}
+            </span>
+          </p>
+          <Progress
+            value={(next.progress.done / next.progress.total) * 100}
+            aria-label={name(next.key)}
+            className="[--progress-thickness:6px]"
+          />
+        </div>
+      ) : null}
+      <Link href="/app/milestones" className="text-sm text-(--link)">
+        {t("milestonesAll")}
+      </Link>
     </Card>
   );
 }

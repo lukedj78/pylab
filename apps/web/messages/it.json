@@ -376,7 +376,23 @@
     "startP1": "Parto da P1",
     "takeTest": "Fai il test d'ingresso",
     "seeResult": "Vedi il risultato del test",
-    "examOpen": "Vai all'esame"
+    "examOpen": "Vai all'esame",
+    "trailSummary": "{done} moduli su {total} · poi l'esame {band}",
+    "trailLesson": "lezione {position} di {of}",
+    "trailLabel": "Moduli del percorso",
+    "weekHistoryTitle": "Ultime 8 settimane",
+    "weekHistoryWeek": "Settimana del {date}: {days, plural, =0 {nessuna sessione} one {# sessione} other {# sessioni}}",
+    "weekState": {
+      "met": "obiettivo raggiunto",
+      "partial": "sotto l'obiettivo",
+      "none": "nessuna sessione",
+      "current": "questa settimana"
+    },
+    "milestonesTitle": "Traguardi · {earned} su {total}",
+    "milestonesNew": "Nuovo",
+    "milestonesNext": "Prossimo:",
+    "milestonesAll": "Vedi tutti i traguardi",
+    "milestonesFirst": "Il tuo primo traguardo è a una esecuzione di distanza."
   },
   "Lesson": {
     "finish": "Concludi la lezione",
