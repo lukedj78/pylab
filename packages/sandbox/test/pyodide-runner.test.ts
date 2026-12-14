@@ -3,7 +3,8 @@ import { createPyodideRunner } from "../src/pyodide/runner.ts";
 import { nodePyodideWorker } from "./support/node-worker-port.ts";
 import { securitySuite } from "./support/security-suite.ts";
 
-const limits = { timeoutMs: 2_000, memoryMb: 128, maxOutputBytes: 64 * 1024 };
+// 4 s, not 2: a cold worker (new after every timeout) imports urllib or socket slowly when the runner is busy, and the "no network" cases must end as errors, not as timeouts.
+const limits = { timeoutMs: 4_000, memoryMb: 128, maxOutputBytes: 64 * 1024 };
 let workersCreated = 0;
 const runner = createPyodideRunner({
   createWorker: () => {
