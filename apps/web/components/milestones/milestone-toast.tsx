@@ -79,7 +79,7 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-4"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-4 md:justify-end md:px-6"
     >
       {count > 0 ? (
         <Alert
@@ -101,17 +101,17 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
             if (event.key === "Escape") close();
           }}
           // The kit's card with the one popup shadow; the toast's own slide (globals.css) replaces the alert's drop-in.
-          className="milestone-toast pointer-events-auto min-w-0 w-auto max-w-[min(400px,100%)] animate-none gap-y-0.5 p-4 text-sm shadow-popup [--alert-icon:var(--success)] [&>svg]:animate-none"
+          className="milestone-toast pointer-events-auto flex w-[min(400px,calc(100vw-2rem))] animate-none items-start gap-3 p-4 text-sm shadow-popup [--alert-icon:var(--success)] [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:animate-none"
         >
           <Icon name={MILESTONE_ICON[first.id] ?? "check"} />
-          <AlertTitle className="truncate">{title}</AlertTitle>
-          <AlertDescription className="line-clamp-2 text-caption">
-            {count === 1 ? t("toast.one") : names}
-          </AlertDescription>
-          <LinkButton href="/app/milestones" variant="link" size="inline" className="mt-1 w-fit">
-            {t("toast.see")}
-          </LinkButton>
-          <AlertAction>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <AlertTitle>{title}</AlertTitle>
+            <AlertDescription className="text-caption">{count === 1 ? t("toast.one") : names}</AlertDescription>
+            <LinkButton href="/app/milestones" variant="link" size="inline" className="mt-1 w-fit">
+              {t("toast.see")}
+            </LinkButton>
+          </div>
+          <AlertAction className="shrink-0">
             <Button variant="ghost" size="icon-xs" onClick={close} aria-label={t("toast.close")}>
               <Icon name="x" />
             </Button>
