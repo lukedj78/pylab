@@ -9,18 +9,20 @@ import { LinkButton } from "@/components/pylab/link-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { MilestoneStamp } from "@/components/ui/milestone-stamp";
 import { Progress } from "@/components/ui/progress";
+import { Trail } from "@/components/ui/trail";
+import { WeekHistory } from "@/components/ui/week-history";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { StartEmptyActions } from "./start-empty-actions";
-import { TrailView } from "./trail-view";
 
 type Lang = "en" | "it";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
 /**
- * The level as a trail (Level Trail, board G1): see `TrailView`. The words come from the Today namespace.
+ * The level as a trail (Level Trail, board G1): see `Trail`. The words come from the Today namespace.
  */
 export async function LevelTrail({
   map,
@@ -39,7 +41,7 @@ export async function LevelTrail({
   const t = await getTranslations("Today");
   const current = map.current;
   return (
-    <TrailView
+    <Trail
       modules={map.modules.map((entry) => ({
         id: entry.module.id,
         title: entry.module.title[lang],
@@ -212,30 +214,16 @@ export async function WeekCard({
       </p>
       <div className="flex flex-col gap-2 border-t border-halo pt-3">
         <p className={eyebrow}>{t("weekHistoryTitle")}</p>
-        <ol className="m-0 flex list-none gap-1.5 p-0">
-          {history.map((entry) => (
-            <li key={entry.start} className="inline-flex">
-              <span
-                className={cn(
-                  "size-4 rounded-(--radius-check)",
-                  entry.state === "met" && "bg-success",
-                  entry.state === "partial" && "bg-success/30",
-                  entry.state === "none" && "bg-track",
-                  entry.state === "current" && "border-2 border-brand bg-background",
-                )}
-              >
-                <span className="sr-only">
-                  {t("weekHistoryWeek", {
-                    date: short.format(new Date(`${entry.start}T12:00:00Z`)),
-                    days: entry.practisedDays,
-                  })}
-                  {" · "}
-                  {t(`weekState.${entry.state}`)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        <WeekHistory
+          weeks={history.map((entry) => ({
+            key: entry.start,
+            state: entry.state,
+            label: `${t("weekHistoryWeek", {
+              date: short.format(new Date(`${entry.start}T12:00:00Z`)),
+              days: entry.practisedDays,
+            })} · ${t(`weekState.${entry.state}`)}`,
+          }))}
+        />
       </div>
     </Card>
   );
@@ -269,18 +257,15 @@ export async function MilestonesCard({ milestones, lang }: { milestones: readonl
     <Card size="sm" className="gap-3">
       <p className={eyebrow}>{t("milestonesTitle", { earned: earned.length, total: milestones.length })}</p>
       {last ? (
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-(--radius-sm) bg-(--success-soft) text-success [--icon-size:20px]">
-            <Icon name={MILESTONE_ICON[last.id] ?? "check"} />
-          </span>
-          <div className="min-w-0">
-            <p className="m-0 truncate font-label">{name(last.key)}</p>
-            <p className="m-0 font-mono text-caption text-success uppercase">
-              {last.isNew ? `${t("milestonesNew")} · ` : null}
-              {last.earnedAt ? date.format(last.earnedAt) : null}
-            </p>
-          </div>
-        </div>
+        <MilestoneStamp
+          size="sm"
+          icon={MILESTONE_ICON[last.id] ?? "check"}
+          title={name(last.key)}
+          state="earned"
+          date={
+            last.earnedAt ? `${last.isNew ? `${t("milestonesNew")} · ` : ""}${date.format(last.earnedAt)}` : undefined
+          }
+        />
       ) : (
         <p className="m-0 text-muted-foreground">{t("milestonesFirst")}</p>
       )}

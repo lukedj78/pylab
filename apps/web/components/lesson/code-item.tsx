@@ -224,14 +224,15 @@ export function CodeItem({
           </div>
         ) : null}
         {!passed ? (
-          <button
-            type="button"
-            className="w-fit cursor-pointer text-start text-violet underline-offset-4 hover:underline"
+          <Button
+            variant="link"
+            size="inline"
+            className="w-fit text-start text-violet"
             onClick={() => context.askTutor({ kind: "hint", itemId: item.id, code })}
             data-testid="ask-hint"
           >
             {t("stuck")}
-          </button>
+          </Button>
         ) : null}
       </section>
 

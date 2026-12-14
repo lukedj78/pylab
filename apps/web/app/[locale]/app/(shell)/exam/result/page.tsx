@@ -2,6 +2,7 @@ import { getExamOutcome } from "@pylab/services";
 import type { Metadata } from "next";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { LinkButton } from "@/components/pylab/link-button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { redirect } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
@@ -34,12 +35,14 @@ export default async function ExamResultPage({ params }: Props) {
     <main className="mx-auto flex w-full max-w-[600px] flex-col items-center gap-5 px-(--page-gutter) py-12 text-center max-md:py-8">
       <p className="m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground">{t("eyebrow")}</p>
       {promoted ? (
-        <span
-          className="flex size-24 items-center justify-center rounded-(--radius-surface) border-2 border-(--success) bg-(--success-soft) font-mono text-heading-lg text-(--success)"
+        <Badge
+          variant="success"
+          shape="square"
+          className="size-24 justify-center border-2 border-(--success) font-mono text-heading-lg"
           data-testid="exam-earned-band"
         >
           {outcome.target}
-        </span>
+        </Badge>
       ) : null}
       <h1 className="m-0 font-heading text-heading-lg" data-testid="exam-result-title">
         {promoted

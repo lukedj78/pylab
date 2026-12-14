@@ -1,8 +1,8 @@
 import type { MilestoneBoard, MilestoneView } from "@pylab/services";
 import { getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
-import { Icon } from "@/components/ui/icon";
-import { Progress } from "@/components/ui/progress";
+import { MilestoneStamp } from "@/components/ui/milestone-stamp";
+import { WeekHistory } from "@/components/ui/week-history";
 import { cn } from "@/lib/cn";
 import { MILESTONE_ICON } from "./milestone-icon";
 import { milestoneParts } from "./milestone-text";
@@ -87,58 +87,22 @@ async function Stamp({ entry, lang }: { entry: MilestoneView; lang: Lang }) {
     timeZone: "Europe/Rome",
   });
   const values = { band: band ?? "" };
-  const earned = entry.state === "earned";
   return (
-    <div className="flex gap-3.5">
-      <span
-        aria-hidden
-        className={cn(
-          "relative grid size-11 shrink-0 place-items-center rounded-(--radius-sm) [--icon-size:20px]",
-          earned && "bg-(--success-soft) text-success",
-          entry.state === "progress" && "bg-track text-muted-foreground",
-          entry.state === "todo" && "border border-dashed border-halo text-muted-foreground",
-        )}
-      >
-        <Icon name={MILESTONE_ICON[id] ?? "check"} />
-        {earned ? (
-          <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-success text-success-foreground ring-2 ring-card [--icon-size:10px]">
-            <Icon name="check" />
-          </span>
-        ) : null}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="m-0 font-label">
-          {t(`names.${id}` as "names.first-run", values)}
-          <span className="sr-only">
-            {" · "}
-            {earned
-              ? t("stamp.stateEarned")
-              : entry.state === "progress"
-                ? t("stamp.stateProgress")
-                : t("stamp.stateTodo")}
-          </span>
-        </p>
-        <p className="m-0 text-sm text-muted-foreground">{t(`howTo.${id}` as "howTo.first-run", values)}</p>
-        {earned && entry.earnedAt ? (
-          <p className="m-0 font-mono text-caption text-success uppercase">
-            {entry.isNew ? `${t("stamp.new")} · ` : null}
-            {date.format(entry.earnedAt)}
-          </p>
-        ) : null}
-        {entry.state === "progress" && entry.progress ? (
-          <div className="flex items-center gap-2.5">
-            <Progress
-              value={(entry.progress.done / entry.progress.total) * 100}
-              aria-label={t(`names.${id}` as "names.first-run", values)}
-              className="flex-1 [--progress-thickness:6px] [--tint-fill:var(--muted-foreground)]"
-            />
-            <span className="font-mono text-caption text-muted-foreground">
-              {entry.progress.done}/{entry.progress.total}
-            </span>
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <MilestoneStamp
+      icon={MILESTONE_ICON[id] ?? "check"}
+      title={t(`names.${id}` as "names.first-run", values)}
+      description={t(`howTo.${id}` as "howTo.first-run", values)}
+      state={entry.state}
+      stateLabel={
+        entry.state === "earned"
+          ? t("stamp.stateEarned")
+          : entry.state === "progress"
+            ? t("stamp.stateProgress")
+            : t("stamp.stateTodo")
+      }
+      date={entry.earnedAt ? `${entry.isNew ? `${t("stamp.new")} · ` : ""}${date.format(entry.earnedAt)}` : undefined}
+      progress={entry.progress ?? undefined}
+    />
   );
 }
 
@@ -149,12 +113,7 @@ async function Weeks({ board, lang }: { board: MilestoneBoard; lang: Lang }) {
     month: "short",
     timeZone: "UTC",
   });
-  const legend = [
-    { state: "met", swatch: "bg-success" },
-    { state: "partial", swatch: "bg-success/30" },
-    { state: "none", swatch: "bg-track" },
-    { state: "current", swatch: "border-2 border-brand bg-background" },
-  ] as const;
+  const states = ["met", "partial", "none", "current"] as const;
   return (
     <Card className="gap-4">
       <h2 id="milestones-weeks" className={eyebrow}>
@@ -172,35 +131,16 @@ async function Weeks({ board, lang }: { board: MilestoneBoard; lang: Lang }) {
           </div>
         ))}
       </dl>
-      <ol aria-labelledby="milestones-weeks" className="m-0 flex list-none flex-wrap gap-1.5 p-0 max-md:gap-1">
-        {board.weeks.map((week) => (
-          <li key={week.start} className="inline-flex">
-            <span
-              className={cn(
-                "size-5 rounded-(--radius-check) max-md:size-4",
-                week.state === "met" && "bg-success",
-                week.state === "partial" && "bg-success/30",
-                week.state === "none" && "bg-track",
-                week.state === "current" && "border-2 border-brand bg-background",
-              )}
-            >
-              <span className="sr-only">
-                {t("weeks.week", { date: date.format(new Date(`${week.start}T12:00:00Z`)), days: week.practisedDays })}
-                {" · "}
-                {t(`weeks.${week.state}`)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <ul aria-hidden className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm text-muted-foreground">
-        {legend.map((item) => (
-          <li key={item.state} className="flex items-center gap-2">
-            <span className={cn("size-3 rounded-(--radius-check)", item.swatch)} />
-            {t(`weeks.${item.state}`)}
-          </li>
-        ))}
-      </ul>
+      <WeekHistory
+        aria-labelledby="milestones-weeks"
+        size="md"
+        weeks={board.weeks.map((week) => ({
+          key: week.start,
+          state: week.state,
+          label: `${t("weeks.week", { date: date.format(new Date(`${week.start}T12:00:00Z`)), days: week.practisedDays })} · ${t(`weeks.${week.state}`)}`,
+        }))}
+        legend={states.map((state) => ({ state, label: t(`weeks.${state}`) }))}
+      />
       <p className="m-0 text-sm text-muted-foreground">{t("weeks.note")}</p>
     </Card>
   );

@@ -196,15 +196,16 @@ function ClosedQuestion({
       </RadioGroup>
       <ProblemLine problem={problem} />
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          className="cursor-pointer text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed"
+        <Button
+          variant="link"
+          size="inline"
+          className="text-sm text-muted-foreground"
           disabled={sending}
           onClick={() => onAnswer({ kind: "skip" })}
           data-testid="placement-dont-know"
         >
           {t("dontKnow")}
-        </button>
+        </Button>
         <Button
           variant="brand"
           disabled={choice === null}
@@ -347,15 +348,16 @@ function CodeQuestion({
         <ProblemLine problem={problem} />
         {/* At the day's cap of server runs, the item can still be passed over, as "I don't know". */}
         {problem === "limit" ? (
-          <button
-            type="button"
-            className="w-fit cursor-pointer text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          <Button
+            variant="link"
+            size="inline"
+            className="w-fit text-sm text-muted-foreground"
             disabled={sending}
             onClick={() => onAnswer({ kind: "skip" })}
             data-testid="placement-dont-know"
           >
             {t("dontKnow")}
-          </button>
+          </Button>
         ) : null}
         {python.state === "failed" || runFailed ? (
           <p className="m-0 text-sm text-muted-foreground">{tLesson("pythonFailedTitle")}</p>

@@ -3,6 +3,7 @@
 import { explainCommonError } from "@pylab/feedback";
 import type { PythonError } from "@pylab/sandbox";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/icon";
 import { Traceback } from "@/components/ui/traceback";
@@ -62,14 +63,15 @@ export function ErrorPanel({
           </CollapsibleContent>
         </Collapsible>
         {onAskTutor ? (
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="inline"
             onClick={onAskTutor}
-            className="w-fit cursor-pointer text-start text-sm text-violet underline underline-offset-4"
+            className="w-fit text-start text-sm text-violet"
             data-testid="explain-error"
           >
             {t("askTutorExplain")}
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>

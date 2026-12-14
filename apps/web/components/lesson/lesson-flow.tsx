@@ -266,12 +266,12 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
                   const open = index <= reached || completed;
                   return (
                     <li key={entry.kind === "concept" ? "concept" : entry.item.id}>
-                      <button
-                        type="button"
+                      <Button
+                        variant="row"
                         disabled={!open}
                         aria-current={index === current ? "step" : undefined}
                         onClick={() => void goTo(index)}
-                        className="flex w-full items-center gap-3 rounded-(--radius-sm) px-2.5 py-2 text-start text-sm text-foreground disabled:cursor-not-allowed disabled:text-muted-foreground aria-[current=step]:bg-selected aria-[current=step]:font-label enabled:hover:bg-selected"
+                        className="w-full gap-3 rounded-(--radius-sm) px-2.5 py-2 text-sm aria-[current=step]:bg-selected aria-[current=step]:font-label"
                       >
                         {done ? (
                           <span className="grid size-5 place-items-center rounded-full bg-success text-success-foreground [--icon-size:12px]">
@@ -287,7 +287,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
                         )}
                         {stepLabel(index)}
                         <span className="sr-only">{done ? ` · ${t("done")}` : ""}</span>
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
@@ -308,8 +308,9 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
 
           <nav aria-label={t("outline")} className="-mx-1 flex gap-2 overflow-x-auto px-1 lg:hidden">
             {pages.map((entry, index) => (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 key={entry.kind === "concept" ? "concept" : entry.item.id}
                 disabled={!(index <= reached || completed)}
                 aria-current={index === current ? "step" : undefined}
@@ -321,7 +322,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
                 )}
               >
                 {chipLabel(pages[index], t)}
-              </button>
+              </Button>
             ))}
           </nav>
 

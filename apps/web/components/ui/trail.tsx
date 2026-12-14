@@ -15,12 +15,14 @@ export type TrailLabels = {
 };
 
 /**
+ * PyLab primitive (DESIGN.md "kit gap: Trail"): to be promoted into the ui-agent kit, as the Code Editor was (#10).
+ *
  * The level as a trail (Level Trail, board G1): a node per module, done in green with a tick, the current one ringed in
  * cyan with the line filled up to the lesson reached, the next ones in grey, and the exam as a dashed square at the
  * end. On a phone only the nodes show, with one line of caption for the module in progress. It holds no words of its
  * own and no hooks: Today (a server page) and the end of a module (a client page) both draw it with their `labels`.
  */
-export function TrailView({
+export function Trail({
   modules,
   lesson,
   labels,

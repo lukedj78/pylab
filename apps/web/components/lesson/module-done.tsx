@@ -4,10 +4,10 @@ import type { ModuleDone } from "@pylab/services";
 import { useTranslations } from "next-intl";
 import { MILESTONE_ICON } from "@/components/milestones/milestone-icon";
 import { milestoneParts } from "@/components/milestones/milestone-text";
-import { TrailView } from "@/components/today/trail-view";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { Trail } from "@/components/ui/trail";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import type { Lang } from "./types";
@@ -131,7 +131,7 @@ export function ModuleDoneScreen({
         </div>
       ))}
 
-      <TrailView
+      <Trail
         modules={done.trail.map((entry) => ({
           id: entry.id,
           title: entry.title[lang],

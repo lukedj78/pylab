@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LinkButton } from "@/components/pylab/link-button";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Link } from "@/i18n/navigation";
 import { MILESTONE_ICON } from "./milestone-icon";
 import { milestoneParts } from "./milestone-text";
 
@@ -80,8 +82,7 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
       className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-4"
     >
       {count > 0 ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: the pointer and focus handlers only pause the timer and remember the focus; the toast has real buttons and links.
-        <div
+        <Alert
           ref={box}
           data-testid="milestone-toast"
           data-visible={visible || undefined}
@@ -99,32 +100,23 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
           }}
-          className="milestone-toast pointer-events-auto flex min-w-0 max-w-[min(400px,100%)] items-center gap-3 rounded-surface border border-halo bg-popover px-4 py-3 text-sm text-foreground shadow-popup"
+          // The kit's card with the one popup shadow; the toast's own slide (globals.css) replaces the alert's drop-in.
+          className="milestone-toast pointer-events-auto min-w-0 w-auto max-w-[min(400px,100%)] animate-none gap-y-0.5 p-4 text-sm shadow-popup [--alert-icon:var(--success)] [&>svg]:animate-none"
         >
-          <span className="inline-flex shrink-0 text-(--success) [&_svg]:size-[18px] [&_svg]:[--icon-size:18px]">
-            <Icon name={MILESTONE_ICON[first.id] ?? "check"} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-label">{title}</span>
-            <span className="block truncate text-caption text-muted-foreground">
-              {count === 1 ? t("toast.one") : names}
-            </span>
-          </span>
-          <Link
-            href="/app/milestones"
-            className="shrink-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
+          <Icon name={MILESTONE_ICON[first.id] ?? "check"} />
+          <AlertTitle className="truncate">{title}</AlertTitle>
+          <AlertDescription className="line-clamp-2 text-caption">
+            {count === 1 ? t("toast.one") : names}
+          </AlertDescription>
+          <LinkButton href="/app/milestones" variant="link" size="inline" className="mt-1 w-fit">
             {t("toast.see")}
-          </Link>
-          <button
-            type="button"
-            onClick={close}
-            aria-label={t("toast.close")}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-(--radius-sm) text-muted-foreground hover:text-foreground"
-          >
-            <Icon name="x" />
-          </button>
-        </div>
+          </LinkButton>
+          <AlertAction>
+            <Button variant="ghost" size="icon-xs" onClick={close} aria-label={t("toast.close")}>
+              <Icon name="x" />
+            </Button>
+          </AlertAction>
+        </Alert>
       ) : null}
     </div>
   );
