@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { Link } from "@/i18n/navigation";
 import { milestoneParts } from "./milestone-text";
 
 const SHOW_AFTER_MS = 600;
@@ -102,6 +103,12 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
               <span className="block truncate text-caption text-muted-foreground">{t("toast.one")}</span>
             ) : null}
           </span>
+          <Link
+            href="/app/milestones"
+            className="shrink-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t("toast.see")}
+          </Link>
           <button
             type="button"
             onClick={close}

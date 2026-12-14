@@ -715,6 +715,37 @@
       "sessions-10": "Studia in 10 giorni diversi.",
       "week-full": "Studia ogni giorno per una settimana.",
       "streak-4": "Raggiungi l'obiettivo settimanale per 4 settimane di fila."
+    },
+    "page": {
+      "title": "Traguardi",
+      "back": "Torna a Oggi",
+      "summary": "traguardi su {total}",
+      "closest": "Il prossimo più vicino: {name} ({done}/{total})",
+      "all": "Tutti ottenuti"
+    },
+    "groups": {
+      "learn": "Imparare",
+      "method": "Metodo",
+      "constancy": "Costanza"
+    },
+    "stamp": {
+      "earned": "Ottenuto il {date}",
+      "stateEarned": "ottenuto",
+      "stateProgress": "in corso",
+      "stateTodo": "non ancora",
+      "new": "Nuovo"
+    },
+    "weeks": {
+      "title": "Ultime 13 settimane",
+      "streak": "settimane di fila",
+      "record": "il tuo record",
+      "total": "sessioni in tutto",
+      "met": "obiettivo raggiunto",
+      "partial": "parziale",
+      "none": "nessuna sessione",
+      "current": "questa settimana",
+      "week": "Settimana del {date}: {days, plural, =0 {nessuna sessione} one {# sessione} other {# sessioni}}",
+      "note": "Le settimane contano, non i giorni: se salti un giorno non perdi niente. Una settimana senza sessioni ferma la serie, il tuo record resta."
     }
   }
 }

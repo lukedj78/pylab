@@ -17,11 +17,14 @@ import {
   dayOf,
   evaluateMilestones,
   levelKey,
+  longestStreakWeeks,
   MILESTONE_IDS,
   type MilestoneFacts,
   type MilestoneStatus,
   newlyEarned,
   streakWeeks,
+  type WeekSummary,
+  weekHistory,
 } from "@pylab/progress-policy";
 import type { Learner } from "./learner.ts";
 import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
@@ -33,6 +36,14 @@ import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
  */
 
 type LessonRow = import("@pylab/db").LessonProgressRow;
+
+/** The days with a graded attempt or a lesson finished, in the learner's time zone. */
+function practiceDaysOf(rows: readonly LessonRow[], outcomes: readonly ItemOutcome[], timeZone: string): Set<string> {
+  return new Set([
+    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
+    ...rows.flatMap((row) => (row.completedAt ? [dayOf(row.completedAt, timeZone)] : [])),
+  ]);
+}
 
 /** The facts the rules read, from the stored history. Exported for the tests. */
 export function milestoneFacts(
@@ -76,10 +87,7 @@ export function milestoneFacts(
   const modulesCompleted = PATHS.flatMap((path) => pathModules(path)).filter((module) =>
     moduleSteps(module).every((step) => completed.has(step.id)),
   ).length;
-  const practiceDays = new Set([
-    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
-    ...rows.flatMap((row) => (row.completedAt ? [dayOf(row.completedAt, timeZone)] : [])),
-  ]);
+  const practiceDays = practiceDaysOf(rows, outcomes, timeZone);
   return {
     passedAttempts: codeOutcomes.filter((outcome) => outcome.passed).length,
     lessonsCompleted: completed.size,
@@ -118,8 +126,13 @@ async function load(db: Db, learner: Learner, now: Date, timeZone: string, profi
     lessonProgressRepository.list(db, learner.userId),
     practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
   ]);
-  const facts = milestoneFacts(rows, outcomes, dayOf(now, timeZone), timeZone, Boolean(profile?.earnedBand));
-  return evaluateMilestones(facts, levelBandOf(profile));
+  const today = dayOf(now, timeZone);
+  const facts = milestoneFacts(rows, outcomes, today, timeZone, Boolean(profile?.earnedBand));
+  return {
+    statuses: evaluateMilestones(facts, levelBandOf(profile)),
+    days: practiceDaysOf(rows, outcomes, timeZone),
+    today,
+  };
 }
 
 /**
@@ -137,7 +150,7 @@ export async function earnMilestones(learner: Learner, options: PracticeOptions 
     const keys = new Set(stored.map((row) => row.key));
     // A learner who has every milestone costs this one small read, not the whole history.
     if (FIXED_KEYS.every((id) => keys.has(id)) && keys.has(levelKey(levelBandOf(profile)))) return [];
-    const statuses = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
+    const { statuses } = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
     return await milestoneRepository.record(db, learner.userId, newlyEarned(statuses, keys), now);
   } catch (error) {
     console.warn("[milestones] could not evaluate", error instanceof Error ? error.message : error);
@@ -145,15 +158,12 @@ export async function earnMilestones(learner: Learner, options: PracticeOptions 
   }
 }
 
-/** Every milestone with its state, for the milestones page and Today. Catches up on any milestone earned meanwhile. */
-export async function getMilestones(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneView[]> {
-  const db = options.db ?? getDb();
-  const now = options.now ?? new Date();
+async function milestoneViews(db: Db, learner: Learner, now: Date, timeZone: string) {
   const [profile, stored] = await Promise.all([
     profileRepository.get(db, learner.userId),
     milestoneRepository.list(db, learner.userId),
   ]);
-  const statuses = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
+  const { statuses, days, today } = await load(db, learner, now, timeZone, profile);
   const fresh = newlyEarned(statuses, new Set(stored.map((row) => row.key)));
   // Catching up is a bonus: a failed write must not break the page that only reads.
   await milestoneRepository.record(db, learner.userId, fresh, now).catch((error: unknown) => {
@@ -163,7 +173,7 @@ export async function getMilestones(learner: Learner, options: PracticeOptions =
   const rows = new Map(
     [...stored, ...(await milestoneRepository.list(db, learner.userId))].map((row) => [row.key, row] as const),
   );
-  return statuses.map((status) => {
+  const views: MilestoneView[] = statuses.map((status) => {
     const row = rows.get(status.key);
     // A milestone earned is stored for good, even if the rules would not say so today.
     const earned = status.state === "earned" || row !== undefined;
@@ -174,6 +184,43 @@ export async function getMilestones(learner: Learner, options: PracticeOptions =
       isNew: earned && row !== undefined && row.seenAt === null,
     };
   });
+  return { views, days, today };
+}
+
+/** Every milestone with its state, for the milestones page and Today. Catches up on any milestone earned meanwhile. */
+export async function getMilestones(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneView[]> {
+  const { views } = await milestoneViews(
+    options.db ?? getDb(),
+    learner,
+    options.now ?? new Date(),
+    options.timeZone ?? DEFAULT_TIME_ZONE,
+  );
+  return views;
+}
+
+/** What the milestones page shows (board G3): every milestone and the last 13 weeks with the series, the record, the total. */
+export interface MilestoneBoard {
+  readonly milestones: readonly MilestoneView[];
+  readonly weeks: readonly WeekSummary[];
+  readonly streakWeeks: number;
+  readonly recordWeeks: number;
+  readonly totalSessions: number;
+}
+
+export async function getMilestoneBoard(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneBoard> {
+  const { views, days, today } = await milestoneViews(
+    options.db ?? getDb(),
+    learner,
+    options.now ?? new Date(),
+    options.timeZone ?? DEFAULT_TIME_ZONE,
+  );
+  return {
+    milestones: views,
+    weeks: weekHistory(days, today, 13),
+    streakWeeks: streakWeeks(days, today),
+    recordWeeks: longestStreakWeeks(days, today),
+    totalSessions: days.size,
+  };
 }
 
 /** The learner looked at these: the "new" mark goes away. */

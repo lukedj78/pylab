@@ -209,6 +209,25 @@ export function streakWeeks(practiceDays: ReadonlySet<Day>, today: Day): number 
   return streak;
 }
 
+/**
+ * The longest run of weeks in a row that met the weekly goal, in all the learner's history, this week included once it
+ * has met it (the record shown beside the current series on the milestones page).
+ */
+export function longestStreakWeeks(practiceDays: ReadonlySet<Day>, today: Day): number {
+  if (practiceDays.size === 0) return 0;
+  const goal = POLICY.week.goalDays;
+  const perWeek = new Map<Day, number>();
+  for (const day of practiceDays) perWeek.set(weekStart(day), (perWeek.get(weekStart(day)) ?? 0) + 1);
+  const thisMonday = weekStart(today);
+  let best = 0;
+  let run = 0;
+  for (let monday = [...perWeek.keys()].sort()[0] as Day; monday <= thisMonday; monday = addDays(monday, 7)) {
+    run = (perWeek.get(monday) ?? 0) >= goal ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
 /** The most practice days any single week holds (Monday to Sunday): what "full week" reads. */
 export function bestWeekDays(practiceDays: ReadonlySet<Day>): number {
   const perWeek = new Map<Day, number>();

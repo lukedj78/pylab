@@ -5,6 +5,7 @@ import {
   examReady,
   type LessonRecord,
   lessonStepCount,
+  longestStreakWeeks,
   nextStep,
   POLICY,
   reviewMix,
@@ -167,5 +168,30 @@ describe("weekHistory", () => {
       start: "2028-02-28",
       practisedDays: 2,
     });
+  });
+});
+
+describe("longestStreakWeeks", () => {
+  const run = (monday: string, count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      new Date(Date.parse(`${monday}T00:00:00Z`) + index * 86_400_000).toISOString().slice(0, 10),
+    );
+  it("is zero without any session", () => {
+    expect(longestStreakWeeks(new Set(), "2026-12-18")).toBe(0);
+  });
+  it("finds the longest run of goal weeks, not the current one", () => {
+    // Three goal weeks (Nov 9, 16, 23), a week short of the goal, then one goal week (Dec 7).
+    const days = new Set([
+      ...run("2026-11-09", 5),
+      ...run("2026-11-16", 5),
+      ...run("2026-11-23", 5),
+      ...run("2026-11-30", 2),
+      ...run("2026-12-07", 5),
+    ]);
+    expect(longestStreakWeeks(days, "2026-12-18")).toBe(3);
+    expect(streakWeeks(days, "2026-12-18")).toBe(1);
+  });
+  it("counts the current week once it has met the goal", () => {
+    expect(longestStreakWeeks(new Set(run("2026-12-14", 5)), "2026-12-18")).toBe(1);
   });
 });

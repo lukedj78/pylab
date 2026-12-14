@@ -715,6 +715,37 @@
       "sessions-10": "Study on 10 different days.",
       "week-full": "Study every day for a week.",
       "streak-4": "Meet the weekly goal 4 weeks in a row."
+    },
+    "page": {
+      "title": "Milestones",
+      "back": "Back to Today",
+      "summary": "milestones out of {total}",
+      "closest": "Closest: {name} ({done}/{total})",
+      "all": "All earned"
+    },
+    "groups": {
+      "learn": "Learning",
+      "method": "Method",
+      "constancy": "Consistency"
+    },
+    "stamp": {
+      "earned": "Earned {date}",
+      "stateEarned": "earned",
+      "stateProgress": "in progress",
+      "stateTodo": "not yet",
+      "new": "New"
+    },
+    "weeks": {
+      "title": "Last 13 weeks",
+      "streak": "weeks in a row",
+      "record": "your record",
+      "total": "sessions in all",
+      "met": "goal reached",
+      "partial": "partial",
+      "none": "no sessions",
+      "current": "this week",
+      "week": "Week of {date}: {days, plural, =0 {no sessions} one {# session} other {# sessions}}",
+      "note": "Weeks count, not days: if you skip a day you lose nothing. A week with no sessions pauses the series, and your record stays."
     }
   }
 }

@@ -10,6 +10,7 @@ import {
   answerClosedItem,
   checkPracticeCode,
   earnMilestones,
+  getMilestoneBoard,
   getMilestones,
   markMilestonesSeen,
   memoryAnalytics,
@@ -143,6 +144,25 @@ describe("milestones from practice", () => {
       key: "level-P2",
       state: "earned",
     });
+  });
+
+  it("the board counts the weeks, the series and the sessions in all", async () => {
+    const db = await database();
+    await startPath(anna, "P1_P2", { db });
+    const empty = await getMilestoneBoard(anna, { db, now: new Date("2026-12-18T10:00:00Z") });
+    expect(empty).toMatchObject({ streakWeeks: 0, recordWeeks: 0, totalSessions: 0 });
+    expect(empty.weeks).toHaveLength(13);
+    expect(empty.milestones).toHaveLength(12);
+    // One passing attempt on Monday 14 December: one session, the current week, still going.
+    const now = new Date("2026-12-14T10:00:00Z");
+    await advanceLesson(anna, L1, 1, { db, now });
+    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db, now });
+    await advanceLesson(anna, L1, 2, { db, now });
+    await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db, now });
+    const board = await getMilestoneBoard(anna, { db, now: new Date("2026-12-18T10:00:00Z") });
+    expect(board.totalSessions).toBe(1);
+    expect(board.weeks.at(-1)).toMatchObject({ start: "2026-12-14", practisedDays: 1, state: "current" });
+    expect(board.recordWeeks).toBe(0);
   });
 
   it("never throws: a failing evaluation hands back nothing and does not stop the practice", async () => {
