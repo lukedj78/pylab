@@ -906,13 +906,32 @@
       "item": "Passkey · {name}",
       "addedOn": "Added {date}",
       "unnamed": "unnamed",
-      "none": "No passkey yet: you sign in with a code by email."
+      "none": "No passkey yet: you sign in with a code by email.",
+      "add": "Add a passkey",
+      "added": "Passkey added: next time, sign in with it.",
+      "addFailed": "The passkey was not made. Try again, or keep signing in with a code by email.",
+      "unsupported": "This browser cannot make a passkey. You can still sign in with a code by email.",
+      "remove": "Remove",
+      "removeLabel": "Remove {name}",
+      "removeTitle": "Remove this passkey?",
+      "removeBody": "{name} will no longer sign you in. You can always sign in with a code by email.",
+      "removed": "Passkey removed.",
+      "removeFailed": "The passkey was not removed. Try again.",
+      "cancel": "Cancel",
+      "alreadyHere": "This device already has a passkey for PyLab: add one from another device or security key."
     },
     "beta": {
       "heading": "Beta access",
       "badge": "Beta",
       "title": "Free, everything included",
       "body": "You joined with an invite. During the beta you pay nothing; we will tell you before anything changes."
+    },
+    "prompt": {
+      "title": "Sign in faster next time",
+      "body": "Create a passkey: sign in with your fingerprint, face or device PIN, without waiting for the code by email.",
+      "later": "Later",
+      "create": "Create the passkey",
+      "failed": "The passkey was not made. Try again, or choose Later."
     }
   }
 }

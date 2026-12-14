@@ -1,10 +1,13 @@
-import { accessOf, listMyPasskeys } from "@pylab/services";
+import { accessOf } from "@pylab/services";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { AccountRow, AccountRows, AccountSection } from "@/components/account/account-section";
+import { PasskeyList } from "@/components/account/passkey-list";
 import { LanguageSwitch, ThemeSwitch } from "@/components/account/preference-switches";
 import { Badge } from "@/components/ui/badge";
+import { currentAccess } from "@/lib/access";
+import { myPasskeys } from "@/lib/passkeys";
 import { requireCaller } from "@/lib/session";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
 
@@ -25,13 +28,16 @@ export default async function AccountPage({ params }: Props) {
   setRequestLocale(locale);
   const caller = await requireCaller("/app/account");
   const learner = { userId: caller.userId };
-  const [t, format, passkeys, access, jar] = await Promise.all([
+  const [t, format, passkeys, access, jar, session] = await Promise.all([
     getTranslations("Account"),
     getFormatter(),
-    listMyPasskeys(learner),
+    myPasskeys(caller.userId),
     accessOf(learner),
     cookies(),
+    currentAccess(),
   ]);
+  // An admin seeing the app as the person (support) reads the page but changes nothing (packages/auth refuses it too).
+  const readOnly = Boolean(session?.impersonatedBy);
   return (
     <main className="mx-auto flex max-w-[672px] flex-col gap-4 px-(--page-gutter) py-10 max-md:py-6">
       <h1 className="m-0 font-heading text-heading-lg">{t("title")}</h1>
@@ -54,23 +60,16 @@ export default async function AccountPage({ params }: Props) {
       </AccountSection>
 
       <AccountSection id="sign-in" title={t("passkeys.heading")}>
-        {passkeys.length > 0 ? (
-          <AccountRows>
-            {passkeys.map((key) => (
-              <AccountRow
-                key={key.id}
-                testId="passkey-row"
-                label={t("passkeys.item", { name: key.name || t("passkeys.unnamed") })}
-              >
-                {key.createdAt
-                  ? t("passkeys.addedOn", { date: format.dateTime(key.createdAt, { dateStyle: "medium" }) })
-                  : null}
-              </AccountRow>
-            ))}
-          </AccountRows>
-        ) : (
-          <p className="m-0 text-sm text-muted-foreground">{t("passkeys.none")}</p>
-        )}
+        <PasskeyList
+          readOnly={readOnly}
+          passkeys={passkeys.map((key) => ({
+            id: key.id,
+            label: t("passkeys.item", { name: key.name || t("passkeys.unnamed") }),
+            added: key.createdAt
+              ? t("passkeys.addedOn", { date: format.dateTime(key.createdAt, { dateStyle: "medium" }) })
+              : null,
+          }))}
+        />
       </AccountSection>
 
       {access.access && access.reason === "beta" && (

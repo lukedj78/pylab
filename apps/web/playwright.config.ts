@@ -36,6 +36,23 @@ export default defineConfig({
     locale: "en-GB",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // "Later" on the passkey offer (board A5, lib/passkey-device.ts): the tests sign up by code and would otherwise
+    // land on Today under that dialog. passkey.e2e.ts starts without it.
+    storageState: {
+      cookies: [
+        {
+          name: "pylab-passkey-later",
+          value: "1",
+          domain: "localhost",
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: false,
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
   },
   projects: [
     {
@@ -48,8 +65,8 @@ export default defineConfig({
     {
       name: "phone",
       use: { ...devices["iPhone 14"], browserName: "chromium", defaultBrowserType: "chromium" },
-      // The account page (F1) on a phone too.
-      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts", "**/account.e2e.ts"],
+      // The account page (F1) and the passkeys (A5, F1) on a phone too.
+      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts", "**/account.e2e.ts", "**/passkey.e2e.ts"],
     },
     {
       name: "italian",

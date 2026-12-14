@@ -906,13 +906,32 @@
       "item": "Passkey · {name}",
       "addedOn": "Aggiunta il {date}",
       "unnamed": "senza nome",
-      "none": "Nessuna passkey per ora: entri con un codice via email."
+      "none": "Nessuna passkey per ora: entri con un codice via email.",
+      "add": "Aggiungi una passkey",
+      "added": "Passkey aggiunta: la prossima volta entra con quella.",
+      "addFailed": "La passkey non è stata creata. Riprova, oppure continua a entrare con il codice via email.",
+      "unsupported": "Questo browser non può creare una passkey. Puoi sempre entrare con un codice via email.",
+      "remove": "Rimuovi",
+      "removeLabel": "Rimuovi {name}",
+      "removeTitle": "Rimuovere questa passkey?",
+      "removeBody": "{name} non ti farà più entrare. Puoi sempre entrare con un codice via email.",
+      "removed": "Passkey rimossa.",
+      "removeFailed": "La passkey non è stata rimossa. Riprova.",
+      "cancel": "Annulla",
+      "alreadyHere": "Questo dispositivo ha già una passkey per PyLab: aggiungine una da un altro dispositivo o da una chiave di sicurezza."
     },
     "beta": {
       "heading": "Accesso beta",
       "badge": "Beta",
       "title": "Gratuito, tutto incluso",
       "body": "Sei entrato con un invito. Durante la beta non paghi nulla; ti avviseremo prima di qualsiasi cambiamento."
+    },
+    "prompt": {
+      "title": "Entra più in fretta la prossima volta",
+      "body": "Crea una passkey: accedi con l'impronta, il volto o il PIN del dispositivo, senza aspettare il codice via email.",
+      "later": "Più tardi",
+      "create": "Crea la passkey",
+      "failed": "La passkey non è stata creata. Riprova, oppure scegli Più tardi."
     }
   }
 }
