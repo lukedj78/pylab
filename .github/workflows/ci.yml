@@ -47,6 +47,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: python3 scripts/check_boundaries.py --self-test
+      - run: node scripts/check-ui-kit.mjs --self-test
       - run: pnpm typecheck
         if: github.event_name != 'pull_request'
       # On a PR: typecheck and unit tests of the touched packages (and their dependents) only. The full suite waits for

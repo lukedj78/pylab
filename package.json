@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "lint": "biome check . && python3 scripts/check_boundaries.py . && turbo lint",
+    "lint": "biome check . && python3 scripts/check_boundaries.py . && node scripts/check-ui-kit.mjs && turbo lint",
     "format": "biome format --write .",
     "boundaries": "python3 scripts/check_boundaries.py .",
     "typecheck": "turbo typecheck",
