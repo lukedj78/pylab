@@ -21,6 +21,10 @@
       "purpose": "objective states and item summaries from a learner's graded attempts; pure logic, no database, no model",
       "may_depend_on": ["contracts", "curriculum"]
     },
+    "packages/assessment": {
+      "purpose": "the adaptive placement engine (IRT, one estimate per skill), the 10–90 scale and the placement run as a pure function of its answers; no database, no model",
+      "may_depend_on": ["contracts"]
+    },
     "packages/progress-policy": {
       "purpose": "what to do today: next lesson, review mix, weekly goal and streak weeks, exam readiness; rules in code, no model, no database",
       "may_depend_on": ["contracts", "curriculum", "paths", "learner-model"]

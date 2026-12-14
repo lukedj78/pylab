@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { getItem } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
 import { freshEmail, makeInvite, say, signUpWithInvite, typeCode } from "./invitee";
-import { latestCode, nextCode } from "./outbox";
+import { codesTo, latestCode } from "./outbox";
 
 /**
  * What the lesson does when something goes wrong (#54): offline (X4), Python not starting in the browser (X7), the
@@ -71,11 +71,11 @@ test("X6: the session ends mid-exercise, the code stays and the learner signs ba
     "I am learning Python",
   );
 
-  const previous = await latestCode(email);
+  const before = (await codesTo(email)).length;
   await dialog.getByRole("button", { name: say("en", "SessionExpired.withCode") }).click();
   await dialog.getByLabel(say("en", "Auth.fields.email")).fill(email);
   await dialog.getByLabel(say("en", "Auth.fields.email")).press("Enter");
-  await dialog.getByRole("textbox", { name: say("en", "Auth.code.label") }).fill(await nextCode(email, previous));
+  await dialog.getByRole("textbox", { name: say("en", "Auth.code.label") }).fill(await latestCode(email, before));
   await expect(dialog).toHaveCount(0);
   // Back in, the same code checks and saves.
   await page.getByTestId("check").click();

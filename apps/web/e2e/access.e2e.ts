@@ -1,6 +1,6 @@
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
-import { latestCode, signInWithCode } from "./outbox";
+import { codesTo, latestCode, signInWithCode } from "./outbox";
 
 const GUEST = `guest-${Date.now()}@e2e.test`;
 let inviteLink = "";
@@ -12,9 +12,10 @@ test.describe
       await page.getByRole("link", { name: "Sign in" }).first().click();
       await expect(page.getByRole("heading", { name: "Sign in to PyLab" })).toBeVisible();
       await page.getByLabel("Email").fill(ADMIN_EMAIL);
+      const before = (await codesTo(ADMIN_EMAIL)).length;
       await page.getByRole("button", { name: "Email me the code" }).click();
       await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-      const code = await latestCode(ADMIN_EMAIL);
+      const code = await latestCode(ADMIN_EMAIL, before);
 
       const wrong = code === "000000" ? "111111" : "000000";
       await page.getByRole("textbox", { name: "Six-digit code" }).fill(wrong);

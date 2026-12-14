@@ -1,0 +1,17 @@
+{
+  "name": "@pylab/assessment",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the adaptive placement engine (IRT, one estimate per skill), the 10–90 scale mapping and the placement run as a pure function of its answers",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/contracts": "workspace:*"
+  }
+}

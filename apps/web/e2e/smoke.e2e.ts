@@ -1,6 +1,6 @@
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
-import { latestCode } from "./outbox";
+import { codesTo, latestCode } from "./outbox";
 
 test.describe("the scaffold", () => {
   test("serves the beta landing in English and Italian", async ({ page }) => {
@@ -52,11 +52,12 @@ test.describe("invite-only sign-in", () => {
     });
     expect(stranger.ok()).toBe(false);
 
+    const before = (await codesTo(ADMIN_EMAIL)).length;
     const sent = await request.post("/api/auth/email-otp/send-verification-otp", {
       data: { email: ADMIN_EMAIL, type: "sign-in" },
     });
     expect(sent.ok()).toBe(true);
-    const otp = await latestCode(ADMIN_EMAIL);
+    const otp = await latestCode(ADMIN_EMAIL, before);
     const signedIn = await request.post("/api/auth/sign-in/email-otp", { data: { email: ADMIN_EMAIL, otp } });
     expect(signedIn.ok()).toBe(true);
 
