@@ -3,7 +3,7 @@
 // into a log: the eval prints ids and numbers only.
 //
 // Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
-import { fillTemplate, ITEMS, type Item, MODULES, PLACEMENT_ITEMS } from "../src/index.ts";
+import { EXAM_FORMS, EXAM_ITEMS, fillTemplate, ITEMS, type Item, MODULES, PLACEMENT_ITEMS } from "../src/index.ts";
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
@@ -38,4 +38,20 @@ const placement = PLACEMENT_ITEMS.filter(isCodeItem).map((item) => ({
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
 }));
 
-process.stdout.write(JSON.stringify([...practice, ...placement]));
+// The exam bank: also server-only (hidden tests), grouped by the version of the exam each item belongs to.
+const examGroup = new Map<string, string>();
+for (const [band, forms] of Object.entries(EXAM_FORMS)) {
+  for (const form of forms ?? []) {
+    for (const ids of Object.values(form.items))
+      for (const id of ids) examGroup.set(id, `exam ${band} v${form.version}`);
+  }
+}
+const exam = EXAM_ITEMS.filter(isCodeItem).map((item) => ({
+  id: item.id,
+  group: examGroup.get(item.id) ?? `exam ${item.band} (not in a version)`,
+  serverOnly: true,
+  code: referenceProgram(item),
+  cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+}));
+
+process.stdout.write(JSON.stringify([...practice, ...placement, ...exam]));
