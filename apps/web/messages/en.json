@@ -711,18 +711,18 @@
       "close": "Close"
     },
     "names": {
-      "first-run": "First run",
+      "first-run": "First program",
       "first-lesson": "First lesson",
       "first-module": "First module",
       "level": "Level {band}",
       "first-try": "First try",
-      "error-fixed": "Error fixed",
-      "no-hints": "No hints",
-      "review-5": "Review 5",
+      "error-fixed": "Error corrected",
+      "no-hints": "On your own",
+      "review-5": "Memory in shape",
       "sessions-3": "Three sessions",
       "sessions-10": "Ten sessions",
       "week-full": "Full week",
-      "streak-4": "Four weeks"
+      "streak-4": "4 weeks in a row"
     },
     "howTo": {
       "first-run": "Run your first code with every test green.",

@@ -55,7 +55,7 @@ export function milestoneFacts(
 ): MilestoneFacts {
   const shown = new Set(rows.flatMap((row) => row.solutionShown));
   const completed = new Set(rows.filter((row) => row.completedAt).map((row) => row.lessonId));
-  // "First program" and "Error fixed" are about code: a right closed answer, or a closed item answered again, does not count.
+  // "First program" and "Error corrected" are about code: a right closed answer, or a closed item answered again, does not count.
   const codeOutcomes = outcomes.filter((outcome) => {
     const kind = getItem(outcome.itemId)?.kind;
     return kind !== undefined && kind !== "multiple_choice" && kind !== "predict_output";

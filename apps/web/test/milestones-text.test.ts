@@ -19,4 +19,23 @@ describe("milestone words", () => {
       expect(messages.Milestones.howTo[id]).toBeTruthy();
     }
   });
+
+  it("uses the names approved in PRD Decisions 6 and board G3", () => {
+    const approved = {
+      "first-run": "Primo programma",
+      "first-lesson": "Prima lezione",
+      "first-module": "Primo modulo",
+      "first-try": "Al primo colpo",
+      "error-fixed": "Errore corretto",
+      "no-hints": "Da solo",
+      "review-5": "Memoria in forma",
+      "sessions-3": "Tre sessioni",
+      "sessions-10": "Dieci sessioni",
+      "week-full": "Settimana piena",
+      "streak-4": "4 settimane di fila",
+    } as const;
+    for (const [id, name] of Object.entries(approved)) {
+      expect(it_.Milestones.names[id as keyof typeof approved]).toBe(name);
+    }
+  });
 });

@@ -711,18 +711,18 @@
       "close": "Chiudi"
     },
     "names": {
-      "first-run": "Prima esecuzione",
+      "first-run": "Primo programma",
       "first-lesson": "Prima lezione",
       "first-module": "Primo modulo",
       "level": "Livello {band}",
       "first-try": "Al primo colpo",
-      "error-fixed": "Errore risolto",
-      "no-hints": "Senza aiuti",
-      "review-5": "Ripasso a 5",
+      "error-fixed": "Errore corretto",
+      "no-hints": "Da solo",
+      "review-5": "Memoria in forma",
       "sessions-3": "Tre sessioni",
       "sessions-10": "Dieci sessioni",
       "week-full": "Settimana piena",
-      "streak-4": "Quattro settimane"
+      "streak-4": "4 settimane di fila"
     },
     "howTo": {
       "first-run": "Esegui il tuo primo codice con tutti i test verdi.",
