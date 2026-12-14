@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema/index.ts";
+import { verifiedSsl } from "./ssl.ts";
 
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -14,7 +15,7 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * the server env.
  */
 export function createDb(url: string = readServerEnv().DATABASE_URL): Db & { $client: pg.Pool } {
-  return drizzle({ client: new pg.Pool({ connectionString: url, max: 5 }), schema });
+  return drizzle({ client: new pg.Pool({ connectionString: verifiedSsl(url), max: 5 }), schema });
 }
 
 const g = globalThis as unknown as { __pylabDb?: Db };

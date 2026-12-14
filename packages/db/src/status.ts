@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { verifiedSsl } from "./ssl.ts";
 
 type Journal = { entries: { idx: number; when: number; tag: string }[] };
 
@@ -37,7 +38,7 @@ function readJournal(): Journal {
 }
 
 async function lastApplied(url: string): Promise<number | null> {
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: verifiedSsl(url) });
   await client.connect();
   try {
     const exists = await client.query<{ present: boolean }>(
@@ -58,7 +59,7 @@ class CannotSwitchRole extends Error {}
 
 /** The role withUser runs as: logs in with `url`, then switches to app_rls as withUser does, and rolls back. */
 async function role(url: string): Promise<RoleCheck & { login: string }> {
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: verifiedSsl(url) });
   await client.connect();
   try {
     await client.query("begin");
