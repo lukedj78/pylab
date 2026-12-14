@@ -1,7 +1,7 @@
 import { pathBands } from "@pylab/contracts";
 import { getLesson } from "@pylab/curriculum";
 import { pathMap } from "@pylab/paths";
-import { getTodayOverview } from "@pylab/services";
+import { getPlacementOutcome, getTodayOverview } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
@@ -37,10 +37,12 @@ export default async function TodayPage({ params }: Props) {
   const firstName = displayName(caller).split(/\s+/)[0] ?? "";
 
   if (!overview.path || !overview.next) {
+    // A test finished without "Start the path": its result is the way on, not a new test.
+    const outcome = overview.path ? null : await getPlacementOutcome({ userId: caller.userId }, { locale });
     return (
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-(--page-gutter) py-12">
         <h1 className="m-0 font-heading text-heading-lg">{t("welcome")}</h1>
-        <StartEmpty />
+        <StartEmpty hasResult={Boolean(outcome && !outcome.retakeOpen)} />
       </main>
     );
   }

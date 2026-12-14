@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./coverage";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
@@ -5,7 +6,7 @@ import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 /**
  * The placement test (#16, boards B1–B3) taken by an invited learner, on a phone (390 px, English) and in Italian:
  * from Today's first-access state to B1, a few answers, a pause and a resume on the same question, Run in the browser
- * on a code item, Hand in on the server, and on to the end of the test, back on Today.
+ * on a code item, Hand in on the server, to the end of the test and its result (B4), then the path on Today.
  */
 const langOf = (project: string): Lang => (project === "italian" ? "it" : "en");
 
@@ -60,19 +61,40 @@ test("an invited learner takes the placement test, pauses, resumes and finishes 
   await run.click();
   await expect(page.getByTestId("placement-output")).toBeVisible();
 
-  // To the end: hand code in as it is, skip closed items. The finished test goes back to Today (B4 is #17).
+  // To the end: hand code in as it is, skip closed items. The finished test shows its result (B4).
   for (let step = 0; step < 60; step++) {
-    if (/\/app$/.test(new URL(page.url()).pathname)) break;
+    if (/\/result$/.test(new URL(page.url()).pathname)) break;
     const submit = page.getByTestId("placement-submit");
     const dontKnow = page.getByTestId("placement-dont-know");
     await expect(submit.or(dontKnow)).toBeVisible({ timeout: 30_000 });
     const before = await count(page);
     await ((await submit.count()) > 0 ? submit : dontKnow).click();
     await expect
-      .poll(async () => (/\/app$/.test(new URL(page.url()).pathname) ? Number.POSITIVE_INFINITY : count(page)), {
+      .poll(async () => (/\/result$/.test(new URL(page.url()).pathname) ? Number.POSITIVE_INFINITY : count(page)), {
         timeout: 30_000,
       })
       .toBeGreaterThan(before);
   }
+  await page.waitForURL(new RegExp(`/${lang}/app/placement/result$`));
+
+  // B4: every answer wrong is P1, said as an estimate, with the four skills and the tutor's note.
+  await expect(page.getByTestId("placement-band")).toContainText("P1");
+  await expect(page.getByText(say(lang, "PlacementResult.eyebrow"), { exact: true })).toBeVisible();
+  for (const skill of ["read_code", "write_code", "debug", "concepts"]) {
+    await expect(page.getByTestId(`placement-skill-${skill}`)).toContainText("P1");
+  }
+  await expect(page.getByTestId("placement-tutor-note")).toBeVisible();
+  await expect(page.getByText(say(lang, "App.bandEstimate").replace("{band}", "P1"), { exact: true })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((violation) => violation.id)).toEqual([]);
+
+  // Today without a path offers the result again, not a new test; then the path starts.
+  await page.goto(`/${lang}/app`);
+  await page.getByTestId("see-placement").click();
+  await page.waitForURL(new RegExp(`/${lang}/app/placement/result$`));
+  await page.getByTestId("placement-start-path").click();
   await page.waitForURL(new RegExp(`/${lang}/app$`));
+  await expect(page.getByTestId("continue-lesson")).toBeVisible();
 });

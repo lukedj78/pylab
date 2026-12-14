@@ -1,6 +1,13 @@
 "use server";
 
-import { answerPlacement, DailyLimitError, type PlacementAnswer, PracticeError, startPlacement } from "@pylab/services";
+import {
+  answerPlacement,
+  DailyLimitError,
+  type PlacementAnswer,
+  PracticeError,
+  startPlacement,
+  startPlacementPath,
+} from "@pylab/services";
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
@@ -10,7 +17,7 @@ import { currentCaller, requireLearner } from "@/lib/session";
 /** "Start the test" / "Resume the test" (B1): the open attempt or a new one, then the question it is on. */
 export async function startPlacementAction(): Promise<void> {
   const learner = await requireLearner("/app/placement");
-  await startPlacement(learner);
+  await startPlacement(learner, { locale: await getLocale() });
   redirect({ href: "/app/placement/run", locale: await getLocale() });
 }
 
@@ -35,7 +42,7 @@ export async function answerPlacementAction(answer: PlacementAnswer): Promise<Pl
   const parsed = answerSchema.safeParse(answer);
   if (!parsed.success) return { ok: false, error: "failed" };
   try {
-    const { done } = await answerPlacement({ userId: caller.userId }, parsed.data);
+    const { done } = await answerPlacement({ userId: caller.userId }, parsed.data, { locale: await getLocale() });
     revalidatePath("/[locale]/app/placement/run", "page");
     return { ok: true, done };
   } catch (error) {
@@ -47,4 +54,25 @@ export async function answerPlacementAction(answer: PlacementAnswer): Promise<Pl
     console.error(`[placement] answer failed (${error instanceof Error ? error.name : "error"})`);
     return { ok: false, error: "failed" };
   }
+}
+
+/**
+ * "Start the path" on the result (B4): the path the test points to becomes the learner's, then Today. The page sends
+ * the result it showed; a newer one (a retake finished in another tab) or none reloads the page instead.
+ */
+export async function startPlacementPathAction(attemptId: string): Promise<void> {
+  const learner = await requireLearner("/app/placement/result");
+  const locale = await getLocale();
+  const id = z.uuid().safeParse(attemptId);
+  let started = false;
+  if (id.success) {
+    try {
+      await startPlacementPath(learner, id.data, { locale });
+      started = true;
+    } catch (error) {
+      if (!(error instanceof PracticeError)) throw error;
+    }
+  }
+  revalidatePath("/[locale]/app", "layout");
+  redirect({ href: started ? "/app" : "/app/placement/result", locale });
 }

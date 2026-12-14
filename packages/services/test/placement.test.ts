@@ -8,14 +8,17 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   answerPlacement,
+  getPlacementOutcome,
   getPlacementStatus,
   getPlacementView,
+  getProfile,
   memoryAnalytics,
   type PlacementAnswer,
   PracticeError,
   placementEstimate,
   setAnalyticsAdapter,
   startPlacement,
+  startPlacementPath,
 } from "../src/index.ts";
 
 const anna = { userId: "user-a" };
@@ -34,7 +37,11 @@ async function database(): Promise<Db> {
 const runner = createServerRunner({ client: localProcessClient() });
 const options = (db: Db) => ({ db, runner, log: { error: () => {}, warn: () => {} } });
 
-beforeEach(() => setAnalyticsAdapter(memoryAnalytics()));
+let analytics = memoryAnalytics();
+beforeEach(() => {
+  analytics = memoryAnalytics();
+  setAnalyticsAdapter(analytics);
+});
 afterEach(() => {
   setAnalyticsAdapter(undefined);
   vi.restoreAllMocks();
@@ -155,5 +162,60 @@ describe("the placement test", () => {
     expect(await placementRepository.open(db, anna.userId)).toBeNull();
     const again = await startPlacement(anna, { db });
     expect(again.attemptId).not.toBe(attemptId);
+  }, 120_000);
+
+  it("ends with the band on the profile, placement_completed once, and the result with its path (B4)", async () => {
+    const db = await database();
+    expect(await getPlacementOutcome(anna, { db })).toBeNull();
+    const { attemptId } = await startPlacement(anna, { db });
+    for (;;) {
+      const view = await getPlacementView(anna, { db });
+      if (view.kind !== "item") break;
+      const answer: PlacementAnswer =
+        view.item.kind === "multiple_choice" || view.item.kind === "predict_output"
+          ? { attemptId, itemId: view.item.id, kind: "skip" }
+          : { attemptId, itemId: view.item.id, kind: "code", code: "print('nope')" };
+      if ((await answerPlacement(anna, answer, { ...options(db), locale: "it" })).done) break;
+    }
+    expect((await getProfile(anna, { db }))?.overallBand).toBe("P1");
+    const completed = analytics.events.filter((event) => event.event === "placement_completed");
+    expect(completed).toHaveLength(1);
+    expect(completed[0]?.properties).toMatchObject({
+      overall: "P1",
+      skills: { concepts: "P1", read_code: "P1", debug: "P1", write_code: "P1" },
+      locale: "it",
+    });
+    // Reading the result again sends nothing more.
+    const outcome = await getPlacementOutcome(anna, { db });
+    expect(analytics.events.filter((event) => event.event === "placement_completed")).toHaveLength(1);
+    expect(outcome).toMatchObject({
+      attemptId,
+      overall: { band: "P1" },
+      path: "P1_P2",
+      pathReady: true,
+      currentPath: null,
+    });
+    expect(await getPlacementOutcome(bruno, { db })).toBeNull();
+    await expect(startPlacementPath(anna, crypto.randomUUID(), { db })).rejects.toBeInstanceOf(PracticeError);
+    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P1_P2");
+    expect((await getProfile(anna, { db }))?.currentPath).toBe("P1_P2");
+    await expect(startPlacementPath(bruno, attemptId, { db })).rejects.toBeInstanceOf(PracticeError);
+    // A retake under way: the old result says so (Today offers to resume it).
+    await startPlacement(anna, { db });
+    expect(await getPlacementOutcome(anna, { db })).toMatchObject({ attemptId, retakeOpen: true });
+  }, 120_000);
+
+  it("points a strong result to its path, and starts P1 while that path has no lessons yet", async () => {
+    const db = await database();
+    const { attemptId } = await startPlacement(anna, { db });
+    for (;;) {
+      const view = await getPlacementView(anna, { db });
+      if (view.kind !== "item") break;
+      if ((await answerPlacement(anna, rightAnswer(attemptId, view.item.id), options(db))).done) break;
+    }
+    const outcome = await getPlacementOutcome(anna, { db });
+    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P4_P5", pathReady: false, startPath: "P1_P2" });
+    expect((await getProfile(anna, { db }))?.overallBand).toBe("P5");
+    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P1_P2");
   }, 120_000);
 });

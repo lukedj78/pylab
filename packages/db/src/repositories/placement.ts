@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { type Db, withUser } from "../client.ts";
 import { type PLACEMENT_SKILLS, placementAttempts, placementResponses } from "../schema/placement.ts";
 
@@ -48,6 +48,18 @@ export const placementRepository = {
         .from(placementAttempts)
         .where(eq(placementAttempts.userId, userId))
         .orderBy(desc(placementAttempts.startedAt))
+        .limit(1);
+      return row ?? null;
+    }),
+
+  /** The learner's last finished attempt, or null. */
+  lastFinished: (db: Db, userId: string) =>
+    withUser(db, userId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(placementAttempts)
+        .where(and(eq(placementAttempts.userId, userId), isNotNull(placementAttempts.finishedAt)))
+        .orderBy(desc(placementAttempts.finishedAt))
         .limit(1);
       return row ?? null;
     }),

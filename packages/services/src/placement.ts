@@ -6,7 +6,7 @@ import {
   placementProgress,
   placementResult,
 } from "@pylab/assessment";
-import type { Skill } from "@pylab/contracts";
+import { type Band, bandOf, type LearningPath, type Skill } from "@pylab/contracts";
 import { getPlacementItem, ITEM_KIND_SKILL, type Item, PLACEMENT_ITEMS } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
@@ -14,7 +14,9 @@ import {
   type PlacementAttemptRow,
   PlacementConflictError,
   placementRepository,
+  profileRepository,
 } from "@pylab/db";
+import { pathForBand, pathHasContent } from "@pylab/paths";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
@@ -43,6 +45,9 @@ const BANK: readonly AssessmentItem[] = PLACEMENT_ITEMS.map((item) => ({
   band: item.band,
   ...(item.kind === "multiple_choice" || item.kind === "predict_output" ? { options: item.options.length } : {}),
 }));
+
+/** Where the learner is, for `placement_completed` (the page's locale). */
+type PlacementOptions = PracticeOptions & { locale?: string };
 
 const memoryOf = (attempt: PlacementAttemptRow): ItemMemory => ({
   suspended: new Set(attempt.suspended),
@@ -86,23 +91,52 @@ function itemOrThrow(id: string): Item {
 }
 
 /**
+ * The end of a test: the attempt is marked finished, the overall band goes on the learner's profile (the header's
+ * "P2 · estimate") and `placement_completed` is sent, once: only the call that finishes the attempt does the rest.
+ */
+async function finishAttempt(
+  learner: Learner,
+  attempt: PlacementAttemptRow,
+  responses: readonly PlacementResponse[],
+  options: PlacementOptions,
+) {
+  const db = options.db ?? getDb();
+  const finished = await placementRepository.finish(db, learner.userId, attempt.id);
+  if (!finished) return;
+  const result = placementResult(BANK, responses, { memory: memoryOf(attempt) });
+  await profileRepository.upsert(db, learner.userId, { overallBand: result.overall.band });
+  const skills: Partial<Record<Skill, Band>> = {};
+  for (const [skill, estimate] of Object.entries(result.skills) as [Skill, (typeof result.skills)[Skill]][]) {
+    if (estimate.answered > 0) skills[skill] = bandOf(estimate.score);
+  }
+  const startedAt = attempt.startedAt.getTime();
+  const finishedAt = (finished.finishedAt ?? new Date()).getTime();
+  await trackProductEvent("placement_completed", learner.userId, {
+    overall: result.overall.band,
+    skills,
+    duration_seconds: Math.max(0, Math.round((finishedAt - startedAt) / 1000)),
+    locale: options.locale ?? "en",
+  });
+}
+
+/**
  * The learner's open attempt and its state. One whose last answer was stored but whose finish was not (a timeout, a
  * failure between the two writes) is finished here, so it can never hold the learner in a test that asks nothing.
  */
-async function openAttempt(learner: Learner, options: PracticeOptions) {
+async function openAttempt(learner: Learner, options: PlacementOptions) {
   const db = options.db ?? getDb();
   const open = await placementRepository.open(db, learner.userId);
   if (!open) return null;
   const state = await stateOf(learner, open, { ...options, db });
   if (state.progress.stage.kind === "done") {
-    await placementRepository.finish(db, learner.userId, open.id);
+    await finishAttempt(learner, open, state.responses, { ...options, db });
     return { attempt: open, state, finished: true as const };
   }
   return { attempt: open, state, finished: false as const };
 }
 
 /** B1: whether the learner has a test under way (to resume) or none. */
-export async function getPlacementStatus(learner: Learner, options: PracticeOptions = {}) {
+export async function getPlacementStatus(learner: Learner, options: PlacementOptions = {}) {
   const open = await openAttempt(learner, options);
   if (!open || open.finished) return { open: false as const };
   const { progress } = open.state;
@@ -110,7 +144,7 @@ export async function getPlacementStatus(learner: Learner, options: PracticeOpti
 }
 
 /** "Start the test": a new attempt, or the open one (a second tab, a double click). */
-export async function startPlacement(learner: Learner, options: PracticeOptions = {}) {
+export async function startPlacement(learner: Learner, options: PlacementOptions = {}) {
   const db = options.db ?? getDb();
   await openAttempt(learner, { ...options, db });
   // Items suspended for being faulty arrive with the item review (admin); none yet. Fixed for the whole attempt.
@@ -119,7 +153,7 @@ export async function startPlacement(learner: Learner, options: PracticeOptions 
 }
 
 /** B2/B3: the item the open test asks now. */
-export async function getPlacementView(learner: Learner, options: PracticeOptions = {}): Promise<PlacementView> {
+export async function getPlacementView(learner: Learner, options: PlacementOptions = {}): Promise<PlacementView> {
   const open = await openAttempt(learner, options);
   if (!open) return { kind: "none" };
   const stage = open.state.progress.stage;
@@ -149,7 +183,7 @@ export type PlacementAnswer =
 export async function answerPlacement(
   learner: Learner,
   answer: PlacementAnswer,
-  options: CheckOptions = {},
+  options: CheckOptions & { locale?: string } = {},
 ): Promise<{ done: boolean }> {
   const db = options.db ?? getDb();
   const attempt = await placementRepository.get(db, learner.userId, answer.attemptId);
@@ -225,8 +259,12 @@ export async function answerPlacement(
     memory: memoryOf(attempt),
   });
   const done = after.stage.kind === "done";
-  // The result is scored, shown and announced (placement_completed) by the result page (#17).
-  if (done) await placementRepository.finish(db, learner.userId, attempt.id);
+  if (done) {
+    await finishAttempt(learner, attempt, [...responses, { skill: stage.skill, itemId: item.id, correct }], {
+      ...options,
+      db,
+    });
+  }
   return { done };
 }
 
@@ -241,6 +279,80 @@ export async function placementEstimate(
   if (!attempt) throw new PracticeError("not_found", "no placement attempt");
   const { responses } = await stateOf(learner, attempt, { ...options, db });
   return placementResult(BANK, responses, { memory: memoryOf(attempt) });
+}
+
+/** B4: the last finished test, as the result page shows it: always an estimate. */
+export type PlacementOutcome = {
+  readonly attemptId: string;
+  readonly overall: { readonly score: number; readonly band: Band };
+  readonly skills: Readonly<Record<Skill, { readonly score: number; readonly band: Band; readonly answered: number }>>;
+  readonly weakest: Skill | null;
+  /** The path the test points to (P5, the top, keeps P4→P5), and whether its lessons exist yet. */
+  readonly path: LearningPath;
+  readonly pathReady: boolean;
+  /** The path "Start" gives: `path`, or P1→P2 while `path` has no lessons. */
+  readonly startPath: LearningPath;
+  /** The path the learner is on now, if any. */
+  readonly currentPath: LearningPath | null;
+  /** A newer test is under way (a retake): Today offers to resume it rather than this result. */
+  readonly retakeOpen: boolean;
+};
+
+/** The result of the learner's last finished test, or null when none is finished (B1 again). */
+export async function getPlacementOutcome(
+  learner: Learner,
+  options: PlacementOptions = {},
+): Promise<PlacementOutcome | null> {
+  const db = options.db ?? getDb();
+  // A test whose finish was lost is finished first.
+  const open = await openAttempt(learner, { ...options, db });
+  const latest = await placementRepository.lastFinished(db, learner.userId);
+  if (!latest) return null;
+  const [result, profile] = await Promise.all([
+    placementEstimate(learner, latest.id, { ...options, db }),
+    profileRepository.get(db, learner.userId),
+  ]);
+  const skills = Object.fromEntries(
+    Object.entries(result.skills).map(([skill, estimate]) => [
+      skill,
+      { score: estimate.score, band: bandOf(estimate.score), answered: estimate.answered },
+    ]),
+  ) as PlacementOutcome["skills"];
+  // The band write was lost after the finish (a failure between the two): written now.
+  if (profile?.overallBand == null) {
+    await profileRepository.upsert(db, learner.userId, { overallBand: result.overall.band });
+  }
+  const path = pathForBand(result.overall.band) ?? "P4_P5";
+  const ready = pathHasContent(path);
+  return {
+    attemptId: latest.id,
+    overall: result.overall,
+    skills,
+    weakest: result.weakest,
+    path,
+    pathReady: ready,
+    startPath: ready ? path : "P1_P2",
+    currentPath: profile?.currentPath ?? null,
+    retakeOpen: Boolean(open && !open.finished),
+  };
+}
+
+/**
+ * "Start the path" on B4: the path the last test points to becomes the learner's, by their choice. While its lessons
+ * are not written yet, P1→P2 instead (the page says so), so Today always has a lesson to offer.
+ */
+export async function startPlacementPath(
+  learner: Learner,
+  attemptId: string,
+  options: PlacementOptions = {},
+): Promise<LearningPath> {
+  const db = options.db ?? getDb();
+  const outcome = await getPlacementOutcome(learner, { ...options, db });
+  if (!outcome) throw new PracticeError("not_found", "no finished placement test");
+  // The page showed another result than the last one (a retake finished in another tab): it reloads first.
+  if (outcome.attemptId !== attemptId) throw new PracticeError("conflict", "not the last result");
+  const path = outcome.startPath;
+  return (await profileRepository.upsert(db, learner.userId, { currentPath: path })).currentPath ?? path;
 }
 
 /** For tests: the bank the engine runs on. */

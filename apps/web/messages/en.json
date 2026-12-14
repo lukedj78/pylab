@@ -373,7 +373,8 @@
     "emptyTitle": "Let's find where to start",
     "emptyText": "A test of about 20 minutes estimates your level and gives you a path. If you have never programmed, you can start from P1 right away.",
     "startP1": "Start from P1",
-    "takeTest": "Take the placement test"
+    "takeTest": "Take the placement test",
+    "seeResult": "See your placement result"
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -550,5 +551,39 @@
     "failed": "That did not go through. Try again.",
     "stale": "This question was already answered in another tab: here is the next one.",
     "limit": "You reached today's limit of runs on the server. You can go on tomorrow: your answers are saved."
+  },
+  "PlacementResult": {
+    "eyebrow": "Result · estimate",
+    "title": "Start from {band} · {name}",
+    "bands": {
+      "P1": "Foundations",
+      "P2": "Basics",
+      "P3": "Intermediate",
+      "P4": "Advanced",
+      "P5": "Expert"
+    },
+    "lead": {
+      "P1": "The estimate says to start from the ground up: variables, types, conditions and loops.",
+      "P2": "The estimate says you can already use variables, conditions and loops: your path starts from functions, lists and dictionaries.",
+      "P3": "The estimate says you already handle functions, lists and dictionaries: your path starts from comprehensions, exceptions and classes.",
+      "P4": "The estimate says you already handle comprehensions, exceptions and classes: your path starts from generators, decorators and typing.",
+      "P5": "The estimate puts you at the top of the scale: concurrency, packaging and performance are your ground."
+    },
+    "scale": "The P scale",
+    "bySkill": "By skill",
+    "notMeasured": "not measured",
+    "tutor": "Tutor",
+    "tutorNote": "{skill} is the weakest point of the estimate: give it some extra care in the first lessons.",
+    "tutorEven": "Your skills are close to each other: a balanced start.",
+    "notReady": "The {path} lessons are being written. Until they are ready you start from P1, at your own pace: the estimate stays on your profile.",
+    "startPath": "Start the {path} path",
+    "startP1": "Start from P1 for now",
+    "retake": "Retake the test later",
+    "loadingEyebrow": "Result",
+    "loadingTitle": "Working out your level…",
+    "loadingText": "Running your code on the hidden tests. It takes a few seconds.",
+    "switchNote": "You are on the {current} path: starting this one replaces it, your completed lessons stay.",
+    "switchPath": "Switch to the {path} path",
+    "continueToday": "Continue on Today"
   }
 }

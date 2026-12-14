@@ -58,8 +58,7 @@ export function PlacementRun({ view, lang }: { view: ItemView; lang: Lang }) {
     }
     if (result.ok) {
       if (answer.kind === "code") forgetDraft(view.attemptId, view.item.id);
-      // Until the result page (B4, #17) arrives, a finished test goes back to Today.
-      if (result.done) router.replace("/app");
+      if (result.done) router.replace("/app/placement/result");
       else router.refresh();
       return;
     }

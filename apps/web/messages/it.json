@@ -373,7 +373,8 @@
     "emptyTitle": "Scopriamo da dove partire",
     "emptyText": "Un test di circa 20 minuti stima il tuo livello e ti assegna un percorso. Se non hai mai programmato, puoi partire subito da P1.",
     "startP1": "Parto da P1",
-    "takeTest": "Fai il test d'ingresso"
+    "takeTest": "Fai il test d'ingresso",
+    "seeResult": "Vedi il risultato del test"
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -550,5 +551,39 @@
     "failed": "Non è andata a buon fine. Riprova.",
     "stale": "Questa domanda ha già una risposta in un'altra scheda: ecco la successiva.",
     "limit": "Hai raggiunto il limite di oggi per le esecuzioni sul server. Puoi continuare domani: le risposte sono salvate."
+  },
+  "PlacementResult": {
+    "eyebrow": "Risultato · stima",
+    "title": "Parti da {band} · {name}",
+    "bands": {
+      "P1": "Fondamenti",
+      "P2": "Base",
+      "P3": "Intermedio",
+      "P4": "Avanzato",
+      "P5": "Esperto"
+    },
+    "lead": {
+      "P1": "La stima dice di partire dalle basi: variabili, tipi, condizioni e cicli.",
+      "P2": "Secondo la stima sai già usare variabili, condizioni e cicli: il tuo percorso comincia da funzioni, liste e dizionari.",
+      "P3": "Secondo la stima sai già usare funzioni, liste e dizionari: il tuo percorso comincia da comprehension, eccezioni e classi.",
+      "P4": "Secondo la stima sai già usare comprehension, eccezioni e classi: il tuo percorso comincia da generatori, decoratori e typing.",
+      "P5": "La stima ti mette in cima alla scala: concorrenza, packaging e prestazioni sono il tuo terreno."
+    },
+    "scale": "La scala P",
+    "bySkill": "Per abilità",
+    "notMeasured": "non misurata",
+    "tutor": "Tutor",
+    "tutorNote": "{skill} è il punto più debole della stima: dedicagli un po' di attenzione in più nelle prime lezioni.",
+    "tutorEven": "Le tue abilità sono vicine tra loro: una partenza equilibrata.",
+    "notReady": "Le lezioni di {path} sono in scrittura. Finché non sono pronte parti da P1, al tuo ritmo: la stima resta sul tuo profilo.",
+    "startPath": "Inizia il percorso {path}",
+    "startP1": "Parti da P1 per ora",
+    "retake": "Rifai il test più avanti",
+    "loadingEyebrow": "Risultato",
+    "loadingTitle": "Calcolo il tuo livello…",
+    "loadingText": "Rieseguo il tuo codice sui test nascosti. Ci vogliono pochi secondi.",
+    "switchNote": "Sei sul percorso {current}: iniziare questo lo sostituisce, le lezioni fatte restano.",
+    "switchPath": "Passa al percorso {path}",
+    "continueToday": "Continua da Oggi"
   }
 }

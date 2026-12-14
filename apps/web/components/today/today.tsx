@@ -246,7 +246,7 @@ export async function ModuleMapCard({ module: entry, lang }: { module: ModuleMap
 }
 
 /** First access (C1-empty): find where to start. The placement test arrives in Sprint 3; until then, start from P1. */
-export async function StartEmpty() {
+export async function StartEmpty({ hasResult = false }: { hasResult?: boolean }) {
   const t = await getTranslations("Today");
   return (
     <Card className="items-center gap-4 border-dashed px-8 py-12 text-center">
@@ -258,7 +258,7 @@ export async function StartEmpty() {
       </span>
       <h2 className="m-0 font-heading text-heading-sm">{t("emptyTitle")}</h2>
       <p className="m-0 max-w-md text-muted-foreground">{t("emptyText")}</p>
-      <StartEmptyActions />
+      <StartEmptyActions hasResult={hasResult} />
     </Card>
   );
 }

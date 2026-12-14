@@ -28,7 +28,7 @@ export default async function PlacementPage({ params }: Props) {
   setRequestLocale(locale);
   const learner = await requireLearner("/app/placement");
   const t = await getTranslations("Placement");
-  const status = await getPlacementStatus(learner);
+  const status = await getPlacementStatus(learner, { locale });
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-(--page-gutter) py-12 max-md:py-8">
