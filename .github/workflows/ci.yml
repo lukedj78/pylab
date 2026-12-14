@@ -85,7 +85,7 @@ jobs:
         if: github.event_name != 'pull_request'
       # The unit tests' and the end-to-end tests' coverage together (scripts/coverage-merge.mjs): a line counts when
       # either ran it. The total goes to the job summary and fails the job under its floor.
-      - run: node scripts/coverage-merge.mjs --min 90 --min-e2e 62 --json coverage/merged-summary.json
+      - run: node scripts/coverage-merge.mjs --min 91 --min-e2e 63 --json coverage/merged-summary.json
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}

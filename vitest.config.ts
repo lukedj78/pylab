@@ -12,7 +12,7 @@ import { defineConfig } from "vitest/config";
  *
  * Besides that floor ("acceptable": it only stops a drop), the service packages, the database and the web app's lib and
  * agent code have a lower one. The "useful" level to aim for: level logic 100/95, services 95/85, db 90/80, web lib and
- * agent 65/65 (lines/branches).
+ * agent 80/80 (lines/branches).
  */
 const critical = [
   "assessment",
@@ -27,9 +27,9 @@ const critical = [
 const floor = { lines: 95, statements: 95, functions: 95, branches: 85 };
 const services = { lines: 90, statements: 90, branches: 75 };
 const db = { lines: 85, statements: 85, branches: 72 };
-// Measured at 53% lines and 60% branches (the agent's tools and channel, the email and notification code); a
+// Measured at 75% lines and 75% branches (the agent's tools and channel, the email and notification code); a
 // floor against drops, with room for the runner measuring a little lower.
-const webCode = { lines: 50, statements: 50, branches: 52 };
+const webCode = { lines: 70, statements: 70, branches: 70 };
 
 export default defineConfig({
   test: {
