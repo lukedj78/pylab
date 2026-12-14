@@ -62,7 +62,8 @@ export function ClosedItem({
     <>
       <section className="flex min-w-0 flex-col gap-4">
         <p className={eyebrowClass}>{eyebrow}</p>
-        <h1 className="m-0 font-heading text-heading">{item.prompt[lang]}</h1>
+        <h1 className="m-0 font-heading text-heading">{item.title[lang]}</h1>
+        <p className="m-0 text-body">{item.prompt[lang]}</p>
         {item.code ? (
           <CodeBlock>
             <CodeBlockContent>{item.code}</CodeBlockContent>

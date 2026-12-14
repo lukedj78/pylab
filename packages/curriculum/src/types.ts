@@ -82,6 +82,8 @@ interface ItemBase {
   readonly id: string;
   readonly band: Band;
   readonly objective: string;
+  /** A short name for the exercise (a few words), shown as the page heading; the prompt is the task itself. */
+  readonly title: Localized;
   readonly prompt: Localized;
 }
 

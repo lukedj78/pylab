@@ -14,6 +14,7 @@ import { OutputConsole } from "@/components/ui/output-console";
 import { RunBar, RunBarActions, RunBarStatus } from "@/components/ui/run-bar";
 import { TestResult, TestResults } from "@/components/ui/test-results";
 import { cn } from "@/lib/cn";
+import { useModKey } from "@/lib/use-mod-key";
 import { ErrorPanel } from "./error-panel";
 import { type RunView, runCode } from "./run-code";
 import type { CodeClientItem, LessonContext } from "./types";
@@ -57,6 +58,7 @@ export function CodeItem({
   moving: boolean;
 }) {
   const t = useTranslations("Lesson");
+  const modKey = useModKey();
   const { lang } = context;
   const editor = useRef<CodeEditorHandle>(null);
   const [code, setCode] = useState(item.starter);
@@ -82,8 +84,11 @@ export function CodeItem({
 
   const firstInput = item.tests[0]?.stdin;
 
+  const blankLeft = item.kind === "complete_line" && hasBlank(code);
+
   const run = async () => {
     if (!ready || busy) return;
+    if (blankLeft) return setProblem(t("fillBlank"));
     setBusy("run");
     setProblem(null);
     const result = await runCode(context, code, firstInput);
@@ -95,6 +100,7 @@ export function CodeItem({
 
   const check = async () => {
     if (!ready || busy || !context.online) return;
+    if (blankLeft) return setProblem(t("fillBlank"));
     setBusy("check");
     setProblem(null);
     let browser = null;
@@ -167,7 +173,8 @@ export function CodeItem({
     <>
       <section className="flex min-w-0 flex-col gap-4">
         <p className={eyebrowClass}>{eyebrow}</p>
-        <h1 className="m-0 font-heading text-heading">{item.prompt[lang]}</h1>
+        <h1 className="m-0 font-heading text-heading">{item.title[lang]}</h1>
+        <p className="m-0 text-body">{item.prompt[lang]}</p>
         {item.tests.length > 0 ? (
           <div className="flex flex-col gap-2 rounded-(--radius-surface) bg-page p-4 font-mono text-sm">
             <p className="m-0 font-sans text-caption text-muted-foreground">{t("example")}</p>
@@ -227,7 +234,7 @@ export function CodeItem({
                   >
                     {t("run")}
                     <KbdGroup className="max-md:hidden">
-                      <Kbd>⌘</Kbd>
+                      <Kbd>{modKey}</Kbd>
                       <Kbd>↵</Kbd>
                     </KbdGroup>
                   </Button>
@@ -238,7 +245,7 @@ export function CodeItem({
                     pending={busy === "check"}
                     data-testid="check"
                   >
-                    {t("check")}
+                    {t("checkButton")}
                   </Button>
                   {/* Seen the solution: they may still try, or move on. */}
                   {solutionShown ? (
@@ -328,11 +335,7 @@ export function CodeItem({
               <TestResult
                 key={test.name}
                 status={result ? (result.passed ? "passed" : "failed") : "pending"}
-                name={
-                  test.stdin
-                    ? `${test.name} (${t("input")}: ${test.stdin.replace(/\n$/, "").split("\n").join(" ⏎ ")})`
-                    : test.name
-                }
+                name={testLabel(test)}
                 expected={test.stdout}
                 received={
                   checked && test.name in checked.received ? checked.received[test.name] || t("nothing") : undefined
@@ -359,6 +362,18 @@ export function CodeItem({
       </section>
     </>
   );
+}
+
+/** The blank of a `complete_line` item, still alone on its line. */
+function hasBlank(code: string): boolean {
+  return code.split("\n").some((line) => line.trim() === "____");
+}
+
+/** A test in plain words: what goes in, then what is expected (`3 ⏎ 4 → 7`). The internal test name stays internal. */
+function testLabel(test: { stdin?: string; stdout: string }): string {
+  const flat = (text: string) => text.replace(/\n+$/, "").split("\n").join(" ⏎ ");
+  const expected = flat(test.stdout) || "∅";
+  return test.stdin ? `${flat(test.stdin)} → ${expected}` : `→ ${expected}`;
 }
 
 function testLabels(t: ReturnType<typeof useTranslations<"Lesson">>) {

@@ -13,6 +13,7 @@ import {
   StartEmpty,
   WeekCard,
 } from "@/components/today/today";
+import { displayName } from "@/lib/display-name";
 import { requireCaller } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,7 +34,7 @@ export default async function TodayPage({ params }: Props) {
   const caller = await requireCaller("/app");
   const t = await getTranslations("Today");
   const overview = await getTodayOverview({ userId: caller.userId });
-  const firstName = caller.name.trim().split(/\s+/)[0] ?? "";
+  const firstName = displayName(caller).split(/\s+/)[0] ?? "";
 
   if (!overview.path || !overview.next) {
     return (

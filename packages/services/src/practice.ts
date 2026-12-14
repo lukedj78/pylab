@@ -153,6 +153,7 @@ export type ClientItem =
   | {
       readonly id: string;
       readonly kind: "multiple_choice";
+      readonly title: Localized;
       readonly prompt: Localized;
       readonly code?: string;
       readonly options: readonly Localized[];
@@ -160,6 +161,7 @@ export type ClientItem =
   | {
       readonly id: string;
       readonly kind: "predict_output";
+      readonly title: Localized;
       readonly prompt: Localized;
       readonly code: string;
       readonly options: readonly string[];
@@ -167,6 +169,7 @@ export type ClientItem =
   | {
       readonly id: string;
       readonly kind: "code_exercise" | "fix_bug" | "complete_line";
+      readonly title: Localized;
       readonly prompt: Localized;
       /** What the editor starts with. */
       readonly starter: string;
@@ -177,9 +180,23 @@ export type ClientItem =
 export function clientItem(item: Item): ClientItem {
   switch (item.kind) {
     case "multiple_choice":
-      return { id: item.id, kind: item.kind, prompt: item.prompt, code: item.code, options: item.options };
+      return {
+        id: item.id,
+        kind: item.kind,
+        title: item.title,
+        prompt: item.prompt,
+        code: item.code,
+        options: item.options,
+      };
     case "predict_output":
-      return { id: item.id, kind: item.kind, prompt: item.prompt, code: item.code, options: item.options };
+      return {
+        id: item.id,
+        kind: item.kind,
+        title: item.title,
+        prompt: item.prompt,
+        code: item.code,
+        options: item.options,
+      };
     default: {
       const tests = visibleTests(item);
       const starter =
@@ -187,6 +204,7 @@ export function clientItem(item: Item): ClientItem {
       return {
         id: item.id,
         kind: item.kind,
+        title: item.title,
         prompt: item.prompt,
         starter,
         tests,

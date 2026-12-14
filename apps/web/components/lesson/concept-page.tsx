@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { OutputConsole } from "@/components/ui/output-console";
 import { RunBar, RunBarActions, RunBarStatus } from "@/components/ui/run-bar";
+import { useModKey } from "@/lib/use-mod-key";
 import { ErrorPanel } from "./error-panel";
 import { type RunView, runCode } from "./run-code";
 import type { LessonContext } from "./types";
@@ -32,6 +33,7 @@ export function ConceptPage({
   moving: boolean;
 }) {
   const t = useTranslations("Lesson");
+  const modKey = useModKey();
   const { lang } = context;
   const example = view.concept.example;
   const editor = useRef<CodeEditorHandle>(null);
@@ -102,7 +104,7 @@ export function ConceptPage({
                     <Icon name="play" />
                     {t("run")}
                     <KbdGroup className="max-md:hidden">
-                      <Kbd>⌘</Kbd>
+                      <Kbd>{modKey}</Kbd>
                       <Kbd>↵</Kbd>
                     </KbdGroup>
                   </Button>

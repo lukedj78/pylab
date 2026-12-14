@@ -168,6 +168,9 @@ describe("items", () => {
   it("have a prompt in both languages and a known objective", () => {
     for (const item of ITEMS) {
       expectLocalized(item.prompt, item.id);
+      expectLocalized(item.title, `${item.id} title`);
+      expect(item.title.en.length, `${item.id}: a title is a few words`).toBeLessThanOrEqual(40);
+      expect(item.title.en, `${item.id}: the title is not the prompt`).not.toBe(item.prompt.en);
       expect(objectiveIds.has(item.objective), item.id).toBe(true);
     }
   });

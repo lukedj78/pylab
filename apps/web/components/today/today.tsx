@@ -78,7 +78,10 @@ export async function ContinueCard({
   return (
     <Card className="gap-4 p-8 max-md:p-5">
       <p className={eyebrow}>
-        {t("lessonEyebrow", { position: place.position, of: place.of, module: place.module.title[lang] })}
+        {isProject(step)
+          ? t("projectEyebrow", { module: place.module.title[lang] })
+          : // The module's closing project is not a lesson: "1 of 5", not "1 of 6".
+            t("lessonEyebrow", { position: place.position, of: place.of - 1, module: place.module.title[lang] })}
       </p>
       <h2 className="m-0 font-heading text-heading-lg">{step.title[lang]}</h2>
       <p className="m-0 line-clamp-2 max-w-prose text-muted-foreground">{summary}</p>
