@@ -113,4 +113,6 @@ pnpm --filter @pylab/sandbox test:live   # the same security suite against real 
 
 The security suite (`test/support/security-suite.ts`) runs against every adapter: `while True`, a loop that swallows every exception, `import os; os.system(...)`, `subprocess`, sockets, `urllib`, `ctypes`, heap walking, a forged result line, and on the server memory caps, reading the hidden tests from disk, `/proc`, `os._exit` and raising rlimits. The live run also checks with `curl` that the VM itself has no network.
 
+The item bank's eval (`pnpm items:eval`, in CI on every PR) runs every code item's reference solution against its tests on both adapters: Pyodide in a Node worker and the server runner with the local client (same harness and limits as Vercel Sandbox, no credentials). `packages/curriculum/scripts/items-batch.ts` pipes the items as JSON to `scripts/run-batch.ts`, which prints a per-module table and the failing ids with runner, status and passed tests, never a program or an output, and exits 1 on any failure.
+
 After editing `harness.py`, run `pnpm --filter @pylab/sandbox gen:harness`; a test fails if the embedded copy drifts.

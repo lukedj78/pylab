@@ -13,6 +13,7 @@
     "test": "turbo test",
     "test:coverage": "vitest run --coverage",
     "eval": "turbo eval",
+    "items:eval": "node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts",
     "ai:spend": "pnpm --filter @pylab/agent-kit ai:spend"
   },
   "engines": {

@@ -1,0 +1,32 @@
+// Prints every code item as a run batch for the sandbox eval (packages/sandbox/scripts/run-batch.ts): the reference
+// program and its output tests, grouped by module. The JSON holds item text, so it only ever goes down a pipe, never
+// into a log: the eval prints ids and numbers only.
+//
+// Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
+import { fillTemplate, ITEMS, type Item, MODULES } from "../src/index.ts";
+
+type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
+
+const isCodeItem = (item: Item): item is CodeItem => item.kind !== "multiple_choice" && item.kind !== "predict_output";
+
+/** The program that must pass the tests: the reference solution (in its template, for complete_line). */
+function referenceProgram(item: CodeItem): string {
+  return item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
+}
+
+const moduleOf = new Map<string, string>();
+for (const module of MODULES) {
+  for (const lesson of module.lessons)
+    for (const id of [...lesson.practice, ...lesson.check]) moduleOf.set(id, module.id);
+  moduleOf.set(module.project.item, module.id);
+}
+
+const batch = ITEMS.filter(isCodeItem).map((item) => ({
+  id: item.id,
+  // An item no lesson uses yet is still checked, under its band.
+  group: moduleOf.get(item.id) ?? `${item.band} (not in a module)`,
+  code: referenceProgram(item),
+  cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+}));
+
+process.stdout.write(JSON.stringify(batch));

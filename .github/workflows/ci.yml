@@ -42,6 +42,10 @@ jobs:
       # The agent on a mock OpenAI-compatible model (apps/web/evals): no default tools, no tool for a never action, and
       # a call to one runs nothing. No provider, no key, no network.
       - run: pnpm --filter @pylab/web eval
+      # Every code item's reference solution against its tests on both runners behind the SandboxRunner port: Pyodide (in
+      # a Node worker) and the server harness (local client: same harness and 5 s / 128 MB limits as Vercel Sandbox,
+      # no credentials). Report per module in the job summary; a broken item fails the job with its id, never its text.
+      - run: pnpm items:eval
       # Runs every package's tests once, measures coverage, writes the per-package table to the job summary and fails
       # if the level logic drops below its floor (vitest.config.ts).
       - run: pnpm test:coverage
