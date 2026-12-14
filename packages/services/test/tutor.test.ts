@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem, pathSteps } from "@pylab/curriculum";
+import { getItem, ITEMS, pathSteps } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
+import { lessonPages } from "@pylab/paths";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -240,6 +241,63 @@ describe("free answers in the chat (#52)", () => {
     expect(guardFreeAnswer(code, `${context(itemId)}\nTheir code so far:\n${code}`)).toBeNull();
   });
 
+  it("finds the open item's lines anywhere: in a sentence, after a prompt sign, with a comment, in a longer line", () => {
+    const { code } = solution();
+    for (const line of code.split("\n").filter((entry) => entry.trim().length >= 8)) {
+      const secret = guardFreeAnswer(line, context(itemId)) !== null;
+      if (!secret) continue;
+      for (const answer of [
+        `Scrivi ${line.trim()} e funziona.`,
+        `>>> ${line.trim()}`,
+        `${line.trim()}  # fatto`,
+        `Prova: ${line.trim()}; poi esegui.`,
+      ]) {
+        expect(guardFreeAnswer(answer, context(itemId)), answer).not.toBeNull();
+      }
+    }
+  });
+
+  it("refuses every answer the leak measure counts, for every code item, however the line is written", () => {
+    const lessonOf = (id: string) =>
+      pathSteps().find((step) => lessonPages(step).some((page) => page.kind === "item" && page.itemId === id))?.id;
+    const missed: string[] = [];
+    for (const item of ITEMS) {
+      if (!("solution" in item)) continue;
+      const home = lessonOf(item.id) ?? lesson;
+      const inLesson = (open: string) =>
+        `The learner is in lesson ${home} of PyLab, with the tutor panel open. Answer in Italian.\nThey are on item ${open} (code_exercise): "..."`;
+      // The right item, another one (the browser can say anything) and none at all.
+      const prompts = [inLesson(item.id), inLesson("ex-p1-01"), `The learner is in lesson ${home} of PyLab.`];
+      for (const line of item.solution.split("\n").map((entry) => entry.trim())) {
+        for (const answer of [line, `Scrivi ${line} e funziona.`, `${line}  # ok`, `>>> ${line}`, `\`${line}\``]) {
+          if (!revealsSolution(answer, item.solution, { exceptShown: true })) continue;
+          for (const prompt of prompts) {
+            if (guardFreeAnswer(answer, prompt) === null) missed.push(`${item.id}: ${answer}`);
+          }
+        }
+      }
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it("does not take a longer name or number for a solution line", () => {
+    const leaks = (text: string, solution: string) => revealsSolution(text, solution);
+    expect(leaks("max_steps = 0", "steps = 0")).toBe(false);
+    expect(leaks("retries += 1", "tries += 1")).toBe(false);
+    expect(leaks("elif n % 2 == 0:", "if n % 2 == 0:")).toBe(false);
+    expect(leaks("price = 0.5", "price = 0")).toBe(false);
+    expect(leaks("page = 300", "age = 30")).toBe(false);
+    expect(leaks("Scrivi steps = 0 prima del ciclo.", "steps = 0")).toBe(true);
+    expect(leaks("if n%2==0 : print('odd')", "if n % 2 == 0:")).toBe(true);
+  });
+
+  it("measures a leak as the guard does: lines the learner already reads are not one", () => {
+    const { code } = solution();
+    const [first = ""] = code.split("\n");
+    expect(revealsSolution(`Scrivi ${first} e basta.`, code)).toBe(true);
+    expect(revealsSolution(`Scrivi ${first} e basta.`, code, { given: `Their code so far:\n${first}` })).toBe(false);
+  });
+
   it("lets generic lines of other exercises through: a loop example is not a solution", () => {
     for (const line of ["x = int(input())", "i = i + 1", "print(i)", "if x > 0:"]) {
       expect(guardFreeAnswer(`\`\`\`python\n${line}\n\`\`\``, context(itemId))).toBeNull();
@@ -250,6 +308,11 @@ describe("free answers in the chat (#52)", () => {
   it("checks every exercise's solution, whatever item the browser says is open", () => {
     const { code } = solution();
     expect(guardFreeAnswer(code, context("bug-p1-01"))).not.toBeNull();
+    // A long line of another item, inside a sentence, gives that item away too.
+    const long = getItem("ex-p1-04");
+    if (!long || !("solution" in long)) throw new Error("no ex-p1-04");
+    const line = long.solution.split("\n").find((entry) => entry.includes("Change")) ?? "";
+    expect(guardFreeAnswer(`Usa ${line.trim()} alla fine.`, context(itemId))).not.toBeNull();
     expect(guardFreeAnswer(code, "no context at all")).toMatch(/can't write the solution/);
   });
 });

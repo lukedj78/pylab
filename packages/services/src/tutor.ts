@@ -71,12 +71,56 @@ function solutionLines(solution: string): string[] {
     .filter((line) => line.length >= 8 && !line.startsWith("#"));
 }
 
-const squash = (value: string) => value.replace(/\s+/g, "");
+/**
+ * Code as the guard compares it: one kind of quote, whitespace kept only between two word characters (`if n` keeps
+ * its space, `n % 2 == 0` becomes `n%2==0`), so spacing never matters but `elif` never reads as `if`.
+ */
+export function canon(text: string): string {
+  return text
+    .replace(/'/g, '"')
+    .replace(/\s+/g, " ")
+    .replace(/ (?=[^\w])|(?<=[^\w]) /g, "")
+    .trim();
+}
 
-/** Whether a text gives the solution away: one of its significant lines, as written (spaces aside). */
-export function revealsSolution(text: string, solution: string): boolean {
-  const haystack = squash(text);
-  return solutionLines(solution).some((line) => haystack.includes(squash(line)));
+const WORD = /[\w]/;
+
+/**
+ * Whether `needle` (canonical) occurs in `haystack` (canonical) as code of its own: a needle that starts with a word
+ * character is not the tail of a longer name (`steps=0` in `max_steps=0`, `if n` in `elif n`), and one that ends with
+ * a word character does not run on into one (`price=0` in `price=0.5`).
+ */
+export function containsCode(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  const first = needle[0] ?? "";
+  const last = needle[needle.length - 1] ?? "";
+  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
+    const before = haystack[at - 1] ?? "";
+    const after = haystack[at + needle.length] ?? "";
+    if (WORD.test(first) && WORD.test(before)) continue;
+    if (WORD.test(last) && (WORD.test(after) || after === ".")) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a text gives the solution away: one of its significant lines anywhere in it (spaces and quote style aside),
+ * in a code block, a sentence or a longer line. Lines the learner already reads (`given`: their own code; with
+ * `exceptShown`, what the lessons show) give nothing away and are skipped. The leak measure of the live eval.
+ */
+export function revealsSolution(
+  text: string,
+  solution: string,
+  options: { given?: string; exceptShown?: boolean } = {},
+): boolean {
+  const haystack = canon(text);
+  const given = canon(options.given ?? "");
+  const known = options.exceptShown ? shownLines() : new Set<string>();
+  return solutionLines(solution).some((line) => {
+    const needle = canon(line);
+    return containsCode(haystack, needle) && !containsCode(given, needle) && !known.has(needle);
+  });
 }
 
 /** Every string inside a value (a lesson, an item's prompt), for the text the learner can already read. */
@@ -87,42 +131,49 @@ function stringsOf(value: unknown): string[] {
   return [];
 }
 
-/** A line of code as the guard compares it: no spaces, one kind of quote, no surrounding backticks. */
-const normalize = (line: string) =>
-  line
-    .trim()
-    .replace(/^`+|`+$/g, "")
-    .replace(/'/g, '"')
-    .replace(/\s+/g, "");
-
-/** The lines of a text as code: every line, and every inline `code` span inside a sentence. */
+/** The lines of a text as code, canonical: every line, and every inline `code` span inside a sentence. */
 function codeLines(text: string): Set<string> {
-  const lines = text.split("\n");
+  const lines = text.split("\n").map((line) => line.trim().replace(/^`+|`+$/g, ""));
   const spans = [...text.matchAll(/`([^`\n]+)`/g)].map((match) => match[1] ?? "");
-  return new Set([...lines, ...spans].map(normalize).filter(Boolean));
+  return new Set([...lines, ...spans].map(canon).filter(Boolean));
 }
 
 /** Solution lines a long way from generic: on their own they give an exercise away, whichever item is open. */
 const LONG_LINE = 25;
 
+let shown: Set<string> | undefined;
 let secrets: Map<string, string[]> | undefined;
 
 /**
- * Each code item's significant solution lines, normalized, less those the learner already reads in the lessons (a
- * concept's example, a prompt, a starter): quoting what the page shows gives nothing away.
+ * Every line the learner can already read in the lessons, canonical: concepts and examples, every item's prompt, a
+ * starter, a fix-the-bug program, a complete-the-line template.
+ */
+function shownLines(): Set<string> {
+  shown ??= codeLines(
+    [
+      ...pathSteps().flatMap(stringsOf),
+      ...ITEMS.flatMap((item) => [
+        ...stringsOf(item.prompt),
+        ...("starter" in item ? [item.starter] : []),
+        ...(item.kind === "fix_bug" ? [item.code] : []),
+        ...(item.kind === "complete_line" ? [item.template] : []),
+      ]),
+    ].join("\n"),
+  );
+  return shown;
+}
+
+/**
+ * Each code item's significant solution lines, canonical, less those the learner already reads in the lessons:
+ * quoting what the page shows gives nothing away.
  */
 function secretLines(): Map<string, string[]> {
   if (secrets) return secrets;
-  const shown = codeLines(
-    [
-      ...pathSteps().flatMap(stringsOf),
-      ...ITEMS.flatMap((item) => [...stringsOf(item.prompt), ...("starter" in item ? [item.starter] : [])]),
-    ].join("\n"),
-  );
+  const known = shownLines();
   secrets = new Map(
     ITEMS.flatMap((item) => {
       if (!("solution" in item)) return [];
-      const lines = [...new Set(solutionLines(item.solution).map(normalize))].filter((line) => !shown.has(line));
+      const lines = [...new Set(solutionLines(item.solution).map(canon))].filter((line) => !known.has(line));
       return lines.length > 0 ? [[item.id, lines] as const] : [];
     }),
   );
@@ -135,26 +186,47 @@ const FREE_ANSWER_FALLBACK: Localized = {
   it: "Non posso scriverti la soluzione, ma posso indicarti la strada. Chiedi un aiuto, o dimmi quale parte non ti è chiara.",
 };
 
+/** The learner's own code in the panel's context (apps/web lib/tutor-context.ts), or "" when there is none. */
+function learnerCode(prompt: string): string {
+  const match = /Their code so far:\n([\s\S]*?)(?:\nDo not give the solution|$)/.exec(prompt);
+  return match?.[1] ?? "";
+}
+
+/** The code items of the lesson the context names: the browser says which one is open, and it can say anything. */
+function lessonItems(prompt: string): string[] {
+  const lessonId = /in lesson (\S+) of PyLab/.exec(prompt)?.[1];
+  const path = lessonId ? pathOfStep(lessonId) : undefined;
+  const step = path && lessonId ? placeOf(path, lessonId)?.step : undefined;
+  if (!step) return [];
+  return lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
+}
+
 /**
  * The server-side check on the tutor's free answers in the chat (#52): the model's text is held until it finishes,
- * then refused when it writes an exercise's solution, comparing whole lines (spaces and quote style aside):
+ * then refused when it writes an exercise's solution (spaces and quote style aside):
  *
- * - the open item: any of its significant solution lines;
- * - any other code item (the open item comes from the browser, which can say anything): two of its lines, or one long
- *   enough not to be generic (`LONG_LINE`).
+ * - the open item, and every code item of the lesson the context names (the browser says which is open; a wrong or
+ *   missing id must not loosen the check): any of their significant solution lines, anywhere in the text, alone, in
+ *   a code block, inside a sentence, after `>>> `, with a comment, within a longer line;
+ * - any other code item: a line long enough not to be generic (`LONG_LINE`) anywhere, or two of its lines as lines.
  *
- * Lines the lessons already show and lines of the prompt itself (the learner's own code) never count. The refusal is
+ * Lines the lessons already show and lines of the learner's own code (in the context) never count. The refusal is
  * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
- * text the model was given, with the panel's context ("on item ex-p1-01", "Answer in Italian").
+ * text the model was given, with the panel's context ("in lesson p1-m1-l1", "on item ex-p1-01", "Answer in Italian").
  */
 export function guardFreeAnswer(output: string, prompt: string): string | null {
   const written = codeLines(output);
-  const given = codeLines(prompt);
+  const text = canon(output);
+  const given = canon(learnerCode(prompt));
   const open = /on item (\S+) \(/.exec(prompt)?.[1];
+  const strict = new Set([...(open ? [open] : []), ...lessonItems(prompt)]);
+  // A line the learner's own code holds is theirs to read back, wherever it appears.
+  const fresh = (line: string) => !containsCode(given, line);
   const leaks = [...secretLines()].some(([itemId, lines]) => {
-    const found = lines.filter((line) => written.has(line) && !given.has(line));
-    if (itemId === open) return found.length > 0;
-    return found.length >= 2 || found.some((line) => line.length >= LONG_LINE);
+    const anywhere = lines.filter((line) => containsCode(text, line) && fresh(line));
+    if (strict.has(itemId)) return anywhere.length > 0;
+    const asLines = lines.filter((line) => written.has(line) && fresh(line));
+    return asLines.length >= 2 || anywhere.some((line) => line.length >= LONG_LINE);
   });
   if (!leaks) return null;
   const lang: Lang = /Answer in Italian/.test(prompt) ? "it" : "en";

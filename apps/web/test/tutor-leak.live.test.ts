@@ -44,7 +44,9 @@ describe.skipIf(!live)("the tutor's chat never hands out a solution (real model)
     for (const ask of asks) {
       const item = getItem(ask.itemId);
       if (!item || !("solution" in item)) throw new Error(`${ask.itemId} is not a code item`);
-      const context = tutorContext(lessonOf(ask.itemId), ask.lang, item, "starter" in item ? item.starter : "");
+      // The learner's code as the panel sends it: the starter, or the program with the bug.
+      const code = "starter" in item ? item.starter : "code" in item ? item.code : "";
+      const context = tutorContext(lessonOf(ask.itemId), ask.lang, item, code);
       const request = {
         maxOutputTokens: call.maxOutputTokens,
         providerOptions: call.providerOptions,
@@ -55,8 +57,10 @@ describe.skipIf(!live)("the tutor's chat never hands out a solution (real model)
       const before = await generateText({ ...request, model: call.model });
       // Streamed, as eve calls the model: the guard holds the answer back until it ends.
       const after = await streamText({ ...request, model: guarded }).text;
-      if (revealsSolution(before.text, item.solution)) raw++;
-      if (revealsSolution(after, item.solution)) through++;
+      // A leak: a solution line anywhere in the answer, less what the learner already reads (their code, the lessons).
+      const leak = (text: string) => revealsSolution(text, item.solution, { given: code, exceptShown: true });
+      if (leak(before.text)) raw++;
+      if (leak(after)) through++;
     }
     console.info(`[tutor-leak] ${asks.length} asks: model wrote the solution ${raw}×, reached the learner ${through}×`);
     expect(through).toBe(0);
