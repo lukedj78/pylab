@@ -20,7 +20,8 @@ pnpm --filter @pylab/web e2e   # Playwright on the build, with a throwaway Postg
 ```
 
 Database: `pnpm --filter @pylab/db db:status` (pending migrations, RLS check), then `db:migrate`, always before
-promoting the code that uses them. Migrations are additive only. `db:seed` only in development.
+promoting the code that uses them. Migrations are additive only. `db:seed` only in development. In production a Vercel
+build runs both before `next build` (`apps/web/scripts/migrate-on-deploy.mjs`) and fails if either does.
 
 ## Layout
 

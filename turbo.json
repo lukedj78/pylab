@@ -5,7 +5,8 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "dist/**", "build/**"],
-      "env": ["NODE_ENV"]
+      "env": ["NODE_ENV", "VERCEL_ENV"],
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
     },
     "dev": {
       "cache": false,

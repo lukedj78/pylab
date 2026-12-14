@@ -43,6 +43,14 @@ rm .env.production.local
 Lo stesso con `--environment=development` per il database di sviluppo. Le migrazioni vanno applicate **prima** di
 promuovere il codice che le usa; sono solo additive. `db:seed` non va mai lanciato in produzione.
 
+**In produzione le migrazioni partono da sole a ogni deploy.** Nella build di Vercel con `VERCEL_ENV=production`,
+`apps/web/scripts/migrate-on-deploy.mjs` lancia `db:migrate` (come proprietario, `DATABASE_URL_UNPOOLED`) e poi
+`db:status` prima di `next build`: se una delle due fallisce, la build fallisce e resta online il deploy precedente.
+Le variabili arrivano alla build tramite `turbo.json` (`VERCEL_ENV` nell'hash, gli URL del database in
+`passThroughEnv`). I comandi qui sopra restano per il database di sviluppo e per un controllo a mano. Il motivo: il
+14 dicembre 2026 il codice che leggeva le tabelle delle migrazioni 0002–0006 è andato online su un database che non le
+aveva, e tutte le pagine da loggato davano errore.
+
 ## 4. Email: Resend nella regione UE
 
 Senza dominio proprio il mittente è `PyLab <onboarding@resend.dev>`, che consegna solo all'email dell'account
