@@ -1,9 +1,9 @@
 "use client";
 
-import type { LessonView } from "@pylab/services";
+import type { LessonView, ModuleDone } from "@pylab/services";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { advanceAction, checkCodeAction } from "@/app/[locale]/app/lesson/[id]/actions";
+import { advanceAction, checkCodeAction, moduleDoneAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import { PylabMark } from "@/components/app/pylab-mark";
 import { MilestoneToast } from "@/components/milestones/milestone-toast";
 import { SessionExpiredDialog } from "@/components/pylab/session-expired-dialog";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { ClosedItem } from "./closed-item";
 import { CodeItem } from "./code-item";
 import { ConceptPage } from "./concept-page";
+import { ModuleDoneScreen } from "./module-done";
 import { flushChecks } from "./offline-queue";
 import { TutorDrawer } from "./tutor-drawer";
 import type { Lang, LessonContext, TutorRequest } from "./types";
@@ -46,6 +47,8 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
   const [tutor, setTutor] = useState<TutorRequest | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [toastKeys, setToastKeys] = useState<string[]>([]);
+  /** The end of a module (G4), when the step just finished closed one. */
+  const [moduleDone, setModuleDone] = useState<{ done: ModuleDone; milestones: readonly string[] } | null>(null);
 
   // Checks made offline are saved once the network is back, on opening the page (those left from before) and after
   // signing back in.
@@ -96,8 +99,16 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       if (index < pages.length) return;
     }
     setMoving(true);
+    try {
+      await advance(index);
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  /** The one step forward; `moving` stays on until it is over, so a second click cannot fire a second one. */
+  const advance = async (index: number) => {
     const result = await advanceAction(view.id, index).catch(() => null);
-    setMoving(false);
     // No network (the request never reached the server): stay on this page.
     if (!result) return;
     if (!result.ok) {
@@ -105,7 +116,11 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       return;
     }
     if (result.value.completed && index >= pages.length) {
-      if (result.value.newMilestones.length > 0) setToastKeys((keys) => [...keys, ...result.value.newMilestones]);
+      const earned = result.value.newMilestones;
+      // The mini-project closes its module: the end of the module (G4) tells the new milestone itself, with no toast.
+      const closing = view.project ? await moduleDoneAction(view.id).catch(() => null) : null;
+      if (closing?.ok && closing.value) setModuleDone({ done: closing.value, milestones: earned });
+      else if (earned.length > 0) setToastKeys((keys) => [...keys, ...earned]);
       setCompleted(true);
       setFinished(true);
       return;
@@ -229,7 +244,9 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
         }}
       />
 
-      {finished ? (
+      {finished && moduleDone ? (
+        <ModuleDoneScreen done={moduleDone.done} milestones={moduleDone.milestones} lang={lang} />
+      ) : finished ? (
         <LessonDone view={view} lang={lang} onBack={() => void goTo(0)} />
       ) : python.state === "failed" && !serverMode && page?.kind !== "item" ? (
         <PythonFailed onServer={() => setServerMode(true)} onRetry={python.retry} />

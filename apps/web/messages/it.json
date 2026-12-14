@@ -500,7 +500,29 @@
     "testPending": "non eseguito",
     "expected": "Atteso",
     "received": "Ottenuto",
-    "hiddenTest": "Test nascosto {number}"
+    "hiddenTest": "Test nascosto {number}",
+    "moduleDone": {
+      "eyebrow": "Modulo completato",
+      "title": "{module}: fatto",
+      "glance": "Il modulo in un colpo d'occhio",
+      "glanceLabel": "Passi del modulo",
+      "step": "Lezione {position}",
+      "project": "progetto",
+      "lessons": "{count, plural, one {lezione} other {lezioni}}",
+      "exercises": "esercizi",
+      "miniProject": "mini-progetto",
+      "minutes": "min in tutto",
+      "helps": "{count, plural, one {aiuto usato} other {aiuti usati}}",
+      "canDo": "Ora sai fare",
+      "newMilestone": "Nuovo traguardo",
+      "nextModule": "Prossimo modulo: <b>{title}</b>, {lessons} lezioni e un mini-progetto.",
+      "lastModule": "Hai finito tutti i moduli del percorso: ora tocca all'esame del livello.",
+      "start": "Inizia il modulo {title}",
+      "backToToday": "Torna a Oggi",
+      "enough": "Basta per oggi",
+      "path": "Percorso {band}",
+      "pathSummary": "{done} moduli su {total} · poi l'esame {target}"
+    }
   },
   "Tutor": {
     "title": "Tutor",

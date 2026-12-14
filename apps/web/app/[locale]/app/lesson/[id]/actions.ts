@@ -9,6 +9,7 @@ import {
   checkPracticeCode,
   DailyLimitError,
   explainError,
+  getModuleDone,
   giveHint,
   PracticeError,
   revealSolution,
@@ -41,6 +42,11 @@ export async function advanceAction(lessonId: string, toStep: number) {
   const result = await guarded((learner) => advanceLesson(learner, lessonId, toStep));
   if (result.ok && result.value.completed) revalidatePath("/[locale]/app", "page");
   return result;
+}
+
+/** The summary of the module a just-finished project closes (board G4); null when the step does not close one. */
+export async function moduleDoneAction(lessonId: string) {
+  return guarded((learner) => getModuleDone(learner, lessonId));
 }
 
 export async function answerAction(lessonId: string, itemId: string, choice: number) {

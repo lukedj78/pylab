@@ -6,6 +6,7 @@ export * from "./exam.ts";
 export * from "./invites.ts";
 export * from "./learner.ts";
 export * from "./milestones.ts";
+export * from "./module-done.ts";
 export * from "./placement.ts";
 export * from "./practice.ts";
 export * from "./sandbox.ts";

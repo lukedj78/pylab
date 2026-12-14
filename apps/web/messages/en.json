@@ -500,7 +500,29 @@
     "testPending": "not run",
     "expected": "Expected",
     "received": "Received",
-    "hiddenTest": "Hidden test {number}"
+    "hiddenTest": "Hidden test {number}",
+    "moduleDone": {
+      "eyebrow": "Module complete",
+      "title": "{module}: done",
+      "glance": "The module at a glance",
+      "glanceLabel": "Steps of the module",
+      "step": "Lesson {position}",
+      "project": "project",
+      "lessons": "{count, plural, one {lesson} other {lessons}}",
+      "exercises": "exercises",
+      "miniProject": "mini-project",
+      "minutes": "min in all",
+      "helps": "{count, plural, one {help used} other {helps used}}",
+      "canDo": "Now you can",
+      "newMilestone": "New milestone",
+      "nextModule": "Next module: <b>{title}</b>, {lessons} lessons and a mini-project.",
+      "lastModule": "You finished every module of the path: the level exam is next.",
+      "start": "Start the module {title}",
+      "backToToday": "Back to Today",
+      "enough": "That's enough for today",
+      "path": "Path {band}",
+      "pathSummary": "{done} of {total} modules · then the {target} exam"
+    }
   },
   "Tutor": {
     "title": "Tutor",

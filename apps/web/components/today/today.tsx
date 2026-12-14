@@ -12,113 +12,41 @@ import { Progress } from "@/components/ui/progress";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { StartEmptyActions } from "./start-empty-actions";
+import { TrailView } from "./trail-view";
 
 type Lang = "en" | "it";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
 /**
- * The level as a trail (Level Trail, board G1): a node per module, done in green with a tick, the current one ringed in
- * cyan with the line filled up to the lesson reached, the next ones in grey, and the exam as a dashed square at the
- * end. On a phone only the nodes show, with one line of caption for the module in progress.
+ * The level as a trail (Level Trail, board G1): see `TrailView`. The words come from the Today namespace.
  */
 export async function LevelTrail({ map, band, target, lang }: { map: PathMap; band: Band; target: Band; lang: Lang }) {
   const t = await getTranslations("Today");
-  const doneModules = map.modules.filter((entry) => entry.status === "done").length;
-  const current = map.modules.find((entry) => entry.status === "current");
-  const currentPlace = map.current;
+  const current = map.current;
   return (
-    <Card size="sm" className="gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className={eyebrow}>{t("pathEyebrow", { band })}</p>
-        <p className="m-0 text-sm text-muted-foreground">
-          {t("trailSummary", { done: doneModules, total: map.modules.length, band: target })}
-        </p>
-      </div>
-      <ol aria-label={t("trailLabel")} className="m-0 flex list-none items-start p-0">
-        {map.modules.map((entry) => {
-          const fill =
-            entry.status === "done" ? 100 : entry.status === "current" ? (entry.done / entry.steps.length) * 100 : 0;
-          return (
-            <li key={entry.module.id} className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="flex items-center">
-                <TrailNode status={entry.status} />
-                <span aria-hidden className="mx-2 h-0.5 flex-1 overflow-hidden rounded-pill bg-track">
-                  <span
-                    className={cn("block h-full", entry.status === "done" ? "bg-success" : "bg-brand")}
-                    style={{ width: `${fill}%` }}
-                  />
-                </span>
-              </span>
-              <span
-                aria-hidden
-                className={cn(
-                  "truncate text-sm max-md:hidden",
-                  entry.status === "current" ? "font-label text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {entry.module.title[lang]}
-              </span>
-              <span className="sr-only">
-                {entry.module.title[lang]} · {t(`moduleStatus.${entry.status}`)}
-              </span>
-              {entry.status === "current" && currentPlace ? (
-                <span className="font-mono text-caption text-(--link) max-md:hidden">
-                  {t("trailLesson", {
-                    position: Math.min(currentPlace.position, currentPlace.of - 1),
-                    of: currentPlace.of - 1,
-                  })}
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
-        <li className="flex flex-col gap-1.5">
-          <span
-            aria-hidden
-            className="grid size-6 place-items-center rounded-(--radius-check) border border-dashed border-halo text-muted-foreground [--icon-size:14px]"
-          >
-            <Icon name="graduation-cap" />
-          </span>
-          <span aria-hidden className="text-sm text-muted-foreground max-md:hidden">
-            {t("exam")}
-          </span>
-          <span className="sr-only">{t("examEyebrow", { band: target })}</span>
-        </li>
-      </ol>
-      {current ? (
-        <p className="m-0 hidden truncate text-sm max-md:block">
-          <span className="font-label">{current.module.title[lang]}</span>
-          {currentPlace ? (
-            <span className="text-muted-foreground">
-              {" · "}
-              {t("trailLesson", {
-                position: Math.min(currentPlace.position, currentPlace.of - 1),
-                of: currentPlace.of - 1,
-              })}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
-    </Card>
-  );
-}
-
-function TrailNode({ status }: { status: "done" | "current" | "upcoming" }) {
-  if (status === "done") {
-    return (
-      <span
-        aria-hidden
-        className="grid size-6 shrink-0 place-items-center rounded-full bg-success text-success-foreground [--icon-size:14px]"
-      >
-        <Icon name="check" />
-      </span>
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className={cn("size-6 shrink-0 rounded-full border-2", status === "current" ? "border-brand" : "border-halo")}
+    <TrailView
+      modules={map.modules.map((entry) => ({
+        id: entry.module.id,
+        title: entry.module.title[lang],
+        status: entry.status,
+        fill: entry.status === "done" ? 100 : entry.status === "current" ? (entry.done / entry.steps.length) * 100 : 0,
+      }))}
+      // The module's closing project is not a lesson: it counts as the last one.
+      lesson={current ? { position: Math.min(current.position, current.of - 1), of: current.of - 1 } : null}
+      labels={{
+        eyebrow: t("pathEyebrow", { band }),
+        summary: t("trailSummary", {
+          done: map.modules.filter((entry) => entry.status === "done").length,
+          total: map.modules.length,
+          band: target,
+        }),
+        list: t("trailLabel"),
+        exam: t("exam"),
+        examSr: t("examEyebrow", { band: target }),
+        lesson: (position, of) => t("trailLesson", { position, of }),
+        status: (status) => t(`moduleStatus.${status}`),
+      }}
     />
   );
 }
