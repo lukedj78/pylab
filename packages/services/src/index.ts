@@ -9,6 +9,7 @@ export * from "./milestones.ts";
 export * from "./module-done.ts";
 export * from "./placement.ts";
 export * from "./practice.ts";
+export * from "./review.ts";
 export * from "./sandbox.ts";
 export * from "./sandbox-check.ts";
 export * from "./session.ts";

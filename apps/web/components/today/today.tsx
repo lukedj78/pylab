@@ -109,8 +109,9 @@ export async function ContinueCard({
         <span>{t("minutes", { minutes: step.minutes })}</span>
       </p>
       <div className="flex flex-wrap items-center gap-4">
+        {/* The 2-minute review opens the session (PRD): with cards due, the way to the lesson goes through it. */}
         <LinkButton
-          href={`/app/lesson/${step.id}`}
+          href={reviewCards > 0 ? "/app/review" : `/app/lesson/${step.id}`}
           variant="brand"
           size="lg"
           className="no-underline"

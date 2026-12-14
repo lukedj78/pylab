@@ -28,6 +28,10 @@ export type SubmissionContext = (typeof SUBMISSION_CONTEXTS)[number];
 export const SUBMISSION_RUNNERS = ["browser", "server"] as const;
 export type SubmissionRunner = (typeof SUBMISSION_RUNNERS)[number];
 
+/** How a review went (FSRS ratings), decided by @pylab/review's automatic grading, never by the learner. */
+export const REVIEW_GRADES = ["again", "hard", "good", "easy"] as const;
+export type ReviewGrade = (typeof REVIEW_GRADES)[number];
+
 /** `<column> in ('a', 'b', …)` for a CHECK constraint: the values are constants of the code, never input. */
 export function oneOf(column: AnyPgColumn, values: readonly string[]): SQL {
   return sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(", "))})`;

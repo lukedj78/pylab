@@ -66,37 +66,53 @@ export function examReady(path: LearningPath, lessons: readonly LessonRecord[]):
 
 // ── Rule 2: the review mix ──────────────────────────────────────────────────────────────────────────────────────
 
-export interface ReviewCard {
-  /** The lesson whose "remember" line the card asks about. */
+/** A review card as the policy reads it: the lesson it was born from and when FSRS (@pylab/review) asks it again. */
+export interface ScheduledCard {
   readonly lessonId: string;
-  /** Days since the lesson was finished. */
-  readonly ageDays: number;
+  readonly dueAt: Date;
+}
+
+export interface ReviewCard {
+  /** The lesson whose concept the card asks about. */
+  readonly lessonId: string;
+  /** Whole days past its due date (0: due today). */
+  readonly overdueDays: number;
 }
 
 const DAY_MS = 86_400_000;
 
-function daysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / DAY_MS);
+/**
+ * The 2-minute review before the lesson: the cards FSRS says are due, the most overdue first (the closest to being
+ * forgotten), at most `POLICY.review.maxCards` a day: `reviewedToday` cards already reviewed today take their place,
+ * so a backlog (lessons finished before the review existed, a week away) never holds every visit to the lesson back.
+ * The rest stay due for the next day. Empty on the first day (no lesson finished, no card).
+ */
+export function reviewMix(cards: readonly ScheduledCard[], now: Date, reviewedToday = 0): ReviewCard[] {
+  return cards
+    .filter((card) => card.dueAt.getTime() <= now.getTime() && getLesson(card.lessonId))
+    .map((card) => ({
+      lessonId: card.lessonId,
+      overdueDays: Math.floor((now.getTime() - card.dueAt.getTime()) / DAY_MS),
+      dueAt: card.dueAt.getTime(),
+    }))
+    .sort((a, b) => a.dueAt - b.dueAt || a.lessonId.localeCompare(b.lessonId))
+    .slice(0, Math.max(0, POLICY.review.maxCards - reviewedToday))
+    .map(({ lessonId, overdueDays }) => ({ lessonId, overdueDays }));
 }
 
 /**
- * The 2-minute review before the lesson: finished lessons whose card is due on the fixed intervals (with a short grace), the most
- * overdue first, at most `maxCards`. Empty on the first day (nothing finished yet). Spaced repetition (#26) replaces
- * the fixed intervals with FSRS; the shape stays.
+ * When the next cards come, for the empty review (C6-empty: "the next cards arrive tomorrow, 3 in all"): the first
+ * day with a card due after now, and how many cards are due that day. Null when there is no card to come.
  */
-export function reviewMix(lessons: readonly LessonRecord[], today: Date): ReviewCard[] {
-  const intervals = POLICY.review.intervalsDays;
-  return lessons
-    .flatMap((lesson) => {
-      if (!lesson.completedAt || !getLesson(lesson.lessonId)) return [];
-      const age = daysBetween(lesson.completedAt, today);
-      if (age < (intervals[0] ?? 1)) return [];
-      // Due on an interval's day, or within the grace days after it (a day off does not lose the card).
-      const due = intervals.some((days) => age >= days && age <= days + POLICY.review.graceDays);
-      return due ? [{ lessonId: lesson.lessonId, ageDays: age }] : [];
-    })
-    .sort((a, b) => b.ageDays - a.ageDays || a.lessonId.localeCompare(b.lessonId))
-    .slice(0, POLICY.review.maxCards);
+export function upcomingReview(
+  cards: readonly ScheduledCard[],
+  now: Date,
+  timeZone: string,
+): { readonly day: Day; readonly cards: number } | null {
+  const later = cards.filter((card) => card.dueAt.getTime() > now.getTime() && getLesson(card.lessonId));
+  if (later.length === 0) return null;
+  const day = later.map((card) => dayOf(card.dueAt, timeZone)).sort()[0] as Day;
+  return { day, cards: later.filter((card) => dayOf(card.dueAt, timeZone) === day).length };
 }
 
 // ── Rule 3: the week and the streak ─────────────────────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import {
   POLICY,
   reviewMix,
   streakWeeks,
+  upcomingReview,
   weekHistory,
   weekProgress,
   weekStart,
@@ -66,28 +67,45 @@ describe("the next lesson", () => {
 
 describe("the review mix", () => {
   const today = new Date("2026-12-14T08:00:00Z");
-  it("nothing on the first day", () => {
+  const card = (lessonId: string, dueAt: string) => ({ lessonId, dueAt: new Date(dueAt) });
+
+  it("nothing on the first day, nor before a card is due", () => {
     expect(reviewMix([], today)).toEqual([]);
-    expect(reviewMix([done("p1-m1-l1", "2026-12-14T07:00:00Z")], today)).toEqual([]);
+    expect(reviewMix([card("p1-m1-l1", "2026-12-15T07:00:00Z")], today)).toEqual([]);
   });
 
-  it("due lessons on the fixed intervals with a day of grace, the oldest first, at most five", () => {
-    const lessons = [
-      done("p1-m1-l1", "2026-12-13T07:00:00Z"), // 1 day
-      done("p1-m1-l2", "2026-12-11T07:00:00Z"), // 3 days
-      done("p1-m1-l3", "2026-12-06T07:00:00Z"), // 8 days: 7 plus grace
-      done("p1-m1-l4", "2025-12-07T07:00:00Z"), // a year: past the last interval
-      done("p1-m2-l1", "2026-12-09T07:00:00Z"), // 5 days: between intervals
-      done("p1-m2-l2", "2026-11-30T07:00:00Z"), // 14 days
-      done("p1-m2-l3", "2026-11-14T07:00:00Z"), // 30 days
-      done("p1-m2-l4", "2026-12-12T07:00:00Z"), // 2 days: 1 plus grace
-      { lessonId: "p1-m3-l1", step: 1, completedAt: null },
-      done("gone-lesson", "2026-12-13T07:00:00Z"),
+  it("the cards FSRS says are due, the most overdue first, at most five", () => {
+    const cards = [
+      card("p1-m1-l1", "2026-12-14T07:00:00Z"), // due an hour ago
+      card("p1-m1-l2", "2026-12-11T07:00:00Z"), // 3 days late
+      card("p1-m1-l3", "2026-12-14T08:00:00Z"), // due right now
+      card("p1-m1-l4", "2026-12-20T07:00:00Z"), // next week
+      card("p1-m2-l1", "2026-12-09T07:00:00Z"), // 5 days late
+      card("p1-m2-l2", "2026-11-30T07:00:00Z"), // 14 days late
+      card("p1-m2-l3", "2026-12-13T07:00:00Z"), // yesterday
+      card("gone-lesson", "2026-11-01T07:00:00Z"), // no longer in the curriculum
     ];
-    const mix = reviewMix(lessons, today);
+    const mix = reviewMix(cards, today);
     expect(mix).toHaveLength(POLICY.review.maxCards);
-    expect(mix.map((c) => c.lessonId)).toEqual(["p1-m2-l3", "p1-m2-l2", "p1-m1-l3", "p1-m1-l2", "p1-m2-l4"]);
-    expect(mix[0]).toEqual({ lessonId: "p1-m2-l3", ageDays: 30 });
+    expect(mix.map((c) => c.lessonId)).toEqual(["p1-m2-l2", "p1-m2-l1", "p1-m1-l2", "p1-m2-l3", "p1-m1-l1"]);
+    expect(mix[0]).toEqual({ lessonId: "p1-m2-l2", overdueDays: 14 });
+    expect(mix[4]).toEqual({ lessonId: "p1-m1-l1", overdueDays: 0 });
+    // Five a day: three already reviewed today leave room for two; five or more, none.
+    expect(reviewMix(cards, today, 3).map((c) => c.lessonId)).toEqual(["p1-m2-l2", "p1-m2-l1"]);
+    expect(reviewMix(cards, today, 7)).toEqual([]);
+  });
+
+  it("says when the next cards come, and how many", () => {
+    const cards = [
+      card("p1-m1-l1", "2026-12-15T07:00:00Z"),
+      card("p1-m1-l2", "2026-12-15T23:30:00Z"), // still the 15th in UTC, the 16th in Rome
+      card("p1-m1-l3", "2026-12-18T07:00:00Z"),
+      card("p1-m1-l4", "2026-12-14T07:00:00Z"), // due now: not "to come"
+      card("gone-lesson", "2026-12-14T09:00:00Z"),
+    ];
+    expect(upcomingReview(cards, today, "UTC")).toEqual({ day: "2026-12-15", cards: 2 });
+    expect(upcomingReview(cards, today, "Europe/Rome")).toEqual({ day: "2026-12-15", cards: 1 });
+    expect(upcomingReview([card("p1-m1-l4", "2026-12-14T07:00:00Z")], today, "UTC")).toBeNull();
   });
 });
 

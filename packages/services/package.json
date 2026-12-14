@@ -25,6 +25,7 @@
     "@pylab/learner-model": "workspace:*",
     "@pylab/paths": "workspace:*",
     "@pylab/progress-policy": "workspace:*",
+    "@pylab/review": "workspace:*",
     "@pylab/sandbox": "workspace:*",
     "ai": "7.1.4"
   },

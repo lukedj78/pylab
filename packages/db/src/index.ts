@@ -47,6 +47,14 @@ export {
 export { type ProfilePatch, type ProfileRow, profileRepository } from "./repositories/profiles.ts";
 export { type PurgeResult, retentionRepository } from "./repositories/retention.ts";
 export {
+  type NewReviewCardRow,
+  type NewReviewLogRow,
+  type ReviewCardRow,
+  type ReviewLogRow,
+  type ReviewMemoryPatch,
+  reviewRepository,
+} from "./repositories/review.ts";
+export {
   type ClaimResult,
   INVITE_CODE_LENGTH,
   type InviteLookup,

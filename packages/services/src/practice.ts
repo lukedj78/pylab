@@ -17,7 +17,6 @@ import {
   type LessonRecord,
   type NextStep,
   nextStep,
-  reviewMix,
   streakWeeks,
   type WeekProgress,
   type WeekSummary,
@@ -29,6 +28,7 @@ import { toPublicResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
+import { loadReviewCards, todaysReview } from "./review-cards.ts";
 import { serverRunner } from "./sandbox.ts";
 import { consumeDailyQuota, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
 
@@ -71,7 +71,7 @@ export interface TodayOverview {
   /** The last eight weeks, oldest first (Week History). */
   readonly weekHistory: readonly WeekSummary[];
   readonly streakWeeks: number;
-  /** Cards due in the 2-minute review before the lesson. */
+  /** Cards due in the 2-minute review before the lesson (FSRS, at most five). */
   readonly reviewCards: number;
   readonly lastResult: {
     readonly lessonId: string;
@@ -93,6 +93,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     practiceHistoryRepository.lastCompleted(db, learner.userId),
   ]);
   const records = recordsOf(rows);
+  const cards = await loadReviewCards(db, learner.userId, rows);
   const today = dayOf(now, timeZone);
   const practiceDays = new Set([
     ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
@@ -121,7 +122,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     week: weekProgress(practiceDays, today),
     weekHistory: weekHistory(practiceDays, today),
     streakWeeks: streakWeeks(practiceDays, today),
-    reviewCards: reviewMix(records, now).length,
+    reviewCards: (await todaysReview(db, learner.userId, cards, now, timeZone)).length,
     lastResult,
   };
 }

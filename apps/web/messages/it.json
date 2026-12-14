@@ -329,7 +329,8 @@
     "bandEstimate": "{band} · stima",
     "account": "Account",
     "signOut": "Esci",
-    "bandEarned": "{band}"
+    "bandEarned": "{band}",
+    "review": "Ripasso"
   },
   "Today": {
     "title": "Oggi",
@@ -771,5 +772,28 @@
       "week": "Settimana del {date}: {days, plural, =0 {nessuna sessione} one {# sessione} other {# sessioni}}",
       "note": "Le settimane contano, non i giorni: se salti un giorno non perdi niente. Una settimana senza sessioni ferma la serie, il tuo record resta."
     }
+  },
+  "Review": {
+    "title": "Ripasso",
+    "progress": "Avanzamento del ripasso",
+    "position": "{position}/{total}",
+    "eyebrow": "Scheda {position} di {total} · {lesson}",
+    "check": "Controlla",
+    "next": "Avanti",
+    "finish": "Fine",
+    "remember": "Da ricordare:",
+    "footnote": "Le schede tornano quando stai per dimenticarle.",
+    "refused": "Questa scheda è già stata ripassata (forse in un'altra scheda del browser).",
+    "failed": "Non sono riuscito a controllare la risposta. Riprova.",
+    "doneTitle": "Ripasso fatto",
+    "doneBody": "Ricordate {remembered} su {total}. Ogni scheda torna quando stai per dimenticarla.",
+    "continueLesson": "Continua la lezione",
+    "backToday": "Torna a Oggi",
+    "emptyTitle": "Niente da ripassare oggi",
+    "emptyBody": "Hai ripassato tutto quello che serviva.",
+    "emptyTomorrow": "Hai ripassato tutto quello che serviva. {count, plural, one {La prossima scheda arriva domani.} other {Le prossime schede arrivano domani, # in tutto.}}",
+    "emptyOn": "Hai ripassato tutto quello che serviva. {count, plural, one {La prossima scheda arriva il {date}.} other {Le prossime schede arrivano il {date}, # in tutto.}}",
+    "noCardsTitle": "Ancora niente da ripassare",
+    "noCardsBody": "Le schede nascono dalle lezioni che finisci: la prima arriva il giorno dopo la tua prima lezione."
   }
 }

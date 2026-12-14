@@ -12,6 +12,8 @@ const USER_OWNED = [
   "lesson_progress",
   "placement_attempts",
   "placement_responses",
+  "review_cards",
+  "review_logs",
   "subscriptions",
   "user_profiles",
 ];

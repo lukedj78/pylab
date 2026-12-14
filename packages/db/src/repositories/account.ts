@@ -12,6 +12,8 @@ export const USER_DATA_TABLES = [
   "lesson_progress",
   "item_answers",
   "learner_milestones",
+  "review_cards",
+  "review_logs",
   "placement_attempts",
   "placement_responses",
   "exam_attempts",

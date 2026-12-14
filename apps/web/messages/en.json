@@ -329,7 +329,8 @@
     "bandEstimate": "{band} · estimate",
     "account": "Account",
     "signOut": "Sign out",
-    "bandEarned": "{band}"
+    "bandEarned": "{band}",
+    "review": "Review"
   },
   "Today": {
     "title": "Today",
@@ -771,5 +772,28 @@
       "week": "Week of {date}: {days, plural, =0 {no sessions} one {# session} other {# sessions}}",
       "note": "Weeks count, not days: if you skip a day you lose nothing. A week with no sessions pauses the series, and your record stays."
     }
+  },
+  "Review": {
+    "title": "Review",
+    "progress": "Review progress",
+    "position": "{position}/{total}",
+    "eyebrow": "Card {position} of {total} · {lesson}",
+    "check": "Check",
+    "next": "Next",
+    "finish": "Finish",
+    "remember": "Remember:",
+    "footnote": "Cards come back just before you would forget them.",
+    "refused": "This card has already been reviewed (perhaps in another tab).",
+    "failed": "I couldn't check the answer. Try again.",
+    "doneTitle": "Review done",
+    "doneBody": "Remembered {remembered} of {total}. Each card comes back just before you would forget it.",
+    "continueLesson": "Continue the lesson",
+    "backToday": "Back to Today",
+    "emptyTitle": "Nothing to review today",
+    "emptyBody": "You reviewed everything that was due.",
+    "emptyTomorrow": "You reviewed everything that was due. {count, plural, one {The next card arrives tomorrow.} other {The next cards arrive tomorrow, # in all.}}",
+    "emptyOn": "You reviewed everything that was due. {count, plural, one {The next card arrives on {date}.} other {The next cards arrive on {date}, # in all.}}",
+    "noCardsTitle": "Nothing to review yet",
+    "noCardsBody": "Cards are made from the lessons you finish: the first one comes the day after your first lesson."
   }
 }

@@ -33,6 +33,10 @@
       "purpose": "what to do today: next lesson, review mix, weekly goal and streak weeks, exam readiness; rules in code, no model, no database",
       "may_depend_on": ["contracts", "curriculum", "paths", "learner-model", "exam"]
     },
+    "packages/review": {
+      "purpose": "spaced repetition: FSRS scheduling of one card per finished lesson, the item each review asks and automatic grading; pure logic, no database, no model",
+      "may_depend_on": ["curriculum"]
+    },
     "packages/feedback": {
       "purpose": "a run's outcome in plain words: the one-sentence verdict and the static explanations of the common Python errors; pure, no model",
       "may_depend_on": []
@@ -75,6 +79,7 @@
         "paths",
         "learner-model",
         "progress-policy",
+        "review",
         "feedback",
         "sandbox",
         "db",

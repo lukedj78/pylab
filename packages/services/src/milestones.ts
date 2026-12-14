@@ -9,6 +9,7 @@ import {
   type ProfileRow,
   practiceHistoryRepository,
   profileRepository,
+  reviewRepository,
 } from "@pylab/db";
 import { itemsSummary } from "@pylab/learner-model";
 import { isProject, lessonPages, moduleSteps, PATHS, pathModules, pathOfStep, placeOf } from "@pylab/paths";
@@ -22,6 +23,7 @@ import {
   type MilestoneFacts,
   type MilestoneStatus,
   newlyEarned,
+  POLICY,
   streakWeeks,
   type WeekSummary,
   weekHistory,
@@ -52,6 +54,7 @@ export function milestoneFacts(
   today: string,
   timeZone: string,
   levelPassed = false,
+  reviewStreak = 0,
 ): MilestoneFacts {
   const shown = new Set(rows.flatMap((row) => row.solutionShown));
   const completed = new Set(rows.filter((row) => row.completedAt).map((row) => row.lessonId));
@@ -92,12 +95,12 @@ export function milestoneFacts(
     passedAttempts: codeOutcomes.filter((outcome) => outcome.passed).length,
     lessonsCompleted: completed.size,
     modulesCompleted,
-    // The level-up exam (#30): the band it earned is the one the level milestone is about. The review comes with #26.
+    // The level-up exam (#30): the band it earned is the one the level milestone is about.
     levelPassed,
     bestFirstTryInLesson: bestFirstTry,
     errorsFixed,
     lessonsWithoutHelp,
-    reviewStreak: 0,
+    reviewStreak,
     practiceDays: practiceDays.size,
     bestWeekDays: bestWeekDays(practiceDays),
     streakWeeks: streakWeeks(practiceDays, today),
@@ -122,12 +125,22 @@ const levelBandOf = (profile: ProfileRow | null | undefined) =>
 const FIXED_KEYS = MILESTONE_IDS.filter((id) => id !== "level");
 
 async function load(db: Db, learner: Learner, now: Date, timeZone: string, profile: ProfileRow | null | undefined) {
-  const [rows, outcomes] = await Promise.all([
+  const [rows, outcomes, reviews] = await Promise.all([
     lessonProgressRepository.list(db, learner.userId),
     practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
+    reviewRepository.recentResults(db, learner.userId, POLICY.milestones.reviewCards),
   ]);
   const today = dayOf(now, timeZone);
-  const facts = milestoneFacts(rows, outcomes, today, timeZone, Boolean(profile?.earnedBand));
+  // Review cards remembered in a row, back from the latest answer ("Memoria in forma").
+  const remembered = reviews.findIndex((correct) => !correct);
+  const facts = milestoneFacts(
+    rows,
+    outcomes,
+    today,
+    timeZone,
+    Boolean(profile?.earnedBand),
+    remembered === -1 ? reviews.length : remembered,
+  );
   return {
     statuses: evaluateMilestones(facts, levelBandOf(profile)),
     days: practiceDaysOf(rows, outcomes, timeZone),
