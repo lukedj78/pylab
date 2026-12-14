@@ -16,6 +16,30 @@
       "validity": "Vale 10 minuti",
       "ignore": "Se non hai chiesto tu di accedere, ignora questa email: senza il codice nessuno entra nel tuo account.",
       "footer": "Hai ricevuto questa email perché è stato chiesto un codice di accesso a PyLab per {email}."
+    },
+    "invite": {
+      "subject": "Il tuo invito a PyLab",
+      "preview": "Sei invitato alla beta di PyLab, gratis.",
+      "heading": "Sei invitato a PyLab",
+      "intro": "Sei stato invitato a provare PyLab: un posto dove impari Python un passo alla volta, scrivendo codice vero e ricevendo aiuto quando serve. La beta è su invito e gratuita.",
+      "cta": "Accetta l’invito",
+      "validity": "Il link vale {days} giorni e si usa una volta sola. Entri con la tua email e un codice, senza password.",
+      "fallback": "Se il pulsante non funziona, copia questo indirizzo nel browser:",
+      "footer": "Hai ricevuto questa email perché un amministratore di PyLab ha creato un invito per {email}. Se non ti interessa, ignorala: l’invito scade da solo."
+    },
+    "welcome": {
+      "subject": "Benvenuto in PyLab",
+      "preview": "Il tuo account è pronto. Si comincia con un test di 20 minuti.",
+      "heading": "Benvenuto in PyLab",
+      "intro": "Il tuo account è pronto. L’accesso alla beta è gratuito e sblocca tutto. Ecco come si comincia:",
+      "step1Title": "Test d’ingresso",
+      "step1Body": "20 minuti per capire da dove partire. È una stima, non un voto.",
+      "step2Title": "Il tuo percorso",
+      "step2Body": "Moduli e lezioni scelti sul tuo livello, dal P1 al P5.",
+      "step3Title": "Una lezione al giorno",
+      "step3Body": "Un concetto, tre esercizi, un controllo. Poi basta.",
+      "cta": "Fai il test d’ingresso",
+      "footer": "Hai ricevuto questa email perché hai creato un account PyLab con {email}."
     }
   }
 }

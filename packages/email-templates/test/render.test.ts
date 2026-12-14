@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_LOCALES, emailMessages, emailPreviews, renderAccessCodeEmail } from "../src/index.ts";
+import {
+  EMAIL_LOCALES,
+  emailMessages,
+  emailPreviews,
+  renderAccessCodeEmail,
+  renderBetaInviteEmail,
+  renderWelcomeEmail,
+} from "../src/index.ts";
 
 describe("every template", () => {
   for (const locale of EMAIL_LOCALES) {
     it(`renders subject, HTML and text in ${locale}, with no remote images`, async () => {
       const previews = await emailPreviews(locale);
-      expect(previews.map((p) => p.id)).toEqual(["code"]);
+      expect(previews.map((p) => p.id)).toEqual(["code", "invite", "welcome"]);
       for (const { message } of previews) {
         expect(message.subject.trim()).not.toBe("");
         expect(message.html).toContain(`lang="${locale}"`);
@@ -50,5 +57,33 @@ describe("renderAccessCodeEmail", () => {
     const m = await renderAccessCodeEmail("en", { email: "<b>x</b>@b.it", name: "<i>Luca</i>" }, "123456");
     expect(m.html).not.toContain("<i>Luca</i>");
     expect(m.html).not.toContain("<b>x</b>");
+  });
+});
+
+describe("renderBetaInviteEmail", () => {
+  it("carries the link in the button, the fallback and the text, and says how long it works", async () => {
+    const url = "https://pylab.app/it/invite/abc123";
+    const m = await renderBetaInviteEmail("it", { email: "m@b.it" }, url, 14);
+    expect(m.subject).toBe("Il tuo invito a PyLab");
+    expect(m.html).toContain(`href="${url}"`);
+    expect(m.html).toContain("14 giorni");
+    expect(m.text).toContain(`\n${url}\n`);
+    expect(m.text).toContain("m@b.it");
+  });
+});
+
+describe("renderWelcomeEmail", () => {
+  it("greets by name, lists the three steps and links the placement test", async () => {
+    const url = "https://pylab.app/en/app/placement";
+    const m = await renderWelcomeEmail("en", { email: "a@b.it", name: "Ada" }, url);
+    expect(m.subject).toBe("Welcome to PyLab");
+    expect(m.text.startsWith("Hi Ada,\n")).toBe(true);
+    expect(m.text).toContain("3. One lesson a day:");
+    expect(m.html).toContain(`href="${url}"`);
+  });
+
+  it("escapes the name", async () => {
+    const m = await renderWelcomeEmail("en", { email: "a@b.it", name: "<i>Ada</i>" }, "https://pylab.app/x");
+    expect(m.html).not.toContain("<i>Ada</i>");
   });
 });

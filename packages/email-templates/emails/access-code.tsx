@@ -26,9 +26,9 @@ export default function AccessCodeEmail({ locale, code, layout, copy }: AccessCo
     <EmailLayout locale={locale} preview={copy.preview} heading={copy.heading} footer={copy.footer} layout={layout}>
       <Text className="m-0 text-body">{copy.greeting}</Text>
       <Text className="m-0 mt-[16px] text-body text-on-surface-strong">{copy.intro}</Text>
-      <Section className="mt-[24px] rounded-card bg-surface-sunken px-[24px] py-[28px] text-center">
+      <Section className="mt-[24px] rounded-control bg-surface-sunken px-[24px] py-[28px] text-center">
         <Text className="m-0 font-mono text-code tracking-[0.18em] text-on-surface">{code}</Text>
-        <Text className="m-0 mt-[8px] text-small text-on-surface-muted">{copy.validity}</Text>
+        <Text className="m-0 mt-[8px] text-small text-on-surface-strong">{copy.validity}</Text>
       </Section>
       <Text className="m-0 mt-[24px] text-body text-on-surface-muted">{copy.ignore}</Text>
     </EmailLayout>

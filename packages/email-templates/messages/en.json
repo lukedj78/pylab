@@ -16,6 +16,30 @@
       "validity": "Works for 10 minutes",
       "ignore": "If you did not ask to sign in, ignore this email: without the code nobody gets into your account.",
       "footer": "You received this email because a PyLab sign-in code was requested for {email}."
+    },
+    "invite": {
+      "subject": "Your invitation to PyLab",
+      "preview": "You are invited to the PyLab beta, free of charge.",
+      "heading": "You are invited to PyLab",
+      "intro": "You have been invited to try PyLab: a place where you learn Python one step at a time, writing real code and getting help when you need it. The beta is invite-only and free.",
+      "cta": "Accept the invitation",
+      "validity": "The link works for {days} days and only once. You sign in with your email and a code, no password.",
+      "fallback": "If the button does not work, copy this address into your browser:",
+      "footer": "You received this email because a PyLab admin created an invitation for {email}. If you are not interested, ignore it: the invitation expires on its own."
+    },
+    "welcome": {
+      "subject": "Welcome to PyLab",
+      "preview": "Your account is ready. It starts with a 20-minute test.",
+      "heading": "Welcome to PyLab",
+      "intro": "Your account is ready. Beta access is free and unlocks everything. Here is how to start:",
+      "step1Title": "Placement test",
+      "step1Body": "20 minutes to see where to start. It is an estimate, not a grade.",
+      "step2Title": "Your path",
+      "step2Body": "Modules and lessons chosen for your level, from P1 to P5.",
+      "step3Title": "One lesson a day",
+      "step3Body": "One concept, three exercises, one check. Then you are done.",
+      "cta": "Take the placement test",
+      "footer": "You received this email because you created a PyLab account with {email}."
     }
   }
 }
