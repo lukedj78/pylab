@@ -15,7 +15,7 @@
     "gen:harness": "node scripts/gen-harness.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:live": "SANDBOX_LIVE=1 vitest run test/vercel.live.test.ts"
+    "test:live": "SANDBOX_LIVE=1 vitest run test/vercel.live.test.ts --silent=false"
   },
   "dependencies": {
     "@vercel/sandbox": "5.3.1",

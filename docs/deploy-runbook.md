@@ -68,9 +68,13 @@ Resend: basta per Luca, non per gli invitati.
 | `ACCESS_MODE`, `PAYMENTS_PROVIDER` | — | non impostarle: beta gratuita, nessun pagamento |
 
 **Modelli.** Su Vercel l'AI Gateway funziona con il token OIDC del progetto: nessuna chiave serve per partire.
-**[Luca]** Facoltativo: chiave Anthropic diretta (workspace "PyLab" con limite di spesa) con `vercel env add
-ANTHROPIC_API_KEY production --sensitive`, oppure `bash scripts/setup-ai-gateway.sh` per una chiave Gateway
-anche in locale.
+**[Luca]** Chiave Anthropic diretta, come in Fluently (workspace "PyLab" con limite di spesa): `bash
+scripts/setup-anthropic-key.sh` la chiede senza mostrarla, la verifica e la mette su Vercel (Production, Preview,
+Development, sensitive dove Vercel lo permette) e nei file locali. Con la chiave il router (`@pylab/agent-kit`,
+`AI_PROVIDER=auto`) chiama prima Anthropic, per spendere il credito API mensile, e passa al Gateway su errori di credito,
+limiti, interruzioni o budget finito (`AI_ANTHROPIC_MONTHLY_BUDGET_USD`). Dopo il deploy, ogni chiamata scrive una riga
+`[ai-spend]` con `provider` (`anthropic` o `gateway`) e `fallback`; la pagina admin Spesa AI li somma per provider.
+`bash scripts/setup-ai-gateway.sh` aggiunge invece una chiave Gateway (voce live e uso locale).
 
 **Sandbox di Vercel.** `vercel env pull apps/web/.env.local --environment=development` porta `VERCEL_OIDC_TOKEN`
 (scade dopo 12 ore: rilancia il pull). Poi `pnpm --filter @pylab/sandbox test:live` prova la sandbox vera (35+ test di sicurezza, in `LIVE-LIMITS` i limiti misurati). Si lancia in locale sul Mac prima di ogni release che tocca la sandbox, come le eval: nessun secret Vercel su GitHub. Dopo il deploy, `CRON_SECRET=… node scripts/smoke.mjs <url>` prova la sandbox dall'app online.
