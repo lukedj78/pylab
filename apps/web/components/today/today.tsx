@@ -98,18 +98,43 @@ export async function ContinueCard({
       </p>
       <h2 className="m-0 font-heading text-heading-lg">{step.title[lang]}</h2>
       <p className="m-0 line-clamp-2 max-w-prose text-muted-foreground">{summary}</p>
-      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" data-testid="lesson-meta">
         {isProject(step) ? (
-          <span>{t("project")}</span>
+          <li>
+            <Badge variant="tint" size="lg">
+              <Icon name="book-open" />
+              {t("project")}
+            </Badge>
+          </li>
         ) : (
           <>
-            <span>{t("concept")}</span>
-            <span>{t("exercises", { count: exercises })}</span>
-            <span>{t("checks", { count: checks })}</span>
+            <li>
+              <Badge variant="tint" size="lg">
+                <Icon name="book-open" />
+                {t("concept")}
+              </Badge>
+            </li>
+            <li>
+              <Badge variant="tint" size="lg">
+                <Icon name="pencil" />
+                {t("exercises", { count: exercises })}
+              </Badge>
+            </li>
+            <li>
+              <Badge variant="tint" size="lg">
+                <Icon name="circle-check" />
+                {t("checks", { count: checks })}
+              </Badge>
+            </li>
           </>
         )}
-        <span>{t("minutes", { minutes: step.minutes })}</span>
-      </p>
+        <li>
+          <Badge variant="outline" size="lg">
+            <Icon name="clock" />
+            {t("minutes", { minutes: step.minutes })}
+          </Badge>
+        </li>
+      </ul>
       <div className="flex flex-wrap items-center gap-4">
         {/* The 2-minute review opens the session (PRD): with cards due, the way to the lesson goes through it. */}
         <LinkButton
