@@ -25,6 +25,8 @@ export type LessonContext = {
   serverMode: boolean;
   onSessionLost: () => void;
   onResolved: (itemId: string) => void;
+  /** Milestones the last answer earned, to be told once, quietly. */
+  onMilestones: (keys: readonly string[]) => void;
   onSolutionShown: (itemId: string) => void;
   askTutor: (request: TutorRequest) => void;
 };

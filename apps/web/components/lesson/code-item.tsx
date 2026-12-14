@@ -4,7 +4,7 @@ import { verdictOf } from "@pylab/feedback";
 import type { PythonError } from "@pylab/sandbox";
 import type { CheckOutcome } from "@pylab/services";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { checkCodeAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import { Button } from "@/components/ui/button";
 import { CodeEditor, type CodeEditorHandle } from "@/components/ui/code-editor";
@@ -170,6 +170,7 @@ export function CodeItem({
     if (outcome.server?.error) error = outcome.server.error;
     setChecked({ outcome, received, error, code });
     if (outcome.passed) context.onResolved(item.id);
+    context.onMilestones(outcome.newMilestones);
   };
 
   const outcome = checked?.outcome ?? null;
@@ -373,11 +374,12 @@ export function CodeItem({
         ) : null}
 
         <TestResults title={t("tests")} data-testid="tests">
-          {item.tests.map((test) => {
+          {item.tests.map((test, position) => {
             const result = outcome?.tests.find((entry) => !entry.hidden && entry.name === test.name);
             return (
               <TestResult
                 key={test.name}
+                style={{ "--tick-i": position } as CSSProperties}
                 status={result ? (result.passed ? "passed" : "failed") : "pending"}
                 name={testLabel(test)}
                 expected={test.stdout}

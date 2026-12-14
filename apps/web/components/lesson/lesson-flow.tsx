@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { advanceAction, checkCodeAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import { PylabMark } from "@/components/app/pylab-mark";
+import { MilestoneToast } from "@/components/milestones/milestone-toast";
 import { SessionExpiredDialog } from "@/components/pylab/session-expired-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
   const [sessionLost, setSessionLost] = useState(false);
   const [tutor, setTutor] = useState<TutorRequest | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [toastKeys, setToastKeys] = useState<string[]>([]);
 
   // Checks made offline are saved once the network is back, on opening the page (those left from before) and after
   // signing back in.
@@ -103,6 +105,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       return;
     }
     if (result.value.completed && index >= pages.length) {
+      if (result.value.newMilestones.length > 0) setToastKeys((keys) => [...keys, ...result.value.newMilestones]);
       setCompleted(true);
       setFinished(true);
       return;
@@ -121,6 +124,9 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       serverMode,
       onSessionLost: () => setSessionLost(true),
       onResolved: (itemId: string) => setResolved((set) => new Set(set).add(itemId)),
+      onMilestones: (keys: readonly string[]) => {
+        if (keys.length > 0) setToastKeys((current) => [...current, ...keys]);
+      },
       onSolutionShown: (itemId: string) => setSolutionShown((set) => new Set(set).add(itemId)),
       askTutor: (request: TutorRequest) => {
         setTutor(request);
@@ -173,13 +179,21 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
             <p className="m-0 truncate text-sm font-label">
               {t("lessonShort", { position: view.module.position })} · {stepLabel(current)}
             </p>
-            <Progress value={percent} aria-label={t("progress")} className="[--progress-thickness:5px]" />
+            <Progress
+              value={percent}
+              aria-label={t("progress")}
+              className="lesson-progress [--progress-thickness:5px]"
+            />
           </div>
           <div className="ms-auto flex items-center gap-4 max-md:hidden">
             <span className="font-mono text-sm text-muted-foreground">
               {t("stepOf", { step: Math.min(current + 1, pages.length), total: pages.length })}
             </span>
-            <Progress value={percent} aria-label={t("progress")} className="w-36 [--progress-thickness:6px]" />
+            <Progress
+              value={percent}
+              aria-label={t("progress")}
+              className="lesson-progress w-36 [--progress-thickness:6px]"
+            />
           </div>
           <Button
             variant="brand-soft"
@@ -206,6 +220,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       ) : null}
 
       {/* X6: the session ended. The code stays in this browser (drafts); once back in, the page goes on. */}
+      <MilestoneToast keys={toastKeys} onDone={(shown) => setToastKeys((keys) => keys.slice(shown))} />
       <SessionExpiredDialog
         open={sessionLost}
         onSignedIn={() => {

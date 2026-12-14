@@ -1421,3 +1421,45 @@
   --shadow-glow: none; /* from paper-dark.css */
   --shadow-brand: none; /* from paper-dark.css */
 }
+
+/* Motion of the learning path (PRD Decisions 6, board G5): short, only opacity, transform and stroke, and a still end
+   state when the learner asks for less motion. */
+.milestone-toast {
+  opacity: 0;
+  translate: 0 12px;
+  transition:
+    opacity calc(240ms * var(--motion-speed)) var(--ease-out),
+    translate calc(240ms * var(--motion-speed)) var(--ease-out);
+}
+.milestone-toast[data-visible] {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .milestone-toast {
+    transition: none;
+    translate: 0 0;
+  }
+}
+/* The lesson's progress fill follows the work in 300ms, not the kit's 700ms glide. */
+.lesson-progress .c-progress-indicator {
+  transition:
+    width calc(300ms * var(--motion-speed)) var(--ease-out),
+    background-color calc(300ms * var(--motion-speed)) var(--ease-out);
+}
+/* A test that passes draws its tick (180ms), each row 40ms after the one before. */
+@keyframes pylab-tick {
+  from {
+    stroke-dasharray: 24px;
+    stroke-dashoffset: 24px;
+  }
+  to {
+    stroke-dasharray: 24px;
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="test-result"][data-status="passed"] svg :is(path, polyline) {
+    animation: pylab-tick calc(180ms * var(--motion-speed)) var(--ease-out) calc(var(--tick-i, 0) * 40ms * var(--motion-speed)) backwards;
+  }
+}

@@ -56,6 +56,7 @@ export function ClosedItem({
     }
     setResult(response.value);
     context.onResolved(item.id);
+    context.onMilestones(response.value.newMilestones);
   };
 
   return (

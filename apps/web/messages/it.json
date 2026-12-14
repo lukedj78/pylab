@@ -664,5 +664,41 @@
     "count": "{score} su {of}",
     "startNext": "Inizia {band}",
     "backToday": "Torna a Oggi"
+  },
+  "Milestones": {
+    "toast": {
+      "one": "Nuovo traguardo",
+      "many": "{count} nuovi traguardi",
+      "see": "Vedi",
+      "close": "Chiudi"
+    },
+    "names": {
+      "first-run": "Prima esecuzione",
+      "first-lesson": "Prima lezione",
+      "first-module": "Primo modulo",
+      "level": "Livello {band}",
+      "first-try": "Al primo colpo",
+      "error-fixed": "Errore risolto",
+      "no-hints": "Senza aiuti",
+      "review-5": "Ripasso a 5",
+      "sessions-3": "Tre sessioni",
+      "sessions-10": "Dieci sessioni",
+      "week-full": "Settimana piena",
+      "streak-4": "Quattro settimane"
+    },
+    "howTo": {
+      "first-run": "Esegui il tuo primo codice con tutti i test verdi.",
+      "first-lesson": "Completa la tua prima lezione.",
+      "first-module": "Completa tutte le lezioni di un modulo, mini-progetto compreso.",
+      "level": "Supera l'esame del tuo livello {band}.",
+      "first-try": "Supera 3 esercizi di una lezione al primo tentativo, senza vedere la soluzione.",
+      "error-fixed": "Correggi un esercizio che all'inizio non passava.",
+      "no-hints": "Finisci una lezione senza chiedere suggerimenti né vedere la soluzione.",
+      "review-5": "Ricorda 5 schede di ripasso di fila.",
+      "sessions-3": "Studia in 3 giorni diversi.",
+      "sessions-10": "Studia in 10 giorni diversi.",
+      "week-full": "Studia ogni giorno per una settimana.",
+      "streak-4": "Raggiungi l'obiettivo settimanale per 4 settimane di fila."
+    }
   }
 }
