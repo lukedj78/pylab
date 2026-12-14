@@ -1,5 +1,16 @@
 import { type Band, bandSchema, type LearningPath, pathBands, type Skill } from "@pylab/contracts";
-import { EXAM_PARTS, type ExamForm, examForm, getExamItem, hasExam, ITEMS, type Item } from "@pylab/curriculum";
+import {
+  EXAM_PARTS,
+  type ExamForm,
+  examForm,
+  getExamItem,
+  getItem,
+  getObjective,
+  hasExam,
+  ITEMS,
+  type Item,
+  type Localized,
+} from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type ExamAttemptRow,
@@ -24,7 +35,13 @@ import {
   type SkillVerdict,
 } from "@pylab/exam";
 import { pathForBand, pathHasContent } from "@pylab/paths";
-import { type ExamReadiness, examReadiness } from "@pylab/progress-policy";
+import {
+  type ExamReadiness,
+  examReadiness,
+  missedObjectives,
+  type TrainingSession,
+  trainingPlan,
+} from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
@@ -274,15 +291,47 @@ async function openAttempt(learner: Learner, options: ExamOptions) {
 
 const PRACTICE_ITEM_IDS = new Set(ITEMS.map((item) => item.id));
 
-/** Practice sessions since a moment: the days with graded practice items (exam and placement runs left out). */
-async function practiceDaysSince(learner: Learner, since: Date, options: ExamOptions) {
+/**
+ * Practice sessions since a moment: the days with graded practice items (exam and placement runs left out). With
+ * `objectives`, only practice on those objectives counts: the sessions on the objectives an exam missed (PRD).
+ */
+async function practiceDaysSince(
+  learner: Learner,
+  since: Date,
+  options: ExamOptions,
+  objectives?: ReadonlySet<string>,
+) {
   const db = options.db ?? getDb();
   const outcomes = await practiceHistoryRepository.outcomesSince(db, learner.userId, since);
   return new Set(
     outcomes
       .filter((outcome) => PRACTICE_ITEM_IDS.has(outcome.itemId))
+      .filter((outcome) => !objectives || objectives.has(getItem(outcome.itemId)?.objective ?? ""))
       .map((outcome) => outcome.at.toISOString().slice(0, 10)),
   ).size;
+}
+
+/** The objectives a finished attempt missed: those of its wrong answers in the skills it did not pass. */
+async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions): Promise<string[]> {
+  if (attempt.promoted) return [];
+  const db = options.db ?? getDb();
+  const rows = await examRepository.responses(db, learner.userId, attempt.id);
+  const form = formOrThrow(attempt.band, attempt.version);
+  const verdict = gradeOf(attempt, form, new Map(rows.map((row) => [row.itemId, row])));
+  const failed = EXAM_SKILLS.filter((skill) => !verdict.skills[skill].passed);
+  const asked = new Set(rows.map((row) => row.itemId));
+  // In the order the exam asks them, so the objectives to train follow the exam's own order.
+  const answers = EXAM_SKILLS.flatMap((skill) => form.items[skill])
+    .filter((id) => asked.has(id))
+    .map((id) => {
+      const row = rows.find((entry) => entry.itemId === id);
+      return { objective: itemOrThrow(id).objective, skill: skillOf(form, id), correct: row?.correct === true };
+    });
+  const missed = missedObjectives(answers, failed);
+  // Every item is answered before an attempt finishes; should one not be, the failed skills' objectives stand in, so
+  // the sessions (and the retry they open) never wait on an empty list.
+  if (missed.length > 0 || failed.length === 0) return missed;
+  return [...new Set(failed.flatMap((skill) => form.items[skill]).map((id) => itemOrThrow(id).objective))];
 }
 
 /** What the past attempts at a band leave to the next one: the versions seen, the carried skills, the retake gate. */
@@ -302,15 +351,14 @@ async function historyOf(learner: Learner, band: Band, now: Date, options: ExamO
   );
   const last = past.at(-1);
   let retake: RetakeStatus = { open: true };
+  let missed: string[] = [];
+  let sessionsSince = 0;
   if (last && !last.promoted && last.finishedAt) {
-    retake = retakeStatus(
-      band,
-      { finishedAt: last.finishedAt, sessionsSince: await practiceDaysSince(learner, last.finishedAt, options) },
-      now,
-      rules,
-    );
+    missed = await missedBy(learner, last, options);
+    sessionsSince = await practiceDaysSince(learner, last.finishedAt, options, new Set(missed));
+    retake = retakeStatus(band, { finishedAt: last.finishedAt, sessionsSince }, now, rules);
   }
-  return { past, carried, retake, rules };
+  return { past, carried, retake, rules, missed, sessionsSince };
 }
 
 /** E1: where the learner stands with the exam of their path's band. */
@@ -598,11 +646,16 @@ export type ExamOutcome = {
     readonly carried: boolean;
     readonly score: number;
     readonly of: number;
+    /** What the part needs: part 1 a share right, parts 2 and 3 exercises (or bugs) passed. */
+    readonly needed: number;
   }[];
   readonly skills: Readonly<Record<Skill, SkillVerdict>>;
   /** The path that follows, and whether its lessons are written yet. */
   readonly nextPath: LearningPath | null;
   readonly nextPathReady: boolean;
+  /** E4, an attempt not passed: how long the parts passed hold, and the path updated on what it missed. */
+  readonly partialValidDays: number;
+  readonly training: Training | null;
 };
 
 export async function getExamOutcome(learner: Learner, options: ExamOptions = {}): Promise<ExamOutcome | null> {
@@ -616,6 +669,7 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
   const answered = new Map(rows.map((row) => [row.itemId, row]));
   const verdict = gradeOf(last, form, answered);
   const carried = new Set<Skill>(last.carried);
+  const rules = examRules(last.band, last.rulesVersion);
   const parts = EXAM_PARTS.map((part) => {
     const skills: readonly Skill[] = part.skills;
     const ids = skills.filter((skill) => !carried.has(skill)).flatMap((skill) => form.items[skill]);
@@ -626,6 +680,8 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
       carried: skills.every((skill) => carried.has(skill)),
       score: part.part === 1 ? (ids.length === 0 ? 1 : right / ids.length) : right,
       of: part.part === 1 ? 1 : ids.length,
+      needed:
+        part.part === 1 ? rules.closedThreshold : part.part === 2 ? rules.writeCode.required : rules.debug.required,
     };
   });
   const target = nextBand(last.band) ?? last.band;
@@ -640,5 +696,56 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
     skills: verdict.skills,
     nextPath,
     nextPathReady: nextPath ? pathHasContent(nextPath) : false,
+    partialValidDays: rules.partialValidDays,
+    training: last.promoted ? null : await trainingFor(learner, last.id, { ...options, db }),
+  };
+}
+
+/** The training after this attempt, when it is the last one on the learner's current path. */
+async function trainingFor(learner: Learner, attemptId: string, options: ExamOptions) {
+  const training = await getTraining(learner, options);
+  return training?.attemptId === attemptId ? training : null;
+}
+
+/** The path updated after an exam not passed (US-15): what to train, the sessions added, and when to retry. */
+export type Training = {
+  readonly band: Band;
+  readonly attemptId: string;
+  /** The objectives missed, with their short label (E4's "What to train"). */
+  readonly missed: readonly { readonly id: string; readonly focus: Localized }[];
+  readonly sessions: readonly TrainingSession[];
+  /** The first session not done yet; null once all are done. */
+  readonly next: TrainingSession | null;
+  /** When a new attempt opens (the days part) and the sessions still missing; null when it is open. */
+  readonly retry: { readonly opensOn: Date; readonly sessionsMissing: number } | null;
+};
+
+/**
+ * The training on the learner's path after their last attempt at its band's exam was not passed: null when there is
+ * none (no attempt, a promotion, another path). The plan is @pylab/progress-policy's, from the objectives missed and
+ * the practice days on them since; the retry gate is @pylab/exam's.
+ */
+export async function getTraining(learner: Learner, options: ExamOptions = {}): Promise<Training | null> {
+  const db = options.db ?? getDb();
+  const now = options.now ?? new Date();
+  const profile = await profileRepository.get(db, learner.userId);
+  const path = profile?.currentPath;
+  if (!path) return null;
+  const band = pathBands(path).from;
+  if (!hasExam(band)) return null;
+  const { past, retake, rules, missed, sessionsSince } = await historyOf(learner, band, now, { ...options, db });
+  const last = past.at(-1);
+  if (!last || last.promoted || !last.finishedAt) return null;
+  const sessions = trainingPlan(path, missed, rules.retakeAfterSessions, sessionsSince);
+  return {
+    band,
+    attemptId: last.id,
+    missed: missed.flatMap((id) => {
+      const objective = getObjective(id);
+      return objective ? [{ id, focus: objective.focus }] : [];
+    }),
+    sessions,
+    next: sessions.find((session) => !session.done) ?? null,
+    retry: retake.open ? null : { opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing },
   };
 }

@@ -505,7 +505,8 @@
     "examResume": "Riprendi l'esame",
     "examResult": "Vedi cosa allenare",
     "examSoonTitle": "Hai finito il percorso: l'esame {band} è in scrittura",
-    "examSoonText": "Oggi te lo proporrà appena è pronto."
+    "examSoonText": "Oggi te lo proporrà appena è pronto.",
+    "trainingNext": "Sessione {number}: {lesson}"
   },
   "Path": {
     "title": "Percorso",
@@ -554,7 +555,10 @@
     "soon": "Lezioni in scrittura",
     "cancel": "Annulla",
     "confirm": "Conferma",
-    "changeFailed": "Non è stato possibile cambiare percorso. Riprova."
+    "changeFailed": "Non è stato possibile cambiare percorso. Riprova.",
+    "trainingTitle": "Allenamento prima del nuovo tentativo",
+    "trainingSession": "Sessione {number} · {focus}",
+    "trainingNote": "Aggiunte dopo l'esame, sugli obiettivi mancati. Un giorno di pratica su di essi vale una sessione."
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -863,7 +867,20 @@
     "percent": "{value}%",
     "count": "{score} su {of}",
     "startNext": "Inizia {band}",
-    "backToday": "Torna a Oggi"
+    "backToday": "Torna a Oggi",
+    "notPromotedEyebrow": "Esame {band} · esito",
+    "almostTitle": "Ci sei quasi",
+    "keptLead": "{passed, plural, one {# parte su {total} è superata e resta valida} other {# parti su {total} sono superate e restano valide}} per {days} giorni.",
+    "missingLead": "{count, plural, one {Ti manca solo {parts}.} other {Ti mancano {parts}.}}",
+    "percentNeeded": "{value}% (serve il {needed}%)",
+    "countNeeded": "{score} su {of} (ne servono {needed})",
+    "trainTitle": "Cosa allenare",
+    "trainAdded": "Ho aggiunto {count, plural, one {# sessione} other {# sessioni}} su questi obiettivi al tuo percorso.",
+    "firstSession": "Vai alla prima sessione",
+    "nextSession": "Vai alla prossima sessione",
+    "retryOn": "Puoi riprovare dal {date}{sessions, plural, =0 {} one {, dopo un'altra sessione} other {, dopo altre # sessioni}}.",
+    "retryOpen": "Puoi già riprovare: solo le parti mancate.",
+    "goExam": "Vai all'esame"
   },
   "Milestones": {
     "toast": {

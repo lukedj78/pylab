@@ -1,6 +1,6 @@
 import type { Band } from "@pylab/contracts";
 import { isProject, lessonPages, type ModuleMap, type PathMap, type StepPlace } from "@pylab/paths";
-import type { WeekProgress, WeekSummary } from "@pylab/progress-policy";
+import type { TrainingSession, WeekProgress, WeekSummary } from "@pylab/progress-policy";
 import type { ExamCard as ExamCardState, MilestoneView } from "@pylab/services";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { MILESTONE_ICON } from "@/components/milestones/milestone-icon";
@@ -158,7 +158,16 @@ export async function ContinueCard({
  * Every step of the level is done: the exam card (US-13), open, under way, or with the date a new attempt opens after a
  * miss. Its rule is @pylab/progress-policy's readiness; the Path page shows the same card (#28).
  */
-export async function ExamCard({ card }: { card: Exclude<ExamCardState, { kind: "none" | "passed" | "locked" }> }) {
+export async function ExamCard({
+  card,
+  next = null,
+  lang = "en",
+}: {
+  card: Exclude<ExamCardState, { kind: "none" | "passed" | "locked" }>;
+  /** After a miss: the next session on the objectives missed, which becomes the primary action. */
+  next?: TrainingSession | null;
+  lang?: Lang;
+}) {
   const t = await getTranslations("Today");
   const format = await getFormatter();
   return (
@@ -188,9 +197,16 @@ export async function ExamCard({ card }: { card: Exclude<ExamCardState, { kind: 
           {card.kind === "in_progress" ? t("examResume") : t("examOpen")}
         </LinkButton>
       ) : card.kind === "retry" ? (
-        <Link href="/app/exam/result" className="text-sm text-(--link)" data-testid="today-exam-result">
-          {t("examResult")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          {next ? (
+            <LinkButton href={`/app/lesson/${next.step.id}`} variant="brand" data-testid="today-training">
+              {t("trainingNext", { number: next.number, lesson: next.step.title[lang] })}
+            </LinkButton>
+          ) : null}
+          <Link href="/app/exam/result" className="text-sm text-(--link)" data-testid="today-exam-result">
+            {t("examResult")}
+          </Link>
+        </div>
       ) : null}
     </Card>
   );

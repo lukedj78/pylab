@@ -5,6 +5,7 @@ import { POLICY } from "./config.ts";
 
 export { POLICY } from "./config.ts";
 export * from "./milestones.ts";
+export * from "./training.ts";
 
 /**
  * @pylab/progress-policy — what to do today (PRD US-7; the progress agent "uses rules in code, no model"). The same

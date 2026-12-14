@@ -1,7 +1,7 @@
 import { pathBands } from "@pylab/contracts";
 import { getLesson } from "@pylab/curriculum";
 import { pathMap } from "@pylab/paths";
-import { getExamCard, getMilestones, getPlacementOutcome, getTodayOverview } from "@pylab/services";
+import { getExamCard, getMilestones, getPlacementOutcome, getTodayOverview, getTraining } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
@@ -62,6 +62,8 @@ export default async function TodayPage({ params }: Props) {
   const { from, to } = pathBands(overview.path);
   // The path is finished: if the exam of this band is already passed, Today does not offer it again.
   const exam = overview.next.kind === "lesson" ? null : await getExamCard(caller, { locale });
+  // After an exam not passed, the next session on the objectives missed is the one primary action (US-15).
+  const training = exam?.kind === "retry" ? await getTraining(caller, { locale }) : null;
   const examPassed = exam?.kind === "passed" ? exam : null;
 
   return (
@@ -86,7 +88,7 @@ export default async function TodayPage({ params }: Props) {
           ) : exam?.kind === "passed" ? (
             <ExamPassedCard band={exam.band} earned={exam.earned} />
           ) : exam && exam.kind !== "none" && exam.kind !== "locked" ? (
-            <ExamCard card={exam} />
+            <ExamCard card={exam} next={training?.next ?? null} lang={lang} />
           ) : null}
           <div className="grid gap-6 md:grid-cols-2">
             <WeekCard week={overview.week} history={overview.weekHistory} streak={overview.streakWeeks} lang={lang} />

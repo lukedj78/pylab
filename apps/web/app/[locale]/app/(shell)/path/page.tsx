@@ -1,11 +1,12 @@
 import { type Band, type LearningPath, pathBands } from "@pylab/contracts";
 import { isProject, pathMap } from "@pylab/paths";
-import { getExamCard, getPathOverview, getPlacementOutcome, pathChoices } from "@pylab/services";
+import { getExamCard, getPathOverview, getPlacementOutcome, getTraining, pathChoices } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ChangePathDialog } from "@/components/path/change-path-dialog";
 import { PathExamCard } from "@/components/path/exam-card";
 import { type PathModuleRow, PathModules } from "@/components/path/path-modules";
+import { PathTrainingCard } from "@/components/path/training-card";
 import { StartEmptyActions } from "@/components/today/start-empty-actions";
 import { Card } from "@/components/ui/card";
 import { requireLearner } from "@/lib/session";
@@ -56,6 +57,7 @@ export default async function PathPage({ params }: Props) {
   }
 
   const exam = await getExamCard(learner, { locale });
+  const training = exam.kind === "retry" || exam.kind === "ready" ? await getTraining(learner, { locale }) : null;
   const path: LearningPath = overview.path;
   const band: Band = pathBands(path).from;
   const map = pathMap(path, new Set(overview.completed));
@@ -96,6 +98,7 @@ export default async function PathPage({ params }: Props) {
       </div>
       <p className="m-0 mb-2 text-body text-muted-foreground">{t("lead", { topics: t(`topics.${band}`) })}</p>
       <PathModules modules={modules} />
+      {training && training.sessions.length > 0 ? <PathTrainingCard training={training} lang={lang} /> : null}
       {exam.kind === "none" ? null : <PathExamCard card={exam} />}
     </main>
   );

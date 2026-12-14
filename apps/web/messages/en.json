@@ -505,7 +505,8 @@
     "examResume": "Resume the exam",
     "examResult": "See what to train",
     "examSoonTitle": "You finished the path: the {band} exam is being written",
-    "examSoonText": "Today will offer it as soon as it is ready."
+    "examSoonText": "Today will offer it as soon as it is ready.",
+    "trainingNext": "Session {number}: {lesson}"
   },
   "Path": {
     "title": "Path",
@@ -554,7 +555,10 @@
     "soon": "Lessons being written",
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "changeFailed": "The path could not be changed. Try again."
+    "changeFailed": "The path could not be changed. Try again.",
+    "trainingTitle": "Training before the retry",
+    "trainingSession": "Session {number} · {focus}",
+    "trainingNote": "Added after the exam, on the objectives you missed. A day of practice on them counts as one session."
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -863,7 +867,20 @@
     "percent": "{value}%",
     "count": "{score} of {of}",
     "startNext": "Start {band}",
-    "backToday": "Back to Today"
+    "backToday": "Back to Today",
+    "notPromotedEyebrow": "Exam {band} · result",
+    "almostTitle": "Almost there",
+    "keptLead": "{passed, plural, one {# part of {total} is passed and holds} other {# parts of {total} are passed and hold}} for {days} days.",
+    "missingLead": "{count, plural, one {You only miss {parts}.} other {You still miss {parts}.}}",
+    "percentNeeded": "{value}% ({needed}% needed)",
+    "countNeeded": "{score} of {of} ({needed} needed)",
+    "trainTitle": "What to train",
+    "trainAdded": "I added {count, plural, one {# session} other {# sessions}} on these objectives to your path.",
+    "firstSession": "Go to the first session",
+    "nextSession": "Go to the next session",
+    "retryOn": "You can try again from {date}{sessions, plural, =0 {} one {, after one more session} other {, after # more sessions}}.",
+    "retryOpen": "You can try again now: only the parts you missed.",
+    "goExam": "Go to the exam"
   },
   "Milestones": {
     "toast": {

@@ -1,9 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { examForm, getExamItem } from "@pylab/curriculum";
-import { type Db, examRepository, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
+import { examForm, getExamItem, ITEMS } from "@pylab/curriculum";
+import {
+  type Db,
+  examRepository,
+  itemAnswerRepository,
+  lessonProgressRepository,
+  profileRepository,
+  schema,
+} from "@pylab/db";
 import { pathSteps } from "@pylab/paths";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,6 +23,7 @@ import {
   getExamOutcome,
   getExamStatus,
   getExamView,
+  getTraining,
   memoryAnalytics,
   nextBand,
   PracticeError,
@@ -213,9 +222,9 @@ describe("an exam attempt", () => {
     const outcome = await getExamOutcome(anna, { db });
     expect(outcome).toMatchObject({ attemptId, band: "P1", target: "P2", promoted: true, nextPath: "P2_P3" });
     expect(outcome?.parts).toEqual([
-      { part: 1, passed: true, carried: false, score: 1, of: 1 },
-      { part: 2, passed: true, carried: false, score: 4, of: 4 },
-      { part: 3, passed: true, carried: false, score: 2, of: 2 },
+      { part: 1, passed: true, carried: false, score: 1, of: 1, needed: 0.65 },
+      { part: 2, passed: true, carried: false, score: 4, of: 4, needed: 3 },
+      { part: 3, passed: true, carried: false, score: 2, of: 2, needed: 2 },
     ]);
     const passed = analytics.events.filter((event) => event.event === "exam_passed");
     expect(passed).toHaveLength(1);
@@ -245,6 +254,82 @@ describe("an exam attempt", () => {
     });
     if (status.kind !== "retake_closed") throw new Error(status.kind);
     expect(status.intro.parts.map((part) => part.part)).toEqual([3]);
+  }, 60_000);
+
+  it("updates the path on the objectives missed: five sessions, then the retry with only the parts missed", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    const writeCode = new Set(form.items.write_code.slice(0, 2));
+    await sit(db, attemptId, (id) => writeCode.has(id));
+    const finished = (await examRepository.lastFinished(db, anna.userId))?.finishedAt;
+    if (!finished) throw new Error("not finished");
+
+    // E4: parts 1 and 3 passed, part 2 at 2 of 4 when 3 are needed; what to train comes from the exercises missed.
+    const outcome = await getExamOutcome(anna, { db });
+    expect(outcome?.promoted).toBe(false);
+    expect(outcome?.parts.map((part) => [part.passed, part.score, part.of, part.needed])).toEqual([
+      [true, 1, 1, 0.65],
+      [false, 2, 4, 3],
+      [true, 2, 2, 2],
+    ]);
+    const missed = [...new Set([...writeCode].map((id) => getExamItem(id)?.objective))];
+    expect(outcome?.training?.missed.map((objective) => objective.id)).toEqual(missed);
+    expect(outcome?.partialValidDays).toBe(30);
+
+    // Five sessions on those objectives, none done; the retry waits seven days and the five sessions.
+    const training = await getTraining(anna, { db });
+    expect(training?.sessions).toHaveLength(5);
+    expect(training?.sessions.every((session) => missed.includes(session.objective) && !session.done)).toBe(true);
+    expect(training?.next?.number).toBe(1);
+    expect(training?.retry).toMatchObject({ sessionsMissing: 5 });
+    expect(training?.retry?.opensOn.getTime()).toBe(finished.getTime() + 7 * 86_400_000);
+
+    // Practice on another objective counts for nothing; on a missed one, one session a day.
+    const other = ITEMS.find((item) => item.kind === "multiple_choice" && !missed.includes(item.objective));
+    const onMissed = ITEMS.find((item) => item.kind === "multiple_choice" && missed.includes(item.objective));
+    if (!other || !onMissed) throw new Error("no items");
+    await itemAnswerRepository.record(db, anna.userId, {
+      itemId: other.id,
+      context: "practice",
+      choice: 0,
+      correct: true,
+    });
+    expect((await getTraining(anna, { db }))?.retry?.sessionsMissing).toBe(5);
+    for (let day = 1; day <= 5; day += 1) {
+      const row = await itemAnswerRepository.record(db, anna.userId, {
+        itemId: onMissed.id,
+        context: "practice",
+        choice: 0,
+        correct: false,
+      });
+      const at = new Date(finished.getTime() + day * 86_400_000);
+      // As the owner: the app role may not rewrite a row's time.
+      await db.execute(sql`reset role`);
+      await db.execute(sql`update item_answers set created_at = ${at.toISOString()} where id = ${row.id}`);
+      await db.execute(sql`set role app_rls`);
+      if (day === 2) {
+        const midway = await getTraining(anna, { db });
+        expect(midway?.sessions.map((session) => session.done)).toEqual([true, true, false, false, false]);
+        expect(midway?.next?.number).toBe(3);
+      }
+    }
+    const later = new Date(finished.getTime() + 8 * 86_400_000);
+    const ready = await getTraining(anna, { db, now: later });
+    expect(ready?.next).toBeNull();
+    expect(ready?.retry).toBeNull();
+
+    // The new attempt asks only part 2, the skill not passed.
+    const status = await getExamStatus(anna, { db, now: later });
+    expect(status).toMatchObject({
+      kind: "ready",
+      retake: true,
+      intro: { carried: ["read_code", "debug", "concepts"] },
+    });
+    if (status.kind !== "ready") throw new Error(status.kind);
+    expect(status.intro.parts.map((part) => part.part)).toEqual([2]);
   }, 60_000);
 
   it("finishes an attempt whose last answer was stored but whose finish was lost", async () => {
