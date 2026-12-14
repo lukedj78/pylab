@@ -56,10 +56,11 @@ export async function requirePermission(
 
 /** Which admin sections the caller may open: each tab is shown only to those who may open it. */
 export async function adminAreas() {
-  const [users, invites, spend] = await Promise.all([
+  const [users, invites, items, spend] = await Promise.all([
     callerCan({ user: ["list"] }),
     callerCan({ invite: ["manage"] }),
+    callerCan({ itemBank: ["read"] }),
     callerCan({ aiSpend: ["read"] }),
   ]);
-  return { users, invites, spend };
+  return { users, invites, items, spend };
 }

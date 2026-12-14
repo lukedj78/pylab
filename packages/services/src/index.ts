@@ -4,6 +4,7 @@ export * from "./ai-spend.ts";
 export * from "./analytics.ts";
 export * from "./exam.ts";
 export * from "./invites.ts";
+export * from "./item-bank.ts";
 export * from "./learner.ts";
 export * from "./milestones.ts";
 export * from "./module-done.ts";

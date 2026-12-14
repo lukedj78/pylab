@@ -1,4 +1,5 @@
-import { ADMIN_EMAIL } from "../playwright.config";
+import pg from "pg";
+import { ADMIN_EMAIL, databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
 import { freshEmail, signUpWithInvite } from "./invitee";
 import { signInWithCode } from "./outbox";
@@ -85,4 +86,45 @@ test("the admin reads the AI spend page, in both languages", async ({ page }) =>
 
   await page.goto("/it/app/admin/spend");
   await expect(page.getByRole("heading", { name: "Spesa AI", level: 1 })).toBeVisible();
+});
+
+test.describe("the item bank and the test console", () => {
+  async function makeStaff(browser: import("@playwright/test").Browser, role: "author" | "editor") {
+    const email = freshEmail(role);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signUpWithInvite(page, "en", email);
+    const client = new pg.Client({ connectionString: databaseUrl });
+    await client.connect();
+    await client.query('update "user" set role = $1 where email = $2', [role, email]);
+    await client.end();
+    return page;
+  }
+
+  test("an author runs the reference solution of an item and sees every test green", async ({ browser }) => {
+    const page = await makeStaff(browser, "author");
+    await page.goto("/en/app/admin/items");
+    await expect(page.getByRole("heading", { name: /^Exercises · \d+$/, level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Exercises", exact: true })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("searchbox").fill("ex-p1-01");
+    await page.keyboard.press("Enter");
+    await page.getByTestId("admin-item-row").first().getByRole("link").click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByText("All tests passed")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
+
+    await page.goto("/en/app/admin/items?q=zzz-no-such-item");
+    await expect(page.getByTestId("items-empty")).toBeVisible();
+  });
+
+  test("an editor reads the list but cannot run anything, and sees no other admin page", async ({ browser }) => {
+    const page = await makeStaff(browser, "editor");
+    await page.goto("/en/app/admin/items");
+    await expect(page.getByTestId("admin-item-row").first()).toBeVisible();
+    await expect(page.getByTestId("admin-items").getByRole("link")).toHaveCount(0);
+    await expect(page.getByTestId("test-console")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+    await page.goto("/en/app/admin/spend");
+    await expect(page.getByRole("heading", { name: "AI spend" })).toHaveCount(0);
+  });
 });

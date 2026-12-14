@@ -1,9 +1,18 @@
 import { redirect } from "@/i18n/navigation";
+import { adminAreas } from "@/lib/access";
 
 type Props = { params: Promise<{ locale: string }> };
 
-/** /app/admin is no page of its own: the first section is Users. */
+/** /app/admin is no page of its own: the first section the caller may open (Users for an admin). */
 export default async function AdminIndex({ params }: Props) {
   const { locale } = await params;
-  return redirect({ href: "/app/admin/users", locale });
+  const areas = await adminAreas();
+  const href = areas.users
+    ? "/app/admin/users"
+    : areas.invites
+      ? "/app/admin/invites"
+      : areas.items
+        ? "/app/admin/items"
+        : "/app/admin/spend";
+  return redirect({ href, locale });
 }

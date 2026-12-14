@@ -1,0 +1,79 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
+import { TestResult, TestResults } from "@/components/ui/test-results";
+import { type RunItemState, runItemAction } from "../actions";
+
+const idle: RunItemState = { status: "idle" };
+const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
+
+/**
+ * I3's console: runs the reference solution of one item against its tests in the server sandbox and lists one row per
+ * test, green or red, with what was expected and received for each failure.
+ */
+export function TestConsole({ itemId, repoUrl }: { itemId: string; repoUrl: string }) {
+  const t = useTranslations("AdminItems.console");
+  const locale = useLocale();
+  const [state, action, pending] = useActionState(runItemAction, idle);
+  const report = state.status === "done" ? state.report : null;
+  const failed = report?.tests.filter((test) => !test.passed).length ?? 0;
+
+  return (
+    <Card data-testid="test-console" className="gap-3">
+      <p className={eyebrow}>{t("eyebrow", { id: itemId })}</p>
+      <p className="m-0 text-sm text-muted-foreground">{t("intro")}</p>
+
+      {state.status === "error" && (
+        <Alert variant="destructive" appearance="soft" live>
+          <AlertTitle>{t("failed")}</AlertTitle>
+        </Alert>
+      )}
+      {report && (
+        <>
+          {report.status !== "ok" && (
+            <Alert variant="warning" appearance="soft" live data-testid="console-status">
+              <AlertTitle>{t(`status.${report.status}`)}</AlertTitle>
+              {report.error && <AlertDescription className="font-mono">{report.error}</AlertDescription>}
+            </Alert>
+          )}
+          <TestResults
+            aria-live="polite"
+            title={t(failed === 0 && report.status === "ok" ? "allPassed" : "someFailed", { count: failed })}
+          >
+            {report.tests.map((test) => (
+              <TestResult
+                key={test.name}
+                status={test.passed ? "passed" : "failed"}
+                name={test.name}
+                labels={{
+                  passed: t("passed"),
+                  failed: t("failedTest"),
+                  expected: t("expected"),
+                  received: t("received"),
+                }}
+                {...(test.passed ? {} : { expected: test.expected ?? "", received: test.received ?? "" })}
+              />
+            ))}
+          </TestResults>
+        </>
+      )}
+
+      <form action={action} className="flex flex-wrap gap-2">
+        <input type="hidden" name="item" value={itemId} />
+        <input type="hidden" name="locale" value={locale} />
+        <Button type="submit" disabled={pending}>
+          <Icon name="play" />
+          {pending ? t("running") : report ? t("runAgain") : t("run")}
+        </Button>
+        <a href={repoUrl} target="_blank" rel="noreferrer" className={buttonClass({ variant: "outline" })}>
+          {t("openRepo")}
+        </a>
+      </form>
+    </Card>
+  );
+}

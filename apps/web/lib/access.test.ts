@@ -93,6 +93,6 @@ describe("adminAreas", () => {
   it("shows each tab only to those who may open it", async () => {
     mocks.getAccess.mockResolvedValue(access());
     mocks.roleCan.mockImplementation((_r: string, p: object) => "user" in p);
-    expect(await adminAreas()).toEqual({ users: true, invites: false, spend: false });
+    expect(await adminAreas()).toEqual({ users: true, invites: false, items: false, spend: false });
   });
 });

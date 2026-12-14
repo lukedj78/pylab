@@ -219,7 +219,8 @@
       "label": "Sezioni admin",
       "users": "Utenti",
       "invites": "Inviti",
-      "spend": "Spesa AI"
+      "spend": "Spesa AI",
+      "items": "Esercizi"
     },
     "backToApp": "Torna all'app"
   },
@@ -321,6 +322,55 @@
       "title": "Nessun invito ancora",
       "body": "Crea un link di invito e mandalo a un collega. Ogni link vale per una registrazione e scade dopo 14 giorni.",
       "submit": "Crea il primo invito"
+    }
+  },
+  "AdminItems": {
+    "title": "Esercizi",
+    "titleCount": "Esercizi · {count}",
+    "search": "Cerca un esercizio…",
+    "note": "Gli esercizi si scrivono nel repository, un lotto per PR. Qui si controllano soltanto.",
+    "columns": {
+      "id": "Id",
+      "title": "Titolo",
+      "level": "Livello",
+      "kind": "Tipo",
+      "tests": "Test"
+    },
+    "kinds": {
+      "multiple_choice": "Scelta multipla",
+      "predict_output": "Prevedi l'output",
+      "complete_line": "Completa la riga",
+      "code_exercise": "Esercizio di codice",
+      "fix_bug": "Correggi l'errore"
+    },
+    "testCount": "{count, plural, one {# test} other {# test}}",
+    "truncated": "Ne vedi {shown} su {count}: cerca per restringere l'elenco.",
+    "pick": "Scegli un esercizio dal suo id per eseguire la soluzione di riferimento contro i test.",
+    "empty": {
+      "title": "Nessun esercizio trovato",
+      "body": "Nessun esercizio ha “{query}” nell'id o nel titolo."
+    },
+    "console": {
+      "eyebrow": "Console dei test · {id}",
+      "intro": "La soluzione di riferimento viene eseguita contro tutti i test, anche quelli nascosti, nella sandbox.",
+      "run": "Esegui",
+      "runAgain": "Esegui di nuovo",
+      "running": "In esecuzione…",
+      "openRepo": "Apri nel repository",
+      "allPassed": "Tutti i test passano",
+      "someFailed": "{count, plural, one {# test fallisce} other {# test falliscono}}",
+      "passed": "Superato",
+      "failedTest": "Fallito",
+      "expected": "atteso",
+      "received": "ottenuto",
+      "failed": "L'esecuzione non è finita. Riprova.",
+      "status": {
+        "ok": "La soluzione è stata eseguita",
+        "error": "La soluzione di riferimento ha dato un errore",
+        "timeout": "La soluzione ha esaurito il tempo",
+        "memory": "La soluzione ha esaurito la memoria",
+        "crashed": "La sandbox non ha risposto"
+      }
     }
   },
   "AdminSpend": {
