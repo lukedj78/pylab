@@ -2,16 +2,27 @@
   "project_slug": "pylab",
   "project_name": "PyLab",
   "created_at": "2026-12-14T08:35:46Z",
-  "updated_at": "2026-12-14T10:10:54Z",
-  "phase": "design_extracted",
+  "updated_at": "2026-12-14T10:33:33Z",
+  "phase": "scaffolded",
   "contract_version": 1,
   "stack": {
-    "framework": null,
-    "ui": null,
-    "auth": null,
-    "db": null,
+    "framework": "monorepo",
+    "ui": "ui-sdk",
+    "auth": "better-auth",
+    "db": "neon+drizzle",
     "payments": null,
-    "deploy": null
+    "deploy": "vercel",
+    "ui_registry": {
+      "namespace": "@ui-agent",
+      "url": "https://ui-agent-lab.vercel.app/r/{name}.json",
+      "trust": "live"
+    },
+    "ui_sdk_version": "0.1.0-beta.23",
+    "i18n": "next-intl",
+    "locales": [
+      "en",
+      "it"
+    ]
   },
   "history": [
     {
@@ -160,6 +171,22 @@
       ],
       "phase_before": "design_extracted",
       "phase_after": null
+    },
+    {
+      "skill": "design-md-to-app",
+      "ran_at": "2026-12-14T10:33:33Z",
+      "inputs": {
+        "design": ".workflow/DESIGN.md",
+        "issues": "#8 #9",
+        "shape": "apps/web as the single UI app of the monorepo"
+      },
+      "outputs": [
+        "apps/web/app/globals.css",
+        "apps/web/components/ui",
+        "apps/web/app/[locale]/dev"
+      ],
+      "phase_before": "design_extracted",
+      "phase_after": "scaffolded"
     }
   ],
   "meta_digest": {

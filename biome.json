@@ -2,6 +2,16 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "extends": ["./packages/config/biome.base.json"],
   "files": {
-    "includes": ["**", "!**/*.md", "!.workflow", "!docs"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!.workflow",
+      "!docs",
+      "!apps/web/components/ui",
+      "!apps/web/lib/cn.ts",
+      "!apps/web/lib/render.tsx",
+      "!apps/web/lib/ui-agent-fonts.ts",
+      "!apps/web/app/globals.css"
+    ]
   }
 }

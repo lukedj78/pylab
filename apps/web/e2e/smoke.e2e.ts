@@ -28,12 +28,18 @@ test.describe("the scaffold", () => {
     await page.goto("/it");
     await expect(page.getByText("Python, un passo alla volta.")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "it");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "pylab");
   });
 
   test("answers unknown paths with the localized not-found page", async ({ page }) => {
     const response = await page.goto("/it/nowhere");
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Pagina non trovata" })).toBeVisible();
+  });
+
+  test("does not serve the design-system showcase in production", async ({ page }) => {
+    const response = await page.goto("/en/dev");
+    expect(response?.status()).toBe(404);
   });
 
   test("sends a signed-out visitor from the signed-in area to sign-in", async ({ page }) => {

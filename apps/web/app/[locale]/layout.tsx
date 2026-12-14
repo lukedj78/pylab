@@ -4,6 +4,9 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import "@/lib/ui-agent-fonts";
+import "@/lib/pylab-fonts";
+import "../globals.css";
 
 type Props = {
   children: ReactNode;
@@ -22,15 +25,14 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
 }
 
 /**
- * The document, in the page's language. No design system yet: the screens and the @ui-agent kit arrive once the
- * boards are approved (.workflow/DESIGN.md).
+ * The document, in the page's language, in PyLab's design (`data-theme="pylab"`, generated from .workflow/DESIGN.md).
  */
 export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   return (
-    <html lang={locale}>
+    <html lang={locale} data-theme="pylab">
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
