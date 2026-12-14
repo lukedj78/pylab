@@ -66,8 +66,21 @@ export async function hintAction(lessonId: string, itemId: string, code: string,
   return guarded((learner) => giveHint(learner, { lessonId, itemId, code, lang }));
 }
 
-export async function explainAction(code: string, error: TutorError, lang: "en" | "it") {
-  return guarded((learner) => explainError(learner, { code, error, lang }));
+/**
+ * A traceback in plain words. With the exercise it came from, an explanation asked after two hints on it escalates
+ * to a deeper model call (#55); the ids only select the learner's own hint count.
+ */
+export async function explainAction(
+  code: string,
+  error: TutorError,
+  lang: "en" | "it",
+  where?: { lessonId: string; itemId: string },
+) {
+  const ids =
+    where && typeof where.lessonId === "string" && typeof where.itemId === "string" && where.lessonId.length <= 64
+      ? { lessonId: where.lessonId, itemId: where.itemId.slice(0, 64) }
+      : {};
+  return guarded((learner) => explainError(learner, { code, error, lang, ...ids }));
 }
 
 export async function revealSolutionAction(lessonId: string, itemId: string) {

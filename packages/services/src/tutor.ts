@@ -294,7 +294,8 @@ export async function giveHint(
   ].join("\n\n");
   try {
     const text = await (options.model ?? defaultTutorModel)({
-      purpose: "hint",
+      // The third hint goes to a deeper model call: the learner is still stuck after two (#55).
+      purpose: level >= MAX_HINTS ? "hint_escalated" : "hint",
       system: HINT_RULES(level, input.lang),
       prompt,
     });
@@ -306,6 +307,9 @@ export async function giveHint(
     return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
   }
 }
+
+/** After this many hints on an exercise the learner counts as stuck: explanations think harder (#55). */
+export const ESCALATE_AFTER_HINTS = 2;
 
 const EXPLAIN_RULES = (lang: Lang) =>
   [
@@ -321,7 +325,14 @@ const EXPLAIN_RULES = (lang: Lang) =>
  */
 export async function explainError(
   learner: Learner,
-  input: { code: string; error: { type: string; message: string; line: number | null; traceback: string }; lang: Lang },
+  input: {
+    code: string;
+    error: { type: string; message: string; line: number | null; traceback: string };
+    lang: Lang;
+    /** The exercise the error came from, when there is one: after two hints on it the explanation escalates (#55). */
+    lessonId?: string;
+    itemId?: string;
+  },
   options: TutorOptions = {},
 ): Promise<{ text: string; source: "static" | "model" | "fallback" }> {
   const common = explainCommonError(input.error);
@@ -333,9 +344,16 @@ export async function explainError(
     input.lang === "it"
       ? `Python si è fermato con ${input.error.type}: rileggi la riga indicata e controlla i valori che usa.`
       : `Python stopped with ${input.error.type}: read the marked line again and check the values it uses.`;
+  // The quota is spent: a failed read only means no escalation, never an error for the learner.
+  const hintsUsed =
+    input.lessonId && input.itemId
+      ? ((await lessonProgressRepository.get(db, learner.userId, input.lessonId).catch(() => undefined))?.hints[
+          input.itemId
+        ] ?? 0)
+      : 0;
   try {
     const text = await (options.model ?? defaultTutorModel)({
-      purpose: "traceback_explain",
+      purpose: hintsUsed >= ESCALATE_AFTER_HINTS ? "traceback_explain_escalated" : "traceback_explain",
       system: EXPLAIN_RULES(input.lang),
       prompt: [
         `Error: ${input.error.type}: ${input.error.message}${input.error.line ? ` (line ${input.error.line})` : ""}`,

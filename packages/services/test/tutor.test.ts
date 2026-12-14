@@ -66,7 +66,8 @@ describe("graded hints", () => {
       );
     }
     expect(levels).toEqual([1, 2, 3, 3]);
-    expect(model.calls[0]?.purpose).toBe("hint");
+    // Hints 1 and 2 at low effort; the third, when the learner is still stuck, escalates (#55).
+    expect(model.calls.map((call) => call.purpose)).toEqual(["hint", "hint", "hint_escalated", "hint_escalated"]);
     expect(model.calls[0]?.system).toContain("hint 1 of 3");
     expect(model.calls[2]?.system).toContain("hint 3 of 3");
     expect(model.calls[0]?.system).toContain("Italian");
@@ -200,6 +201,26 @@ describe("errors in plain words", () => {
         { db, model, env: { AI_DAILY_LIMIT_TUTOR_MESSAGE: "0" }, log: quiet },
       ),
     ).rejects.toBeInstanceOf(DailyLimitError);
+  });
+
+  it("escalates after two hints on the same exercise, not before (#55)", async () => {
+    const db = await database();
+    const model = fakeModel("You called a number as if it were a function.");
+    const error = { type: "TypeError", message: "'int' object is not callable", line: 2, traceback: "Traceback…" };
+    const ask = () =>
+      explainError(anna, { code: "x()", error, lang: "en", lessonId: lesson, itemId }, { db, model, log: quiet });
+    const hint = () => giveHint(anna, { lessonId: lesson, itemId, code: "", lang: "en" }, { db, model, log: quiet });
+    await ask();
+    await hint();
+    await ask();
+    await hint();
+    await ask();
+    const explains = model.calls.filter((call) => call.purpose.startsWith("traceback"));
+    expect(explains.map((call) => call.purpose)).toEqual([
+      "traceback_explain",
+      "traceback_explain",
+      "traceback_explain_escalated",
+    ]);
   });
 });
 

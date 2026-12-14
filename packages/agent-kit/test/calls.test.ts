@@ -11,6 +11,11 @@ describe("AI calls", () => {
     expect(AI_CALLS.hint.effort).toBe("low");
     expect(AI_CALLS.traceback_explain.effort).toBe("low");
     expect(AI_CALLS.exercise_draft.effort).toBe("medium");
+    // Escalation only where the learner is stuck or the stakes are high (#55).
+    expect(AI_CALLS.hint_escalated.effort).toBe("medium");
+    expect(AI_CALLS.traceback_explain_escalated.effort).toBe("medium");
+    expect(AI_CALLS.code_review_final.effort).toBe("high");
+    expect(AI_CALLS.code_review.effort).toBe("medium");
   });
 
   it("runs hints and drafts on Haiku and the final-project review on Sonnet by default", () => {
@@ -58,6 +63,8 @@ describe("AI calls", () => {
   it("reads AI_EFFORT_<PURPOSE> to change one purpose without a release", () => {
     expect(effortOf("hint", { AI_EFFORT_HINT: "Medium" })).toBe("medium");
     expect(effortOf("hint", {})).toBe("low");
+    expect(effortOf("hint_escalated", { AI_EFFORT_HINT_ESCALATED: "high" })).toBe("high");
+    expect(effortOf("code_review_final", {})).toBe("high");
     expect(() => effortOf("code_review", { AI_EFFORT_CODE_REVIEW: "extreme" })).toThrow(ModelConfigError);
     const router = anthropic();
     expect(aiCall("hint", { router, env: { AI_EFFORT_HINT: "high" } }).providerOptions).toEqual({
@@ -68,6 +75,7 @@ describe("AI calls", () => {
   it("gives eve the effort as reasoning, with max mapped to xhigh", () => {
     const router = anthropic();
     expect(eveModelSelection("code_review", { router }).reasoning).toBe("medium");
+    expect(eveModelSelection("code_review_final", { router }).reasoning).toBe("high");
     expect(eveModelSelection("chat_turn", { router, env: { AI_EFFORT_CHAT_TURN: "max" } }).reasoning).toBe("xhigh");
   });
 });

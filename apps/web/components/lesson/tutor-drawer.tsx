@@ -113,7 +113,7 @@ function TutorPanel({
 
   const explain = async (code: string, error: Extract<TutorRequest, { kind: "explain" }>["error"]) => {
     setBusy(true);
-    const result = await explainAction(code, error, lang);
+    const result = await explainAction(code, error, lang, codeItem ? { lessonId, itemId: codeItem.id } : undefined);
     setBusy(false);
     if (!result.ok) return failed(result.error);
     setEntries((list) => [...list, { id: nextId(), kind: "explain", text: result.value.text }]);

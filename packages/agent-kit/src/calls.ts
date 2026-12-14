@@ -31,12 +31,21 @@ export const AI_CALLS = {
   chat_turn: { task: "chat", effort: "low", cacheSystem: false, maxOutputTokens: 8_000 },
   /** A graduated hint on a practice exercise: never the solution (PRD §Tabella di autorità). */
   hint: { task: "chat", effort: "low", cacheSystem: true, maxOutputTokens: 4_000 },
+  /**
+   * The third hint on an exercise: the learner is still stuck after two, so this one thinks harder (issue #55). Only
+   * the hard cases pay more; it counts as one tutor message like any hint.
+   */
+  hint_escalated: { task: "chat", effort: "medium", cacheSystem: true, maxOutputTokens: 6_000 },
   /** A traceback explained in the learner's language, at their level. */
   traceback_explain: { task: "chat", effort: "low", cacheSystem: true, maxOutputTokens: 4_000 },
+  /** A traceback explained after two hints on the same exercise: the learner is stuck, so a deeper look (#55). */
+  traceback_explain_escalated: { task: "chat", effort: "medium", cacheSystem: true, maxOutputTokens: 6_000 },
   /** One exercise draft with tests and a reference solution; used only after the solution passes its tests. */
   exercise_draft: { task: "generate", effort: "medium", cacheSystem: false, maxOutputTokens: 16_000 },
   /** The rubric on readability and structure of a P4–P5 final project (two runs, a third if they disagree). */
   code_review: { task: "assess", effort: "medium", cacheSystem: true, maxOutputTokens: 16_000 },
+  /** The rubric of the P4–P5 final project, the review with most at stake: a higher effort (#55). */
+  code_review_final: { task: "assess", effort: "high", cacheSystem: true, maxOutputTokens: 16_000 },
 } as const satisfies Record<string, AiCallProfile>;
 
 export type AiPurpose = keyof typeof AI_CALLS;
@@ -100,7 +109,7 @@ export type EveModelSelection = {
 };
 
 export function eveModelSelection(
-  purpose: "chat_turn" | "code_review",
+  purpose: "chat_turn" | "code_review" | "code_review_final",
   options: AiCallOptions = {},
 ): EveModelSelection {
   const { ref, handle, contextWindowTokens } = (options.router ?? getModelRouter()).resolve(AI_CALLS[purpose].task);

@@ -6,7 +6,7 @@ import { NO_SESSION, turnLearner } from "../lib/learner";
 
 /**
  * A Python error in plain words (PRD US-9, authority "alone"). The common errors come from a static map with no
- * model call; the rest from `traceback_explain` (Haiku, low effort), within the learner's daily tutor cap. The learner
+ * model call; the rest from `traceback_explain` (Haiku, low effort; `traceback_explain_escalated`, medium, after two hints on the exercise), within the learner's daily tutor cap. The learner
  * comes from the session, never from the input.
  */
 export default defineTool({
@@ -19,6 +19,8 @@ export default defineTool({
     line: z.number().int().positive().nullable().describe("The line in the learner's code, when known."),
     traceback: z.string().max(10_000).default(""),
     lang: z.enum(["en", "it"]).describe("The language of the interface."),
+    lessonId: z.string().max(64).optional().describe("The lesson the code belongs to, from the page's context."),
+    itemId: z.string().max(64).optional().describe("The exercise the code belongs to, from the page's context."),
   }),
   approval: approvalFor("explain_traceback"),
   async execute(input, ctx) {
@@ -28,6 +30,8 @@ export default defineTool({
       code: input.code,
       error: { type: input.errorType, message: input.message, line: input.line, traceback: input.traceback },
       lang: input.lang,
+      // After two hints on the same exercise the explanation escalates (#55).
+      ...(input.lessonId && input.itemId ? { lessonId: input.lessonId, itemId: input.itemId } : {}),
     });
   },
 });
