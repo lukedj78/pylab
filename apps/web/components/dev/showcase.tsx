@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { CodeShowcase } from "@/components/code/code-showcase";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -393,6 +394,10 @@ export function DesignSystemShowcase() {
             </TableRow>
           </TableBody>
         </Table>
+      </Section>
+
+      <Section title={t("code")} hint={t("codeHint")}>
+        <CodeShowcase />
       </Section>
 
       <Section title={t("states")}>
