@@ -95,4 +95,25 @@ describe("accountRepository", () => {
     const { rows: theirs } = await pg.query(`select 1 from user_profiles where user_id = $1`, [USER_B]);
     expect(theirs).toHaveLength(1);
   });
+
+  it("lists the person's own passkeys, oldest first, without their keys", async () => {
+    const add = (id: string, userId: string, name: string | null, at: string) =>
+      pg.query(
+        `insert into passkey (id, name, public_key, user_id, credential_id, counter, device_type, backed_up, created_at)
+         values ($1, $2, 'secret-key', $3, $4, 0, 'multiDevice', true, $5)`,
+        [id, name, userId, `cred-${id}`, at],
+      );
+    await add("pk-2", USER_A, "iPhone", "2026-12-02T00:00:00Z");
+    await add("pk-1", USER_A, null, "2026-12-01T00:00:00Z");
+    await add("pk-b", USER_B, "Mac", "2026-12-01T00:00:00Z");
+
+    const keys = await accountRepository.passkeysOf(db, USER_A);
+    expect(keys.map((k) => [k.id, k.name])).toEqual([
+      ["pk-1", null],
+      ["pk-2", "iPhone"],
+    ]);
+    expect(JSON.stringify(keys)).not.toContain("secret-key");
+    expect(await accountRepository.passkeysOf(db, "nobody")).toEqual([]);
+    await expect(accountRepository.passkeysOf(db, "")).rejects.toThrow();
+  });
 });

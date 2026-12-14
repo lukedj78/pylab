@@ -881,5 +881,33 @@
     "emptyOn": "Hai ripassato tutto quello che serviva. {count, plural, one {La prossima scheda arriva il {date}.} other {Le prossime schede arrivano il {date}, # in tutto.}}",
     "noCardsTitle": "Ancora niente da ripassare",
     "noCardsBody": "Le schede nascono dalle lezioni che finisci: la prima arriva il giorno dopo la tua prima lezione."
+  },
+  "Account": {
+    "title": "Account",
+    "profile": {
+      "heading": "Profilo",
+      "name": "Nome",
+      "email": "Email",
+      "language": "Lingua",
+      "theme": "Tema",
+      "themes": {
+        "light": "Chiaro",
+        "dark": "Scuro",
+        "system": "Auto"
+      }
+    },
+    "passkeys": {
+      "heading": "Accesso",
+      "item": "Passkey · {name}",
+      "addedOn": "Aggiunta il {date}",
+      "unnamed": "senza nome",
+      "none": "Nessuna passkey per ora: entri con un codice via email."
+    },
+    "beta": {
+      "heading": "Accesso beta",
+      "badge": "Beta",
+      "title": "Gratuito, tutto incluso",
+      "body": "Sei entrato con un invito. Durante la beta non paghi nulla; ti avviseremo prima di qualsiasi cambiamento."
+    }
   }
 }

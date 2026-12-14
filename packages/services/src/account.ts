@@ -1,10 +1,15 @@
-import { type AccountExport, accountRepository, type Db, getDb } from "@pylab/db";
+import { type AccountExport, accountRepository, type Db, getDb, type PasskeySummary } from "@pylab/db";
 import type { Learner } from "./learner.ts";
 
 /**
  * The person's GDPR rights on their own account (privacy policy, /privacy): a copy of everything stored about them
  * (art. 15 and 20) and the removal of the account with all of it (art. 17). Both act only for the signed-in person.
  */
+
+/** The person's own passkeys, oldest first, for the account page's list (board F1). */
+export function listMyPasskeys(learner: Learner, db: Db = getDb()): Promise<PasskeySummary[]> {
+  return accountRepository.passkeysOf(db, learner.userId);
+}
 
 /** Everything PyLab stores about the person, as one JSON document. Null when the account no longer exists. */
 export function exportMyData(learner: Learner, db: Db = getDb()): Promise<AccountExport | null> {

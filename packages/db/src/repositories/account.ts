@@ -47,7 +47,20 @@ export type AccountExport = {
 
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 
+/** One of the person's passkeys as the account page lists it: never the public key or the credential id. */
+export type PasskeySummary = { id: string; name: string | null; createdAt: Date | null };
+
 export const accountRepository = {
+  /** The person's passkeys, oldest first (board F1). The auth tables have no row-level security: scoped by user id. */
+  passkeysOf: async (db: Db, userId: string): Promise<PasskeySummary[]> => {
+    if (!userId) throw new Error("passkeysOf: userId is required");
+    return db
+      .select({ id: passkey.id, name: passkey.name, createdAt: passkey.createdAt })
+      .from(passkey)
+      .where(eq(passkey.userId, userId))
+      .orderBy(passkey.createdAt, passkey.id);
+  },
+
   /**
    * GDPR art. 15 and 20: everything PyLab stores about one person, read inside their own context (row-level
    * security on), in one JSON document. Secrets stay out: session tokens, passkey keys, old password hashes.

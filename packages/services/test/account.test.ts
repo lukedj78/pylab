@@ -4,7 +4,7 @@ import { type Db, profileRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
-import { deleteMyAccount, exportMyData } from "../src/index.ts";
+import { deleteMyAccount, exportMyData, listMyPasskeys } from "../src/index.ts";
 
 const anna = { userId: "user-a", email: "Anna@A.test" };
 
@@ -33,5 +33,10 @@ describe("the person's GDPR rights", () => {
     expect(await deleteMyAccount(anna, "  anna@a.TEST ", db)).toBe("deleted");
     expect(await exportMyData(anna, db)).toBeNull();
     expect(await deleteMyAccount(anna, "anna@a.test", db)).toBe("not_found");
+  });
+
+  it("list their own passkeys", async () => {
+    const db = await database();
+    expect(await listMyPasskeys(anna, db)).toEqual([]);
   });
 });

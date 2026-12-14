@@ -881,5 +881,33 @@
     "emptyOn": "You reviewed everything that was due. {count, plural, one {The next card arrives on {date}.} other {The next cards arrive on {date}, # in all.}}",
     "noCardsTitle": "Nothing to review yet",
     "noCardsBody": "Cards are made from the lessons you finish: the first one comes the day after your first lesson."
+  },
+  "Account": {
+    "title": "Account",
+    "profile": {
+      "heading": "Profile",
+      "name": "Name",
+      "email": "Email",
+      "language": "Language",
+      "theme": "Theme",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "Auto"
+      }
+    },
+    "passkeys": {
+      "heading": "Sign-in",
+      "item": "Passkey · {name}",
+      "addedOn": "Added {date}",
+      "unnamed": "unnamed",
+      "none": "No passkey yet: you sign in with a code by email."
+    },
+    "beta": {
+      "heading": "Beta access",
+      "badge": "Beta",
+      "title": "Free, everything included",
+      "body": "You joined with an invite. During the beta you pay nothing; we will tell you before anything changes."
+    }
   }
 }

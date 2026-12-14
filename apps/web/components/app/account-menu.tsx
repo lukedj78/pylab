@@ -6,13 +6,15 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
+import { Link } from "@/i18n/navigation";
 
-/** The avatar's menu: who is signed in, and sign out. */
+/** The avatar's menu: who is signed in, the account page (board F1), and sign out. */
 export function AccountMenu({ initials, name }: { initials: string; name: string }) {
   const t = useTranslations("App");
   const [leaving, setLeaving] = useState(false);
@@ -33,11 +35,18 @@ export function AccountMenu({ initials, name }: { initials: string; name: string
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>{name}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={signOut} disabled={leaving}>
-          <Icon name="log-out" />
-          {t("signOut")}
-        </DropdownMenuItem>
+        {/* The label names its group: outside one, the kit's menu throws when it opens. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{name}</DropdownMenuLabel>
+          <DropdownMenuItem render={<Link href="/app/account" />}>
+            <Icon name="user" />
+            {t("account")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={signOut} disabled={leaving}>
+            <Icon name="log-out" />
+            {t("signOut")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

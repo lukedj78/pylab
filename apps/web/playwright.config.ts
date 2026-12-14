@@ -48,7 +48,8 @@ export default defineConfig({
     {
       name: "phone",
       use: { ...devices["iPhone 14"], browserName: "chromium", defaultBrowserType: "chromium" },
-      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts"],
+      // The account page (F1) on a phone too.
+      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts", "**/account.e2e.ts"],
     },
     {
       name: "italian",

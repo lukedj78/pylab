@@ -1,5 +1,10 @@
 export * from "./client.ts";
-export { type AccountExport, accountRepository, USER_DATA_TABLES } from "./repositories/account.ts";
+export {
+  type AccountExport,
+  accountRepository,
+  type PasskeySummary,
+  USER_DATA_TABLES,
+} from "./repositories/account.ts";
 export {
   type AdminAuditAction,
   type AdminAuditEntry,

@@ -4,6 +4,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import { APPLY_THEME_SCRIPT } from "@/lib/theme";
 import "@/lib/ui-agent-fonts";
 // The design system's fonts under the theme's family names (scripts/font-aliases.mjs, issue #49).
 import "../pylab-fonts.css";
@@ -25,14 +26,6 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   return { title: { default: "PyLab", template: "%s · PyLab" }, description: t("description") };
 }
 
-/** Adds `.dark` to the document while the system asks for a dark scheme, and follows it when it changes. */
-const FOLLOW_SYSTEM_THEME = `(() => {
-  const query = matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => document.documentElement.classList.toggle("dark", query.matches);
-  apply();
-  query.addEventListener("change", apply);
-})();`;
-
 /**
  * The document, in the page's language, in PyLab's design (`data-theme="pylab"`, generated from .workflow/DESIGN.md).
  */
@@ -43,9 +36,9 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <html lang={locale} data-theme="pylab" suppressHydrationWarning>
       <head>
-        {/* Dark follows the system, set before the first paint so the page never flashes light (DESIGN.md dark-*). */}
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed script written here, no input in it. */}
-        <script dangerouslySetInnerHTML={{ __html: FOLLOW_SYSTEM_THEME }} />
+        {/* The chosen theme (account page), or the system's: set before the first paint, so the page never flashes. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed script (lib/theme.ts), no input in it. */}
+        <script dangerouslySetInnerHTML={{ __html: APPLY_THEME_SCRIPT }} />
       </head>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
