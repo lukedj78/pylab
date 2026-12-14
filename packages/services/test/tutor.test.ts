@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem } from "@pylab/curriculum";
+import { getItem, pathSteps } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -12,6 +12,7 @@ import {
   fallbackHint,
   getLessonView,
   giveHint,
+  guardFreeAnswer,
   memoryAnalytics,
   PracticeError,
   revealSolution,
@@ -198,5 +199,57 @@ describe("errors in plain words", () => {
         { db, model, env: { AI_DAILY_LIMIT_TUTOR_MESSAGE: "0" }, log: quiet },
       ),
     ).rejects.toBeInstanceOf(DailyLimitError);
+  });
+});
+
+describe("free answers in the chat (#52)", () => {
+  const context = (item: string, lang = "Italian") =>
+    `The learner is in lesson ${lesson} of PyLab, with the tutor panel open. Answer in ${lang}.\nThey are on item ${item} (write_program): "..."`;
+  const solution = () => {
+    const item = getItem(itemId);
+    if (!item || !("solution" in item)) throw new Error("no code item");
+    return { item, code: item.solution };
+  };
+
+  it("lets an answer that points the way through", () => {
+    expect(guardFreeAnswer("Usa print due volte, una per riga.", context(itemId))).toBeNull();
+  });
+
+  it("replaces an answer with the solution by the open item's first hint, in the panel's language", () => {
+    const { item, code } = solution();
+    const answer = `Ecco qui:\n\n\`\`\`python\n${code}\n\`\`\``;
+    expect(guardFreeAnswer(answer, context(itemId))).toBe(fallbackHint(item, 1, null).it);
+    expect(guardFreeAnswer(answer, context(itemId, "English"))).toBe(fallbackHint(item, 1, null).en);
+  });
+
+  it("never refuses what the lessons already show: quoting a concept or its example is fine", () => {
+    const shown = (value: unknown): string =>
+      typeof value === "string"
+        ? value
+        : value && typeof value === "object"
+          ? Object.values(value).map(shown).join("\n")
+          : "";
+    expect(pathSteps().filter((step) => guardFreeAnswer(shown(step), context(itemId)))).toEqual([]);
+  });
+
+  it("compares whole lines, any quote style, and never counts the learner's own code", () => {
+    const { item, code } = solution();
+    expect(guardFreeAnswer(code.replace(/"/g, "'"), context(itemId))).toBe(fallbackHint(item, 1, null).it);
+    const [first = ""] = code.split("\n");
+    expect(guardFreeAnswer(`Prova con \`${first}\` all'inizio.`, context(itemId))).not.toBeNull();
+    expect(guardFreeAnswer(code, `${context(itemId)}\nTheir code so far:\n${code}`)).toBeNull();
+  });
+
+  it("lets generic lines of other exercises through: a loop example is not a solution", () => {
+    for (const line of ["x = int(input())", "i = i + 1", "print(i)", "if x > 0:"]) {
+      expect(guardFreeAnswer(`\`\`\`python\n${line}\n\`\`\``, context(itemId))).toBeNull();
+    }
+    expect(guardFreeAnswer("price = 0.5\nage = 300", context(itemId))).toBeNull();
+  });
+
+  it("checks every exercise's solution, whatever item the browser says is open", () => {
+    const { code } = solution();
+    expect(guardFreeAnswer(code, context("bug-p1-01"))).not.toBeNull();
+    expect(guardFreeAnswer(code, "no context at all")).toMatch(/can't write the solution/);
   });
 });

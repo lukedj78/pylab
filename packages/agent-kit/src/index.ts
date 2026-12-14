@@ -32,6 +32,7 @@ export {
   toAnthropicModelId,
   toGatewayModelId,
 } from "./config.ts";
+export { guardedModel, type OutputGuard, promptText } from "./guard.ts";
 export { type MeteredOptions, meteredModel, type Route, shouldFallBack } from "./metered.ts";
 export {
   createModelRouter,

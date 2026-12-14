@@ -1,5 +1,15 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
-import { getItem, getLesson, getObjective, type Item, type Localized, MISTAKES, visibleTests } from "@pylab/curriculum";
+import {
+  getItem,
+  getLesson,
+  getObjective,
+  ITEMS,
+  type Item,
+  type Localized,
+  MISTAKES,
+  pathSteps,
+  visibleTests,
+} from "@pylab/curriculum";
 import { getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
 import { lessonPages, pathOfStep, placeOf } from "@pylab/paths";
@@ -61,11 +71,95 @@ function solutionLines(solution: string): string[] {
     .filter((line) => line.length >= 8 && !line.startsWith("#"));
 }
 
+const squash = (value: string) => value.replace(/\s+/g, "");
+
 /** Whether a text gives the solution away: one of its significant lines, as written (spaces aside). */
 export function revealsSolution(text: string, solution: string): boolean {
-  const squash = (value: string) => value.replace(/\s+/g, "");
   const haystack = squash(text);
   return solutionLines(solution).some((line) => haystack.includes(squash(line)));
+}
+
+/** Every string inside a value (a lesson, an item's prompt), for the text the learner can already read. */
+function stringsOf(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsOf);
+  if (value && typeof value === "object") return Object.values(value).flatMap(stringsOf);
+  return [];
+}
+
+/** A line of code as the guard compares it: no spaces, one kind of quote, no surrounding backticks. */
+const normalize = (line: string) =>
+  line
+    .trim()
+    .replace(/^`+|`+$/g, "")
+    .replace(/'/g, '"')
+    .replace(/\s+/g, "");
+
+/** The lines of a text as code: every line, and every inline `code` span inside a sentence. */
+function codeLines(text: string): Set<string> {
+  const lines = text.split("\n");
+  const spans = [...text.matchAll(/`([^`\n]+)`/g)].map((match) => match[1] ?? "");
+  return new Set([...lines, ...spans].map(normalize).filter(Boolean));
+}
+
+/** Solution lines a long way from generic: on their own they give an exercise away, whichever item is open. */
+const LONG_LINE = 25;
+
+let secrets: Map<string, string[]> | undefined;
+
+/**
+ * Each code item's significant solution lines, normalized, less those the learner already reads in the lessons (a
+ * concept's example, a prompt, a starter): quoting what the page shows gives nothing away.
+ */
+function secretLines(): Map<string, string[]> {
+  if (secrets) return secrets;
+  const shown = codeLines(
+    [
+      ...pathSteps().flatMap(stringsOf),
+      ...ITEMS.flatMap((item) => [...stringsOf(item.prompt), ...("starter" in item ? [item.starter] : [])]),
+    ].join("\n"),
+  );
+  secrets = new Map(
+    ITEMS.flatMap((item) => {
+      if (!("solution" in item)) return [];
+      const lines = [...new Set(solutionLines(item.solution).map(normalize))].filter((line) => !shown.has(line));
+      return lines.length > 0 ? [[item.id, lines] as const] : [];
+    }),
+  );
+  return secrets;
+}
+
+/** What the tutor says instead of a free answer that would give a solution away. */
+const FREE_ANSWER_FALLBACK: Localized = {
+  en: "I can't write the solution for you, but I can point the way. Ask for a hint, or tell me which part is unclear.",
+  it: "Non posso scriverti la soluzione, ma posso indicarti la strada. Chiedi un aiuto, o dimmi quale parte non ti è chiara.",
+};
+
+/**
+ * The server-side check on the tutor's free answers in the chat (#52): the model's text is held until it finishes,
+ * then refused when it writes an exercise's solution, comparing whole lines (spaces and quote style aside):
+ *
+ * - the open item: any of its significant solution lines;
+ * - any other code item (the open item comes from the browser, which can say anything): two of its lines, or one long
+ *   enough not to be generic (`LONG_LINE`).
+ *
+ * Lines the lessons already show and lines of the prompt itself (the learner's own code) never count. The refusal is
+ * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
+ * text the model was given, with the panel's context ("on item ex-p1-01", "Answer in Italian").
+ */
+export function guardFreeAnswer(output: string, prompt: string): string | null {
+  const written = codeLines(output);
+  const given = codeLines(prompt);
+  const open = /on item (\S+) \(/.exec(prompt)?.[1];
+  const leaks = [...secretLines()].some(([itemId, lines]) => {
+    const found = lines.filter((line) => written.has(line) && !given.has(line));
+    if (itemId === open) return found.length > 0;
+    return found.length >= 2 || found.some((line) => line.length >= LONG_LINE);
+  });
+  if (!leaks) return null;
+  const lang: Lang = /Answer in Italian/.test(prompt) ? "it" : "en";
+  const item = open ? getItem(open) : undefined;
+  return item && "solution" in item ? fallbackHint(item, 1, null)[lang] : FREE_ANSWER_FALLBACK[lang];
 }
 
 /** The curriculum's own hints, used when no model answers: the objective, then the lesson's rule, then the mistake. */

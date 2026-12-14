@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { tutorContext } from "@/lib/tutor-context";
 import { draftKey } from "./code-item";
 import type { Lang, TutorRequest } from "./types";
 
@@ -139,7 +140,7 @@ function TutorPanel({
 
   // Free questions go to the agent, with the lesson and the item as context (never the solution).
   const agent = useEveAgent({
-    prepareSend: (input) => ({ ...input, clientContext: contextFor(lessonId, lang, item, currentCode()) }),
+    prepareSend: (input) => ({ ...input, clientContext: tutorContext(lessonId, lang, item, currentCode()) }),
   });
   const chat = agent.messages.flatMap((message) => {
     const text = message.parts
@@ -280,19 +281,4 @@ function TutorPanel({
       </AlertDialog>
     </Sheet>
   );
-}
-
-/** What the agent is told with each question: the lesson, the item and the learner's code. Never the solution. */
-function contextFor(lessonId: string, lang: Lang, item: ClientItem | null, code: string): string {
-  const language = lang === "it" ? "Italian" : "English";
-  return [
-    `The learner is in lesson ${lessonId} of PyLab, with the tutor panel open. Answer in ${language}.`,
-    item
-      ? `They are on item ${item.id} (${item.kind}): "${item.prompt[lang]}".`
-      : "They are reading the lesson's concept.",
-    code ? `Their code so far:\n${code}` : "",
-    "Do not give the solution or write the line they need: point the way.",
-  ]
-    .filter(Boolean)
-    .join("\n");
 }

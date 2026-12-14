@@ -1,5 +1,5 @@
-import { eveModelSelection } from "@pylab/agent-kit";
-import { installDatabaseSpendLedger } from "@pylab/services";
+import { eveModelSelection, guardedModel } from "@pylab/agent-kit";
+import { guardFreeAnswer, installDatabaseSpendLedger } from "@pylab/services";
 import { defineAgent, defineDynamic } from "eve";
 import { authorityPolicy } from "./lib/authority";
 
@@ -20,6 +20,8 @@ installDatabaseSpendLedger();
  *   (AI_MODEL_CHAT, else AI_MODEL_DEFAULT, else Claude Haiku 5.5), at the effort of `chat_turn` in AI_CALLS (low;
  *   AI_EFFORT_CHAT_TURN overrides it). `defineDynamic` resolves it at run time, so `eve build` and `next build` need no
  *   provider or key.
+ * - Free answers: the model's text is checked on the server before it reaches the learner (guardFreeAnswer in
+ *   @pylab/services, #52); one that carries a line of an exercise's solution is replaced by the curriculum's hint.
  * - `defaultTools: false`: no shell, files, web fetch or `agent`. Every tool PyLab has is a file in tools/, listed in
  *   @pylab/contracts `agentTools`, which refuses a tool for a "never" action.
  * - `approval`: the authority table (packages/contracts/src/authority.ts) for every call. "never" and any tool the
@@ -27,7 +29,10 @@ installDatabaseSpendLedger();
  *   sentence (lib/authority.ts); eve keeps the stricter of the two, so this policy can only add a gate.
  */
 export default defineAgent({
-  model: defineDynamic(() => eveModelSelection("chat_turn")),
+  model: defineDynamic(() => {
+    const selection = eveModelSelection("chat_turn");
+    return { ...selection, model: guardedModel(selection.model, guardFreeAnswer) };
+  }),
   defaultTools: false,
   approval: authorityPolicy,
   limits: {
