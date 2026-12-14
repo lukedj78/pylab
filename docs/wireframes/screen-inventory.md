@@ -2,7 +2,7 @@
 
 Every screen of the beta, mapped to the PRD's user stories. States: `L` loading, `E` empty, `Er` error, `S` success, `—` none. Copy is drawn in Italian (the app ships English and Italian).
 
-Drawn state boards: skeletons (`-loading`) for C1, C2, C6, D1, B4 and the admin tables (I1, shared by I2–I4); empty states (`-empty`) for C1, C6, D1, I2, I3 (no search results), I4. Skeletons mirror the page layout and appear only after 300 ms without data.
+Drawn state boards: skeletons (`-loading`) for C1, C2, C6, D1, B4 and the admin tables (I1, shared by I2–I4); the screens without a drawn board (B1, B2/B3, E1, E2, E3/E4, F1, G3) have a skeleton built from their own layout, block for block; empty states (`-empty`) for C1, C6, D1, I2, I3 (no search results), I4. Skeletons mirror the page layout and appear only after 300 ms without data.
 
 ## A — Access
 

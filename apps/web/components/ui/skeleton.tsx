@@ -33,11 +33,11 @@ function Skeleton({ shape = 'block', className, ...props }: SkeletonProps) {
       className={cn(
         // A tint of the text colour, not a surface, so it shows on the page and on a card alike. Where a theme
         // outlines its tracks (Charlie: black surfaces, white edges) it takes a faint tint of that edge too.
-        '[background:linear-gradient(90deg,transparent_0%,light-dark(color-mix(in_srgb,var(--background)_80%,transparent),color-mix(in_srgb,var(--foreground)_10%,transparent))_50%,transparent_100%)_0_0/200%_100%_no-repeat,linear-gradient(color-mix(in_srgb,var(--track-border)_16%,transparent),color-mix(in_srgb,var(--track-border)_16%,transparent)),color-mix(in_srgb,var(--foreground)_8%,transparent)]',
+        '[background:linear-gradient(90deg,transparent_0%,color-mix(in_srgb,var(--background)_70%,transparent)_50%,transparent_100%)_0_0/200%_100%_no-repeat,linear-gradient(color-mix(in_srgb,var(--track-border)_16%,transparent),color-mix(in_srgb,var(--track-border)_16%,transparent)),color-mix(in_srgb,var(--foreground)_16%,transparent)]',
         // After Keyframery's: a band sweeps across and rests (it crosses in 62% of the 1.8s, on the out curve), lighter
-        // than the placeholder: the page's background in a light design, a tint of the text in a dark one.
+        // than the placeholder in a light design (the page's background), and a dimmer sweep in a dark one. No light-dark() here: the CSS compiler rewrites it into two stray values and the whole background drops, which left the placeholders invisible.
         'animate-[kit-skeleton-shimmer_calc(1800ms*var(--motion-speed))_var(--ease-out)_infinite]',
-        'motion-reduce:animate-none! motion-reduce:[background:linear-gradient(color-mix(in_srgb,var(--track-border)_16%,transparent),color-mix(in_srgb,var(--track-border)_16%,transparent)),color-mix(in_srgb,var(--foreground)_8%,transparent)]',
+        'motion-reduce:animate-none! motion-reduce:[background:linear-gradient(color-mix(in_srgb,var(--track-border)_16%,transparent),color-mix(in_srgb,var(--track-border)_16%,transparent)),color-mix(in_srgb,var(--foreground)_16%,transparent)]',
         shapes[shape],
         className,
       )}
