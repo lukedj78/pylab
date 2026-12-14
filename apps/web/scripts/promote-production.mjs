@@ -1,24 +1,29 @@
-// Production deploys in batches (.github/workflows/deploy.yml, hourly and by hand). Vercel deploys only the
-// `production` branch (apps/web/vercel.json); this script moves that branch forward to the newest commit on main whose
-// full CI suite passed (the "CI" workflow on a push to main), and does nothing when production already has it. With
-// DEPLOY_HEAD=true it takes main's newest commit instead, without waiting for the suite (a hotfix).
+// Production deploys in batches (.github/workflows/deploy.yml, hourly and by hand, on a GitHub-hosted runner: it works
+// with Luca's Mac off). Git pushes do not deploy (apps/web/vercel.json: deploymentEnabled false). This script takes the
+// newest commit on main whose full CI suite passed (the "CI" workflow on a push to main) and, when production does not
+// have it yet, deploys it with the Vercel CLI (`vercel deploy --prod`, signed in with the VERCEL_TOKEN secret), then
+// moves the `production` branch there. That branch is only a marker of what is live: nothing builds from it. With DEPLOY_HEAD=true the script
+// takes main's newest commit instead, without waiting for the suite (a hotfix). The very first run, with no marker yet,
+// deploys the newest green commit and sets the marker there.
 //
-// Why: every merge to main used to deploy on its own, and on 14 December 2026 the Hobby plan's 100 deployments a day
-// ran out, so fixes already on main stayed offline. One deploy an hour at most stays well under it.
+// Why: every merge to main used to deploy on its own, and on 14 December 2026 Vercel's limits on the Hobby plan ran out,
+// so fixes already on main stayed offline. One deploy an hour at most stays well under them. A failed deploy (a build
+// error, a rate limit) leaves the marker where it was, so the next hour tries again.
 //
-// The branch only ever moves forward along main (a plain push, never a force-push): if production is ahead of the
+// The marker only ever moves forward along main (a plain push, never a force-push): if production is ahead of the
 // candidate, nothing happens; if it is not on main's history, the run fails for a person to look at.
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /**
- * What to do with the `production` branch. `target` is the commit to deploy (null when none qualifies), `production`
- * the branch's commit (null when the branch does not exist yet); `isAncestor(a, b)` says whether a is in b's history.
+ * Whether to deploy. `target` is the commit to deploy (null when none qualifies), `production` the marker's commit, what
+ * is live (null before the first run); `isAncestor(a, b)` says whether a is in b's history. "push" means deploy `target`, then move the marker there.
  */
 export function decide({ target, production, isAncestor }) {
   if (!target) return { action: "skip", reason: "no commit on main has passed the full CI suite yet" };
-  if (!production) return { action: "push", reason: `create production at ${target}` };
+  // Without a marker nothing says what is live: deploy the candidate and start the marker there.
+  if (!production) return { action: "push", reason: `first deploy, at ${target}` };
   if (production === target) return { action: "skip", reason: `production is already at ${target}` };
   if (isAncestor(target, production)) {
     return { action: "skip", reason: `production (${production}) is already past ${target}` };
@@ -26,7 +31,7 @@ export function decide({ target, production, isAncestor }) {
   if (!isAncestor(production, target)) {
     return { action: "fail", reason: `production (${production}) is not in main's history: move it by hand` };
   }
-  return { action: "push", reason: `move production from ${production} to ${target}` };
+  return { action: "push", reason: `deploy ${target} (production is at ${production})` };
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -59,10 +64,23 @@ async function main() {
   if (production) git("fetch", "--quiet", "origin", "production");
   const target = head === "true" ? git("rev-parse", "origin/main") : await newestGreenMain(repository, token);
   if (target) git("cat-file", "-e", `${target}^{commit}`);
+  // A green run whose commit is no longer on main (main rewritten since) is never deployed.
+  if (target && !isAncestor(target, "origin/main")) throw new Error(`${target} is not in main's history`);
   const decision = decide({ target, production, isAncestor });
   console.log(`[deploy] ${decision.action}: ${decision.reason}`);
   if (decision.action === "fail") process.exitCode = 1;
-  if (decision.action === "push") git("push", "origin", `${target}:refs/heads/production`);
+  if (decision.action !== "push") return;
+  // Deploy exactly that commit, from a clean checkout: the CLI uploads the working tree and Vercel builds it (the
+  // project's settings apply: root apps/web, and the build applies pending migrations first).
+  git("checkout", "--quiet", "--detach", target);
+  git("clean", "-ffdxq");
+  // The pinned CLI through npx (a GitHub-hosted runner has none). It reads the VERCEL_TOKEN secret from its environment
+  // (not a --token argument, which would show in the process list and in an error message); the GitHub token stays out.
+  const cli = process.env.VERCEL_CLI ? [process.env.VERCEL_CLI] : ["npx", "--yes", "vercel@65.0.0"];
+  const { GH_TOKEN: _github, ...cliEnv } = process.env;
+  execFileSync(cli[0], [...cli.slice(1), "deploy", "--prod", "--yes"], { stdio: "inherit", env: cliEnv });
+  git("push", "origin", `${target}:refs/heads/production`);
+  console.log(`[deploy] production is now ${target}`);
 }
 
 // Run as a script (not imported by the tests). Compared as real paths, so a space or a symlink in the runner's

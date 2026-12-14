@@ -91,21 +91,24 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 
 ## 6. Deploy
 
-1. Collega il repository (`vercel git connect`). In Vercel → Project Settings → Environments → Production → **Branch
-   Tracking** il branch di produzione è `production`, non `main`: è l'unico che fa deploy (`git.deploymentEnabled` in
-   `apps/web/vercel.json`: `"**": false`, `"production": true`).
-   **Deploy raggruppati.** Un merge su `main` non va online da solo. Ogni ora (`.github/workflows/deploy.yml`, al minuto
-   17) il branch `production` avanza fino all'ultimo commit di `main` con la suite completa della CI verde, solo se è
-   cambiato qualcosa: al massimo 24 deploy al giorno, contro i 100 del piano gratuito. Il 14 dicembre 2026 ogni merge
-   faceva un deploy, il limite si è esaurito e le correzioni già su `main` sono rimaste offline.
-   **Deploy subito:** GitHub → Actions → Deploy → *Run workflow* (con *head* spunta l'ultimo commit di `main` anche se la
-   suite completa non è ancora finita: per un hotfix). In alternativa, da un checkout pulito di `main`:
-   `vercel deploy --prod`. Per una preview a mano: `vercel deploy`.
-   **Messa in opera (una volta).** Dopo il merge di questo cambio: (1) in Vercel → Environments → Production → Branch
-   Tracking metti `production`; (2) lancia *Deploy* a mano con *head* spuntato, così `production` nasce su un commit
-   che ha già il nuovo `vercel.json` (su un commit più vecchio `production` non farebbe deploy fino all'ora dopo).
-   Se Vercel chiede che il branch esista già, inverti i due passi e poi promuovi a produzione il deploy creato dal
-   passo (2). Finché il passo (1) non è fatto, i merge su `main` non vanno online.
+1. Collega il repository (`vercel git connect`, branch di produzione `main` nelle impostazioni di Vercel: non serve
+   cambiarlo). I push non fanno deploy (`git.deploymentEnabled: false` in `apps/web/vercel.json`).
+   **Deploy raggruppati.** Un merge su `main` non va online da solo. Ogni ora, al minuto 17,
+   `.github/workflows/deploy.yml` gira su un runner di GitHub (non serve il Mac acceso). Prende l'ultimo commit di
+   `main` con la suite completa della CI verde e, se la produzione non ce l'ha ancora, lo mette online con
+   `vercel deploy --prod`; poi sposta lì il branch `production`, che segna solo cosa è online (da lì non parte nessuna
+   build). Al massimo 24 deploy al giorno. Se il deploy fallisce (errore di build, limite di Vercel) il segno resta
+   dov'era e l'ora dopo si riprova. La CI di `main` gira sul Mac: a Mac spento nessun commit nuovo diventa verde, quindi
+   non c'è nulla di nuovo da mettere online. Il 14 dicembre 2026 ogni merge faceva un deploy, i limiti del piano gratuito
+   si sono esauriti e le correzioni già su `main` sono rimaste offline.
+   **[Luca] Token, una volta.** Su vercel.com → Account Settings → Tokens crea un token con scope il team del progetto
+   (nome `github-deploy`), poi su GitHub → pylab → Settings → Secrets and variables → Actions aggiungi il secret
+   `VERCEL_TOKEN` con quel valore. Finché manca, il job non mette online nulla e lo segnala con un avviso.
+   **Deploy subito:** GitHub → Actions → Deploy → *Run workflow*; con *head* spuntato mette online l'ultimo commit di
+   `main` anche se la suite completa non è ancora finita (un hotfix). Il primo giro in assoluto, quando il segno
+   `production` non c'è ancora, mette online l'ultimo commit verde e crea lì il segno. Evita `vercel deploy --prod` a mano: il segno non
+   si sposterebbe e il giro orario potrebbe rimettere online un commit verde più vecchio. Per una preview a mano:
+   `vercel deploy`.
 2. Smoke test:
    ```bash
    node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…

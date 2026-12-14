@@ -13,8 +13,11 @@ describe("the hourly production promotion", () => {
     expect(decide({ target: null, production: "a", isAncestor }).action).toBe("skip");
   });
 
-  it("creates the production branch the first time", () => {
-    expect(decide({ target: "b", production: null, isAncestor })).toMatchObject({ action: "push" });
+  it("deploys the candidate the first time, when there is no production marker yet", () => {
+    expect(decide({ target: "b", production: null, isAncestor })).toMatchObject({
+      action: "push",
+      reason: "first deploy, at b",
+    });
   });
 
   it("does not deploy again when production already has the newest green commit", () => {
@@ -24,7 +27,7 @@ describe("the hourly production promotion", () => {
   it("moves production forward to a newer green commit", () => {
     expect(decide({ target: "c", production: "a", isAncestor })).toMatchObject({
       action: "push",
-      reason: "move production from a to c",
+      reason: "deploy c (production is at a)",
     });
   });
 
