@@ -2,11 +2,6 @@
   "Metadata": {
     "description": "Learn Python step by step: a short daily session, code checked by real tests, a tutor that guides without giving the answer."
   },
-  "Home": {
-    "title": "PyLab",
-    "tagline": "Python, one step at a time.",
-    "soon": "Private beta, by invitation. The first screens are on their way."
-  },
   "NotFound": {
     "title": "Page not found",
     "back": "Back to the home page"
@@ -131,5 +126,198 @@
     "solution": "Solution",
     "removed": "removed",
     "added": "added"
+  },
+  "Public": {
+    "signIn": "Sign in"
+  },
+  "Landing": {
+    "eyebrow": "Beta by invitation",
+    "title": "Learn Python one step at a time",
+    "lead": "PyLab takes you from the basics to classes along a guided path.",
+    "point1": "10-minute lessons, one after the other",
+    "point2": "Write real code, and tests tell you at once if it works",
+    "point3": "A tutor that helps you without giving away the solution",
+    "signIn": "Sign in",
+    "haveInvite": "I have an invite",
+    "inviteOnly": "For now you need an invite to join.",
+    "code": {
+      "fn": "greet",
+      "arg": "name",
+      "template": "f\"Hello {name}!\"",
+      "output": "Hello Ada!"
+    }
+  },
+  "Auth": {
+    "fields": {
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "emailPlaceholderNew": "name@example.com"
+    },
+    "signIn": {
+      "title": "Sign in to PyLab",
+      "lead": "We email you a 6-digit code. No password.",
+      "sendCode": "Email me the code",
+      "or": "or",
+      "passkey": "Sign in with a passkey",
+      "needInvite": "No account yet? You need an invite."
+    },
+    "code": {
+      "title": "Check your email",
+      "lead": "We sent a code to <b>{email}</b>. It works for 10 minutes.",
+      "label": "Six-digit code",
+      "submit": "Sign in",
+      "resend": "Send again",
+      "changeEmail": "Change email",
+      "resent": "A new code is on its way. The old one no longer works.",
+      "wrong": "{left, plural, one {That code is not right. You have # try left.} other {That code is not right. You have # tries left.}}"
+    },
+    "errors": {
+      "INVALID_OTP": "That code is not right.",
+      "OTP_EXPIRED": "This code has expired. Ask for a new one.",
+      "TOO_MANY_ATTEMPTS": "No tries left for this code. Ask for a new one.",
+      "INVITE_ONLY": "PyLab is by invitation only for now. Use the link in your invite, or ask whoever invited you.",
+      "INVITE_INVALID": "This invite has expired or has already been used. Ask for a new one.",
+      "EMAIL_INVALID": "This does not look like an email address, for example name@example.com.",
+      "PASSKEY_FAILED": "The passkey did not work. Try again, or get a code by email.",
+      "TOO_MANY_REQUESTS": "Too many attempts in a short time. Wait a minute and try again.",
+      "GENERIC": "Something went wrong. Try again in a moment."
+    }
+  },
+  "Invite": {
+    "eyebrow": "Invite",
+    "title": "You have an invite to PyLab",
+    "titleFrom": "{name} invited you to PyLab",
+    "lead": "Type your email to create your account: we send you a code to confirm it.",
+    "submit": "Create the account",
+    "expired": {
+      "eyebrow": "Invite expired",
+      "body": "This invite has expired or has already been used. Ask whoever sent it for a new one.",
+      "home": "Back to the home page"
+    },
+    "enter": {
+      "title": "I have an invite",
+      "lead": "Paste the link from your invitation, or just its code.",
+      "label": "Invite link or code",
+      "placeholder": "pylab.app/invite/…",
+      "submit": "Continue",
+      "invalid": "This is not an invite link or code."
+    }
+  },
+  "SessionExpired": {
+    "title": "Your session has expired",
+    "body": "For safety, please sign in again. The code you were writing stays here and is saved as soon as you are back.",
+    "withCode": "Get a code by email",
+    "withPasskey": "Sign in with a passkey"
+  },
+  "Forbidden": {
+    "title": "You do not have access to this page",
+    "body": "This section is for administrators. If you think you should see it, ask whoever invited you.",
+    "back": "Back to Today"
+  },
+  "Admin": {
+    "tabs": {
+      "label": "Admin sections",
+      "users": "Users",
+      "invites": "Invites"
+    },
+    "backToApp": "Back to the app"
+  },
+  "AdminUsers": {
+    "title": "Users",
+    "titleCount": "Users · {count}",
+    "search": "Search by email…",
+    "never": "never",
+    "columns": {
+      "email": "Email",
+      "role": "Role",
+      "where": "Where they are",
+      "lastSeen": "Last seen",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "active",
+      "suspended": "suspended"
+    },
+    "empty": {
+      "title": "Nobody here yet",
+      "body": "People appear here once they sign in with an invite.",
+      "searchTitle": "No match",
+      "searchBody": "Nobody's email or name contains “{query}”."
+    },
+    "roles": {
+      "user": "user: learns",
+      "editor": "editor: reads the item bank",
+      "author": "author: writes and tests items",
+      "admin": "admin: everything"
+    },
+    "actions": {
+      "menu": "Actions for {email}",
+      "role": "Change role",
+      "revoke": "Sign out everywhere",
+      "ban": "Suspend",
+      "unban": "Reactivate"
+    },
+    "dialogs": {
+      "role": {
+        "title": "Change the role of {email}",
+        "body": "The new role applies from their next page.",
+        "confirm": "Change role"
+      },
+      "revoke": {
+        "title": "Sign {email} out everywhere?",
+        "body": "Every open session ends. They can sign in again with a code or a passkey.",
+        "confirm": "Sign out"
+      },
+      "ban": {
+        "title": "Suspend {email}?",
+        "body": "They are signed out and cannot sign in until you reactivate them. Their data stays.",
+        "confirm": "Suspend"
+      },
+      "unban": {
+        "title": "Reactivate {email}?",
+        "body": "They can sign in again.",
+        "confirm": "Reactivate"
+      }
+    },
+    "errors": {
+      "CANNOT_CHANGE_OWN_ROLE": "You cannot change your own role: ask another admin.",
+      "ROOT_ADMIN": "This admin is set in ADMIN_EMAILS: change it there.",
+      "CANNOT_BAN_STAFF": "An admin or an editor cannot be suspended: change the role first.",
+      "generic": "That did not work. Try again."
+    },
+    "cancel": "Cancel"
+  },
+  "AdminInvites": {
+    "title": "Invites",
+    "new": {
+      "eyebrow": "New invite",
+      "email": "Email (optional)",
+      "placeholder": "colleague@example.com",
+      "submit": "Create invite",
+      "emailInvalid": "This does not look like an email address.",
+      "failed": "The invite was not created. Try again."
+    },
+    "rule": "The link works for one sign-up and expires in 14 days.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "columns": {
+      "email": "Email",
+      "created": "Created",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "pending",
+      "used": "used",
+      "expired": "expired",
+      "revoked": "revoked"
+    },
+    "revoke": "Revoke",
+    "empty": {
+      "title": "No invites yet",
+      "body": "Create an invite link and send it to a colleague. Each link works for one sign-up and expires after 14 days.",
+      "submit": "Create the first invite"
+    }
   }
 }

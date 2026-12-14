@@ -6,6 +6,7 @@ export {
   adminAuditRepository,
   type NewAdminAuditRow,
 } from "./repositories/admin-audit.ts";
+export { type AdminUserRow, adminUsersRepository } from "./repositories/admin-users.ts";
 export {
   type AiUsageGroup,
   type AiUsageMonth,
@@ -20,6 +21,7 @@ export { type PurgeResult, retentionRepository } from "./repositories/retention.
 export {
   type ClaimResult,
   INVITE_CODE_LENGTH,
+  type InviteLookup,
   type InviteRow,
   type InviteStatus,
   normalizeEmail,

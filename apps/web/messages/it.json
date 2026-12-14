@@ -2,11 +2,6 @@
   "Metadata": {
     "description": "Impara Python un passo alla volta: una breve sessione al giorno, codice verificato da test veri, un tutor che guida senza dare la soluzione."
   },
-  "Home": {
-    "title": "PyLab",
-    "tagline": "Python, un passo alla volta.",
-    "soon": "Beta privata, su invito. Le prime schermate stanno arrivando."
-  },
   "NotFound": {
     "title": "Pagina non trovata",
     "back": "Torna alla home"
@@ -131,5 +126,198 @@
     "solution": "Soluzione",
     "removed": "tolta",
     "added": "aggiunta"
+  },
+  "Public": {
+    "signIn": "Accedi"
+  },
+  "Landing": {
+    "eyebrow": "Beta su invito",
+    "title": "Impara Python un passo alla volta",
+    "lead": "PyLab ti porta dalle basi alle classi con un percorso guidato, in italiano.",
+    "point1": "Lezioni da 10 minuti, una dopo l'altra",
+    "point2": "Scrivi codice vero e i test ti dicono subito se funziona",
+    "point3": "Un tutor che ti aiuta senza darti la soluzione",
+    "signIn": "Accedi",
+    "haveInvite": "Ho un invito",
+    "inviteOnly": "Per ora si entra solo con un invito.",
+    "code": {
+      "fn": "saluta",
+      "arg": "nome",
+      "template": "f\"Ciao {nome}!\"",
+      "output": "Ciao Ada!"
+    }
+  },
+  "Auth": {
+    "fields": {
+      "email": "Email",
+      "emailPlaceholder": "tu@esempio.it",
+      "emailPlaceholderNew": "nome@esempio.it"
+    },
+    "signIn": {
+      "title": "Accedi a PyLab",
+      "lead": "Ti mandiamo un codice di 6 cifre via email. Niente password.",
+      "sendCode": "Inviami il codice",
+      "or": "oppure",
+      "passkey": "Accedi con passkey",
+      "needInvite": "Non hai un account? Ti serve un invito."
+    },
+    "code": {
+      "title": "Controlla la tua email",
+      "lead": "Abbiamo inviato un codice a <b>{email}</b>. Vale 10 minuti.",
+      "label": "Codice di sei cifre",
+      "submit": "Entra",
+      "resend": "Invia di nuovo",
+      "changeEmail": "Cambia email",
+      "resent": "Ti abbiamo mandato un nuovo codice. Quello di prima non vale più.",
+      "wrong": "{left, plural, one {Codice non valido. Ti resta # tentativo.} other {Codice non valido. Ti restano # tentativi.}}"
+    },
+    "errors": {
+      "INVALID_OTP": "Codice non valido.",
+      "OTP_EXPIRED": "Il codice è scaduto. Chiedine uno nuovo.",
+      "TOO_MANY_ATTEMPTS": "Hai finito i tentativi per questo codice. Chiedine uno nuovo.",
+      "INVITE_ONLY": "Per ora PyLab è solo su invito. Usa il link del tuo invito, o chiedilo a chi ti ha invitato.",
+      "INVITE_INVALID": "Questo invito è scaduto o è già stato usato. Chiedine uno nuovo.",
+      "EMAIL_INVALID": "Non sembra un indirizzo email, per esempio nome@esempio.it.",
+      "PASSKEY_FAILED": "La passkey non ha funzionato. Riprova, o ricevi un codice via email.",
+      "TOO_MANY_REQUESTS": "Troppi tentativi in poco tempo. Aspetta un minuto e riprova.",
+      "GENERIC": "Qualcosa non ha funzionato. Riprova tra un momento."
+    }
+  },
+  "Invite": {
+    "eyebrow": "Invito",
+    "title": "Hai un invito per PyLab",
+    "titleFrom": "{name} ti ha invitato su PyLab",
+    "lead": "Scrivi la tua email per creare l'account: ti mandiamo un codice per confermarla.",
+    "submit": "Crea l'account",
+    "expired": {
+      "eyebrow": "Invito scaduto",
+      "body": "Questo invito è scaduto o è già stato usato. Chiedi un nuovo invito a chi te l'ha mandato.",
+      "home": "Torna alla home"
+    },
+    "enter": {
+      "title": "Ho un invito",
+      "lead": "Incolla il link del tuo invito, o solo il suo codice.",
+      "label": "Link o codice dell'invito",
+      "placeholder": "pylab.app/invite/…",
+      "submit": "Continua",
+      "invalid": "Non è un link o un codice di invito."
+    }
+  },
+  "SessionExpired": {
+    "title": "La sessione è scaduta",
+    "body": "Per sicurezza ti chiediamo di entrare di nuovo. Il codice che stavi scrivendo resta qui e lo salviamo appena rientri.",
+    "withCode": "Ricevi un codice via email",
+    "withPasskey": "Entra con passkey"
+  },
+  "Forbidden": {
+    "title": "Non hai accesso a questa pagina",
+    "body": "Questa sezione è riservata agli amministratori. Se pensi di doverla vedere, chiedilo a chi ti ha invitato.",
+    "back": "Torna a Oggi"
+  },
+  "Admin": {
+    "tabs": {
+      "label": "Sezioni admin",
+      "users": "Utenti",
+      "invites": "Inviti"
+    },
+    "backToApp": "Torna all'app"
+  },
+  "AdminUsers": {
+    "title": "Utenti",
+    "titleCount": "Utenti · {count}",
+    "search": "Cerca per email…",
+    "never": "mai",
+    "columns": {
+      "email": "Email",
+      "role": "Ruolo",
+      "where": "Dove è",
+      "lastSeen": "Ultimo accesso",
+      "status": "Stato",
+      "actions": "Azioni"
+    },
+    "status": {
+      "active": "attivo",
+      "suspended": "sospeso"
+    },
+    "empty": {
+      "title": "Ancora nessuno",
+      "body": "Le persone compaiono qui quando entrano con un invito.",
+      "searchTitle": "Nessun risultato",
+      "searchBody": "Nessuna email o nome contiene “{query}”."
+    },
+    "roles": {
+      "user": "user: studia",
+      "editor": "editor: legge la banca esercizi",
+      "author": "author: scrive e prova gli esercizi",
+      "admin": "admin: tutto"
+    },
+    "actions": {
+      "menu": "Azioni per {email}",
+      "role": "Cambia ruolo",
+      "revoke": "Esci da tutti i dispositivi",
+      "ban": "Sospendi",
+      "unban": "Riattiva"
+    },
+    "dialogs": {
+      "role": {
+        "title": "Cambia il ruolo di {email}",
+        "body": "Il nuovo ruolo vale dalla prossima pagina che apre.",
+        "confirm": "Cambia ruolo"
+      },
+      "revoke": {
+        "title": "Far uscire {email} da tutti i dispositivi?",
+        "body": "Tutte le sessioni aperte si chiudono. Può rientrare con un codice o una passkey.",
+        "confirm": "Fai uscire"
+      },
+      "ban": {
+        "title": "Sospendere {email}?",
+        "body": "Esce subito e non può rientrare finché non lo riattivi. I suoi dati restano.",
+        "confirm": "Sospendi"
+      },
+      "unban": {
+        "title": "Riattivare {email}?",
+        "body": "Potrà entrare di nuovo.",
+        "confirm": "Riattiva"
+      }
+    },
+    "errors": {
+      "CANNOT_CHANGE_OWN_ROLE": "Non puoi cambiare il tuo ruolo: chiedi a un altro admin.",
+      "ROOT_ADMIN": "Questo admin è in ADMIN_EMAILS: si cambia lì.",
+      "CANNOT_BAN_STAFF": "Un admin o un editor non si può sospendere: cambia prima il ruolo.",
+      "generic": "Non ha funzionato. Riprova."
+    },
+    "cancel": "Annulla"
+  },
+  "AdminInvites": {
+    "title": "Inviti",
+    "new": {
+      "eyebrow": "Nuovo invito",
+      "email": "Email (facoltativa)",
+      "placeholder": "collega@esempio.it",
+      "submit": "Crea invito",
+      "emailInvalid": "Non sembra un indirizzo email.",
+      "failed": "L'invito non è stato creato. Riprova."
+    },
+    "rule": "Il link vale per una sola registrazione e scade tra 14 giorni.",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "columns": {
+      "email": "Email",
+      "created": "Creato",
+      "status": "Stato",
+      "actions": "Azioni"
+    },
+    "status": {
+      "active": "in attesa",
+      "used": "usato",
+      "expired": "scaduto",
+      "revoked": "revocato"
+    },
+    "revoke": "Revoca",
+    "empty": {
+      "title": "Nessun invito ancora",
+      "body": "Crea un link di invito e mandalo a un collega. Ogni link vale per una registrazione e scade dopo 14 giorni.",
+      "submit": "Crea il primo invito"
+    }
   }
 }

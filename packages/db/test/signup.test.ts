@@ -51,4 +51,18 @@ describe("invites", () => {
   it("normalizes a pasted code", () => {
     expect(normalizeInviteCode(" k7m2-q9xa ab ")).toBe("K7M2Q9XAAB");
   });
+
+  it("tells the invite page the state of a link and the first name of who sent it", async () => {
+    const live = await signupRepository.createInvite(db, { createdBy: USER_A, expiresAt: later() });
+    const expired = await signupRepository.createInvite(db, { createdBy: null, expiresAt: later(-1000) });
+    expect(await signupRepository.findInvite(db, live.code.toLowerCase())).toEqual({
+      status: "active",
+      inviterName: "Anna",
+    });
+    expect(await signupRepository.findInvite(db, expired.code)).toEqual({ status: "expired", inviterName: null });
+    await signupRepository.claimInvite(db, live.code, "z@example.com");
+    expect(await signupRepository.findInvite(db, live.code)).toMatchObject({ status: "used" });
+    expect(await signupRepository.findInvite(db, "NOTACODE22")).toBeNull();
+    expect(await signupRepository.findInvite(db, "short")).toBeNull();
+  });
 });

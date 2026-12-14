@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { signupInvite } from "../schema/auth.ts";
+import { signupInvite, user } from "../schema/auth.ts";
 
 /** Without 0/O/1/I/L so a code read aloud or typed from a screenshot is not misread. */
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -32,6 +32,12 @@ export type InviteRow = {
 
 export type ClaimResult = "claimed" | "invalid";
 
+/** What the invite page (A4) may say about a link: its state and the first name of who sent it, nothing else. */
+export type InviteLookup = { status: InviteStatus; inviterName: string | null };
+
+const statusOf = (r: { revokedAt: Date | null; usedAt: Date | null; expiresAt: Date }, now: Date): InviteStatus =>
+  r.revokedAt ? "revoked" : r.usedAt ? "used" : r.expiresAt <= now ? "expired" : "active";
+
 /**
  * Who may open a new account (migration 0001): an address an invite was used for. Not user-owned: read by Better Auth's hooks before anyone is signed in
  * and written by the admin page, outside `withUser`.
@@ -43,6 +49,16 @@ export const signupRepository = {
       .select({ id: signupInvite.id })
       .from(signupInvite)
       .where(and(eq(signupInvite.usedByEmail, normalizeEmail(email)), isNotNull(signupInvite.usedAt)))
+      .limit(1);
+    return !!row;
+  },
+
+  /** Whether this address already has an account: it signs in, no invite needed. */
+  hasAccount: async (db: Db, email: string): Promise<boolean> => {
+    const [row] = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, normalizeEmail(email)))
       .limit(1);
     return !!row;
   },
@@ -66,12 +82,36 @@ export const signupRepository = {
       id: r.id,
       code: r.code,
       note: r.note,
-      status: r.revokedAt ? "revoked" : r.usedAt ? "used" : r.expiresAt <= now ? "expired" : "active",
+      status: statusOf(r, now),
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
       usedAt: r.usedAt,
       usedByEmail: r.usedByEmail,
     }));
+  },
+
+  /**
+   * The invite behind a link, for the page that opens it (A4): its state and the name of the admin who made it. Null
+   * for a code that does not exist. Codes are ten characters from a 31-letter alphabet, so a lookup reveals nothing
+   * that can be guessed.
+   */
+  findInvite: async (db: Db, code: string, now = new Date()): Promise<InviteLookup | null> => {
+    const normalized = normalizeInviteCode(code);
+    if (normalized.length !== INVITE_CODE_LENGTH) return null;
+    const [row] = await db
+      .select({
+        revokedAt: signupInvite.revokedAt,
+        usedAt: signupInvite.usedAt,
+        expiresAt: signupInvite.expiresAt,
+        inviterName: user.name,
+      })
+      .from(signupInvite)
+      .leftJoin(user, eq(user.id, signupInvite.createdBy))
+      .where(eq(signupInvite.code, normalized))
+      .limit(1);
+    if (!row) return null;
+    const first = row.inviterName?.trim().split(/\s+/)[0];
+    return { status: statusOf(row, now), inviterName: first || null };
   },
 
   /** Stops an unused invite from working; false when it is not there, was used, or is already revoked. */

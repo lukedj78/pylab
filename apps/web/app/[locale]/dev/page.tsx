@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
+import { SessionExpiredDemo } from "@/components/dev/session-expired-demo";
 import { DesignSystemShowcase } from "@/components/dev/showcase";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -9,5 +10,10 @@ export default async function DevPage({ params }: Props) {
   if (process.env.NODE_ENV === "production") notFound();
   const { locale } = await params;
   setRequestLocale(locale);
-  return <DesignSystemShowcase />;
+  return (
+    <>
+      <DesignSystemShowcase />
+      <SessionExpiredDemo />
+    </>
+  );
 }

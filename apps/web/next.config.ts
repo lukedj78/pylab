@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // The e2e coverage run (pnpm e2e:coverage) maps what the browser ran back to the source files.
   productionBrowserSourceMaps: process.env.E2E_COVERAGE === "1",
-  ...(process.env.E2E_COVERAGE === "1" ? { experimental: { turbopackMinify: false } } : {}),
+  experimental: {
+    // forbidden() and forbidden.tsx: the admin area answers 403 with the access-denied page (X5) to a non-admin.
+    authInterrupts: true,
+    ...(process.env.E2E_COVERAGE === "1" ? { turbopackMinify: false } : {}),
+  },
   // Workspace packages ship TypeScript sources (exports point at src/*.ts).
   transpilePackages: [
     "@pylab/agent-kit",

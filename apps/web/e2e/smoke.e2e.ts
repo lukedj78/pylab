@@ -1,32 +1,15 @@
-import { readFile } from "node:fs/promises";
-import { ADMIN_EMAIL, emailOutbox } from "../playwright.config";
+import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
-
-/** The code in the latest email to this address (the app writes each email to the outbox file in these tests). */
-async function latestCode(email: string): Promise<string> {
-  let code = "";
-  await expect
-    .poll(async () => {
-      const lines = (await readFile(emailOutbox, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
-      const last = lines
-        .map((l) => JSON.parse(l) as { to: string; text: string })
-        .filter((m) => m.to === email)
-        .at(-1);
-      code = last?.text.match(/^(\d{6})$/m)?.[1] ?? "";
-      return code;
-    })
-    .toMatch(/^\d{6}$/);
-  return code;
-}
+import { latestCode } from "./outbox";
 
 test.describe("the scaffold", () => {
-  test("serves the placeholder home in English and Italian", async ({ page }) => {
+  test("serves the beta landing in English and Italian", async ({ page }) => {
     await page.goto("/en");
-    await expect(page.getByRole("heading", { name: "PyLab" })).toBeVisible();
-    await expect(page.getByText("Python, one step at a time.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Learn Python one step at a time" })).toBeVisible();
+    await expect(page.getByText("For now you need an invite to join.")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.goto("/it");
-    await expect(page.getByText("Python, un passo alla volta.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Impara Python un passo alla volta" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "it");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "pylab");
   });
