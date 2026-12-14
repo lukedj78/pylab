@@ -9,6 +9,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   answerExam,
+  DailyLimitError,
   type ExamAnswer,
   getExamOutcome,
   getExamStatus,
@@ -225,7 +226,7 @@ describe("an exam attempt", () => {
     expect(analytics.events.filter((event) => event.event === "exam_passed")).toHaveLength(1);
   });
 
-  it("records nothing when the sandbox itself fails: the hand-in can be tried again", async () => {
+  it("records nothing when the sandbox itself fails, and counts the learner's own crash as a failed hand-in", async () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
@@ -234,7 +235,21 @@ describe("an exam attempt", () => {
     for (const id of [...form.items.read_code, ...form.items.concepts]) {
       await answerExam(anna, answerTo(attemptId, id, true), options(db));
     }
-    const exercise = form.items.write_code[0] as string;
+    const [first, second] = form.items.write_code as string[];
+    if (!first || !second) throw new Error("no exercises");
+    const down = {
+      run: async () => {
+        throw new Error("sandbox unreachable");
+      },
+    };
+    await expect(
+      answerExam(anna, answerTo(attemptId, first, true), { ...options(db), runner: down as never }),
+    ).rejects.toThrow();
+    expect((await examRepository.responses(db, anna.userId, attemptId)).map((row) => row.itemId)).not.toContain(first);
+    await answerExam(anna, answerTo(attemptId, first, true), options(db));
+
+    // os._exit or the memory limit: the harness prints nothing and the runner says "crashed". That is the program's
+    // fault, so it is graded like any failure instead of being retried for ever.
     const crashing = {
       run: async () => ({
         status: "crashed" as const,
@@ -245,13 +260,24 @@ describe("an exam attempt", () => {
         durationMs: 0,
       }),
     };
-    await refused(
-      answerExam(anna, answerTo(attemptId, exercise, true), { db, runner: crashing as never }),
-      "not_reachable",
-    );
-    expect((await examRepository.responses(db, anna.userId, attemptId)).map((row) => row.itemId)).not.toContain(
-      exercise,
-    );
-    await answerExam(anna, answerTo(attemptId, exercise, true), options(db));
+    await answerExam(anna, answerTo(attemptId, second, true), { ...options(db), runner: crashing as never });
+    const stored = (await examRepository.responses(db, anna.userId, attemptId)).find((row) => row.itemId === second);
+    expect(stored?.correct).toBe(false);
+  });
+
+  it("caps exam hand-ins per day on their own counter, apart from practice runs", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    for (const id of [...form.items.read_code, ...form.items.concepts]) {
+      await answerExam(anna, answerTo(attemptId, id, true), options(db));
+    }
+    const [first, second] = form.items.write_code as string[];
+    if (!first || !second) throw new Error("no exercises");
+    const capped = { ...options(db), env: { AI_DAILY_LIMIT_EXAM_RUN: "1" } };
+    await answerExam(anna, answerTo(attemptId, first, true), capped);
+    await expect(answerExam(anna, answerTo(attemptId, second, true), capped)).rejects.toBeInstanceOf(DailyLimitError);
   });
 });

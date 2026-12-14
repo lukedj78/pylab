@@ -1,5 +1,5 @@
 import { type Band, bandSchema, type LearningPath, pathBands, type Skill } from "@pylab/contracts";
-import { EXAM_ITEMS, EXAM_PARTS, type ExamForm, examForm, getExamItem, hasExam, type Item } from "@pylab/curriculum";
+import { EXAM_PARTS, type ExamForm, examForm, getExamItem, hasExam, ITEMS, type Item } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type ExamAttemptRow,
@@ -38,6 +38,7 @@ import {
   statusError,
 } from "./practice.ts";
 import { serverRunner } from "./sandbox.ts";
+import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
 
 /**
  * The level-up exam (US-13, US-14, boards E1–E3): a fixed form of the band's exam, picked when the attempt starts and
@@ -271,15 +272,15 @@ async function openAttempt(learner: Learner, options: ExamOptions) {
   return { attempt: open, rows, state };
 }
 
-const EXAM_ITEM_IDS = new Set(EXAM_ITEMS.map((item) => item.id));
+const PRACTICE_ITEM_IDS = new Set(ITEMS.map((item) => item.id));
 
-/** Practice sessions since a moment: the days with graded practice (exam items left out). */
+/** Practice sessions since a moment: the days with graded practice items (exam and placement runs left out). */
 async function practiceDaysSince(learner: Learner, since: Date, options: ExamOptions) {
   const db = options.db ?? getDb();
   const outcomes = await practiceHistoryRepository.outcomesSince(db, learner.userId, since);
   return new Set(
     outcomes
-      .filter((outcome) => !EXAM_ITEM_IDS.has(outcome.itemId))
+      .filter((outcome) => PRACTICE_ITEM_IDS.has(outcome.itemId))
       .map((outcome) => outcome.at.toISOString().slice(0, 10)),
   ).size;
 }
@@ -458,7 +459,7 @@ export async function answerExam(
   const rows = await examRepository.responses(db, learner.userId, attempt.id);
   const state = stateOf(attempt, rows);
   const current = state.current;
-  if (!current || !current.items.includes(answer.itemId) || state.answered.has(answer.itemId)) {
+  if (!current?.items.includes(answer.itemId) || state.answered.has(answer.itemId)) {
     throw new PracticeError("conflict", "stale answer");
   }
   const item = itemOrThrow(answer.itemId);
@@ -478,15 +479,17 @@ export async function answerExam(
     if (typeof answer.code !== "string" || answer.code.length > 100_000) {
       throw new PracticeError("bad_request", "code too long");
     }
-    // No daily cap here: an attempt asks at most six runs, and the retake rules bound the attempts, so the cap of
-    // practice must never leave an exam unfinishable.
+    // Not the practice cap (it must never leave an exam unfinishable) but a cap of its own: an attempt needs six
+    // runs, and the cap stops a script handing the same item in again and again, alone or in parallel tabs.
+    const quota = await consumeDailyQuota(learner, "exam_run", { ...options, db });
+    if (!quota.allowed) throw new DailyLimitError("exam_run", quota.limit);
+    // When the sandbox itself fails, run() throws: nothing is recorded and the hand-in can be tried again. A
+    // "crashed" result is the learner's own program dying (os._exit, the memory limit): a failed hand-in like any other.
     const runner = options.runner ?? serverRunner();
     const result: RunResult = await runner.run({
       code: answer.code,
       cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
     });
-    // The sandbox itself failed (not the learner's code): nothing is recorded, the hand-in can be tried again.
-    if (result.status === "crashed") throw new PracticeError("not_reachable", "the sandbox failed");
     const results = item.tests.map((test) => ({
       name: test.name,
       passed: result.tests.find((run) => run.name === test.name)?.passed === true,

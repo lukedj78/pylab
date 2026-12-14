@@ -5,7 +5,7 @@ import type { Learner } from "./learner.ts";
 /**
  * Per-person daily caps on what costs money each time a person sets it off: a tutor message (a hint or a traceback
  * explanation, Haiku at low effort), an exercise draft (Haiku, then the reference solution runs in the sandbox) and a
- * run in the server sandbox (placement and exams). Correctness never costs a model call: the tests decide it.
+ * run in the server sandbox (practice and placement; exam hand-ins count apart, as exam_run). Correctness never costs a model call: the tests decide it.
  *
  * The numbers sit above honest use and stop a script or a shared account from running up the bill; the monthly AI
  * budget stays the cap on the whole bill. Each cap can be changed per environment with AI_DAILY_LIMIT_<KIND>
@@ -17,6 +17,8 @@ export const DAILY_LIMITS = {
   tutor_message_free: 10,
   exercise_draft: 20,
   server_run: 200,
+  /** Exam hand-ins: kept apart from practice so practice can never leave an exam unfinishable; an attempt needs six. */
+  exam_run: 40,
 } as const;
 
 export type UsageKind = keyof typeof DAILY_LIMITS;
