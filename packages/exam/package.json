@@ -1,0 +1,17 @@
+{
+  "name": "@pylab/exam",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the level-up exam's fixed rules as pure functions: thresholds per band, partial promotion, retake, versions",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/contracts": "workspace:*"
+  }
+}

@@ -14,7 +14,16 @@ import { defineConfig } from "vitest/config";
  * agent code have a lower one. The "useful" level to aim for: level logic 95/85, services 90/80, db 85/75, web lib and
  * agent 60/50 (lines/branches).
  */
-const critical = ["assessment", "learner-model", "progress-policy", "progress-signs", "paths", "review", "feedback"];
+const critical = [
+  "assessment",
+  "exam",
+  "learner-model",
+  "progress-policy",
+  "progress-signs",
+  "paths",
+  "review",
+  "feedback",
+];
 const floor = { lines: 90, statements: 90, functions: 90, branches: 80 };
 const services = { lines: 85, statements: 85, branches: 70 };
 const db = { lines: 80, statements: 80, branches: 65 };

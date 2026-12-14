@@ -25,9 +25,13 @@
       "purpose": "the adaptive placement engine (IRT, one estimate per skill), the 10–90 scale and the placement run as a pure function of its answers; no database, no model",
       "may_depend_on": ["contracts"]
     },
+    "packages/exam": {
+      "purpose": "the level-up exam's fixed rules as pure functions: thresholds per band, partial promotion, retake after days and sessions, unseen versions; no database, no model",
+      "may_depend_on": ["contracts"]
+    },
     "packages/progress-policy": {
       "purpose": "what to do today: next lesson, review mix, weekly goal and streak weeks, exam readiness; rules in code, no model, no database",
-      "may_depend_on": ["contracts", "curriculum", "paths", "learner-model"]
+      "may_depend_on": ["contracts", "curriculum", "paths", "learner-model", "exam"]
     },
     "packages/feedback": {
       "purpose": "a run's outcome in plain words: the one-sentence verdict and the static explanations of the common Python errors; pure, no model",
