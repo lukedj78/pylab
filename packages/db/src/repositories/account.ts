@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { type Db, withUser } from "../client.ts";
-import { adminAudit, passkey, session, user } from "../schema/auth.ts";
+import { adminAudit, passkey, session, signupInvite, user, verification } from "../schema/auth.ts";
 
 /**
  * Every table that holds one person's data, by its `user_id` column (row-level security on each). Kept in step with
@@ -114,12 +114,26 @@ export const accountRepository = {
 
   /**
    * GDPR art. 17: deletes the person. Every table with their data references "user" with ON DELETE CASCADE, so one
-   * delete removes the sessions, passkeys and all of USER_DATA_TABLES in the same statement. What stays: the AI spend
-   * ledger (no user id, no content) and the admin record, whose ids to the person become null. Returns false when there was no such user.
+   * delete removes the sessions, passkeys, sign-in accounts and all of USER_DATA_TABLES in the same statement. The
+   * address is also taken out of what is not tied to the user id: the sign-in codes waiting for it (Better Auth's
+   * `verification`, "<type>-otp-<email>") and the invite it used (used_by_email; the invite stays used, so it does not
+   * open a new account). What stays: the AI spend ledger (no user id, no content) and the admin record, whose ids to the
+   * person become null. One transaction. Returns false when there was no such user.
    */
   deleteUser: async (db: Db, userId: string): Promise<boolean> => {
     if (!userId) throw new Error("deleteUser: userId is required");
-    const removed = await db.delete(user).where(eq(user.id, userId)).returning({ id: user.id });
-    return removed.length > 0;
+    return db.transaction(async (tx) => {
+      const removed = await tx.delete(user).where(eq(user.id, userId)).returning({ email: user.email });
+      const email = removed[0]?.email;
+      if (!email) return false;
+      const address = email.trim().toLowerCase();
+      const addresses = [...new Set([email, address])];
+      const codes = ["sign-in", "email-verification", "forget-password", "change-email"].flatMap((type) =>
+        addresses.map((value) => `${type}-otp-${value}`),
+      );
+      await tx.delete(verification).where(inArray(verification.identifier, [...codes, ...addresses]));
+      await tx.update(signupInvite).set({ usedByEmail: null }).where(inArray(signupInvite.usedByEmail, addresses));
+      return true;
+    });
   },
 };

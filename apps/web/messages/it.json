@@ -932,6 +932,28 @@
       "later": "Più tardi",
       "create": "Crea la passkey",
       "failed": "La passkey non è stata creata. Riprova, oppure scegli Più tardi."
+    },
+    "data": {
+      "heading": "I tuoi dati",
+      "export": "Esporta i miei dati",
+      "exported": "I tuoi dati sono scaricati: un file JSON con i progressi, il tuo codice e le stime.",
+      "exportFailed": "L'export non è riuscito. Riprova.",
+      "delete": "Elimina l'account",
+      "deleteTitle": "Eliminare l'account?",
+      "deleteBody": "Cancelliamo profilo, progressi, codice inviato e passkey. Non si può annullare. Ti consigliamo di esportare prima i tuoi dati.",
+      "deleteWord": "ELIMINA",
+      "deleteLabel": "Scrivi {word} per confermare",
+      "deleteConfirm": "Elimina definitivamente",
+      "cancel": "Annulla",
+      "deletedTitle": "Account eliminato",
+      "deletedBody": "Profilo, progressi, codice e passkey sono stati cancellati. Grazie per aver imparato con PyLab.",
+      "deletedHome": "Vai alla home",
+      "errors": {
+        "mismatch": "Scrivi la parola esattamente come indicata.",
+        "forbidden": "Non mentre vedi l'app come un'altra persona.",
+        "session": "La sessione è scaduta: accedi di nuovo per eliminare l'account.",
+        "failed": "L'account non è stato eliminato. Riprova tra poco."
+      }
     }
   }
 }

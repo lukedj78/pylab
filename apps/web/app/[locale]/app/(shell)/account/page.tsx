@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { AccountRow, AccountRows, AccountSection } from "@/components/account/account-section";
+import { DataActions } from "@/components/account/data-actions";
 import { PasskeyList } from "@/components/account/passkey-list";
 import { LanguageSwitch, ThemeSwitch } from "@/components/account/preference-switches";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ type Props = { params: Promise<{ locale: string }> };
 
 /**
  * The account (board F1, `/app/account`): who is signed in, the interface's language and theme, the passkeys, and the
- * beta access. In the invite-only beta access is free and whole (PRD Decisions 3): no price, plan or checkout appears
+ * beta access, and the person's data (export and deletion, F2). In the invite-only beta access is free and whole (PRD Decisions 3): no price, plan or checkout appears
  * here, and with billing on the subscription screens are their own issue, not this page.
  */
 export default async function AccountPage({ params }: Props) {
@@ -83,6 +84,10 @@ export default async function AccountPage({ params }: Props) {
           <p className="m-0 text-sm leading-body text-muted-foreground">{t("beta.body")}</p>
         </AccountSection>
       )}
+
+      <AccountSection id="data" title={t("data.heading")}>
+        {readOnly ? <p className="m-0 text-sm text-muted-foreground">{t("data.errors.forbidden")}</p> : <DataActions />}
+      </AccountSection>
     </main>
   );
 }

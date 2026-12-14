@@ -10,7 +10,7 @@ test("the account page: profile, language, theme and free beta access, no paymen
   const email = freshEmail("account");
   await signUpWithInvite(page, "en", email);
 
-  await page.getByRole("button", { name: say("en", "App.account") }).click();
+  await page.getByRole("button", { name: say("en", "App.account"), exact: true }).click();
   await page.getByRole("menuitem", { name: say("en", "App.account") }).click();
   await expect(page).toHaveURL(/\/en\/app\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: say("en", "Account.title") })).toBeVisible();
@@ -20,7 +20,7 @@ test("the account page: profile, language, theme and free beta access, no paymen
 
   // Nothing about paying: no such words on the page, no link to a payment page (avatar menu open too), no such route.
   await expect(page.locator("body")).not.toContainText(/\b(price|pricing|checkout|subscription|plans?|billing)\b/i);
-  await page.getByRole("button", { name: say("en", "App.account") }).click();
+  await page.getByRole("button", { name: say("en", "App.account"), exact: true }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(
     page.locator('a[href*="pricing"], a[href*="checkout"], a[href*="billing"], a[href*="subscri"]'),

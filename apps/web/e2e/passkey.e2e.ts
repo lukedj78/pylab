@@ -71,7 +71,7 @@ test("make a passkey from the offer and the account page, sign in with it, remov
   await expect(rows).toHaveCount(2);
 
   // Signed out, back in with the passkey alone.
-  await page.getByRole("button", { name: say("en", "App.account") }).click();
+  await page.getByRole("button", { name: say("en", "App.account"), exact: true }).click();
   await page.getByRole("menuitem", { name: say("en", "App.signOut") }).click();
   await page.waitForURL(/\/en$/);
   await page.goto("/en/sign-in?next=%2Fen%2Fapp%2Faccount");

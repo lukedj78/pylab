@@ -932,6 +932,28 @@
       "later": "Later",
       "create": "Create the passkey",
       "failed": "The passkey was not made. Try again, or choose Later."
+    },
+    "data": {
+      "heading": "Your data",
+      "export": "Export my data",
+      "exported": "Your data is downloaded: a JSON file with your progress, your code and your estimates.",
+      "exportFailed": "The export did not work. Try again.",
+      "delete": "Delete the account",
+      "deleteTitle": "Delete the account?",
+      "deleteBody": "We delete your profile, progress, submitted code and passkeys. This cannot be undone. We suggest exporting your data first.",
+      "deleteWord": "DELETE",
+      "deleteLabel": "Type {word} to confirm",
+      "deleteConfirm": "Delete for good",
+      "cancel": "Cancel",
+      "deletedTitle": "Account deleted",
+      "deletedBody": "Your profile, progress, code and passkeys are gone. Thank you for learning with PyLab.",
+      "deletedHome": "Go to the home page",
+      "errors": {
+        "mismatch": "Type the word exactly as shown.",
+        "forbidden": "Not while seeing the app as someone else.",
+        "session": "Your session has ended: sign in again to delete the account.",
+        "failed": "The account was not deleted. Try again in a moment."
+      }
     }
   }
 }
