@@ -1,0 +1,146 @@
+# PyLab — PRD
+
+Fonte: `PROJECT.md` e l'handoff tecnico di Fluently del 14 dicembre 2026. Il codice, i nomi e i commenti sono in inglese; i testi visibili passano da next-intl in inglese e italiano.
+
+## Problem
+
+Chi impara Python da solo non sa a che livello è, non sa cosa studiare dopo e riceve correzioni o troppo tardi (corsi video) o senza spiegazione (judge online) o con la soluzione già pronta (chatbot). Manca un percorso che misuri, guidi e corregga in modo oggettivo, in italiano.
+
+## Solution overview
+
+Un'app web Next.js 16 in un monorepo (template di Fluently) con:
+
+1. **Scala di competenza Python** a cinque bande sulla scala interna 10–90:
+   - P1 Fondamenti (10–25): variabili, tipi, condizioni, cicli.
+   - P2 Base (26–42): funzioni, liste, dizionari, stringhe, file.
+   - P3 Intermedio (43–58): comprehension, eccezioni, moduli, classi, test.
+   - P4 Avanzato (59–75): generatori, decoratori, typing, context manager, async di base.
+   - P5 Esperto (76–90): concorrenza, packaging, prestazioni, metaprogrammazione.
+   Ogni banda è scritta come obiettivi "so fare" verificabili nel pacchetto `curriculum`. I confini numerici sono una proposta da tarare.
+2. **Quattro abilità misurate**: leggere codice (prevedere l'output), scrivere codice (esercizi con test), debug (trovare e correggere un bug), concetti (quiz).
+3. **Test d'ingresso adattivo** gratuito e ripetibile (motore IRT di Fluently, 6–10 item per abilità, circa 20 minuti).
+4. **Percorsi** P1→P2, P2→P3, … assegnati dal test, con sessione quotidiana di 10–15 minuti scelta da `progress-policy`, ripasso FSRS e gamification leggera (obiettivo settimanale, traguardi).
+5. **Sandbox a due livelli** dietro una porta (`packages/sandbox`): Pyodide nel browser per la pratica, sandbox server a rete chiusa con limiti di tempo e memoria per test d'ingresso ed esami (i test nascosti non vanno mai nel browser).
+6. **Agenti**: tutor (suggerimenti graduati, mai la soluzione), exercise (bozze di esercizi sempre verificate eseguendo la soluzione di riferimento), assessor (solo parti aperte: leggibilità e struttura nel progetto finale), progress (regole in codice, nessun modello).
+7. **Esami di passaggio** con regole fisse scritte prima, funzioni pure, test nascosti.
+8. **Abbonamenti** dietro la porta `billing`, nascosti in beta: ogni invitato è abbonato gratis (vedi Decisions).
+9. **Admin**: utenti, inviti, item bank in sola lettura per `editor`, console dei test per `author`, spesa AI.
+
+## User stories
+
+### Accesso
+- Come nuovo utente voglio registrarmi con un codice via email, senza password, così inizio in un minuto.
+- Come utente voglio accedere con una passkey, così non devo ricordare niente.
+- Come admin voglio invitare chi entra in beta, così controllo chi entra e quanto costa.
+
+### Test d'ingresso
+- Come principiante voglio un test che si adatti alle mie risposte, così non perdo tempo su domande troppo facili o impossibili.
+- Come utente voglio vedere un livello complessivo e uno per abilità, presentati come stima, così so dove sono forte e dove no.
+- Come utente voglio poter ripetere il test, così misuro i progressi.
+
+### Pratica quotidiana
+- Come studente voglio una sessione di 10–15 minuti già scelta per me, così so cosa fare oggi.
+- Come studente voglio scrivere codice in un editor e vedere subito quali test passano e quali no, così capisco cosa sbaglio.
+- Come studente voglio che un traceback mi venga spiegato nella mia lingua, così imparo dall'errore.
+- Come studente voglio suggerimenti graduati (prima un indizio, poi un indizio più forte), mai la soluzione intera, così il lavoro resta mio.
+- Come studente voglio ripassare concetti e snippet al momento giusto, così non li dimentico.
+- Come studente voglio un riepilogo degli errori a fine sessione, così vedo cosa migliorare.
+
+### Esami
+- Come studente voglio sapere quando sono pronto per l'esame, così non lo tento troppo presto.
+- Come studente voglio un esame con regole chiare e fisse, così il livello che ottengo vale qualcosa.
+- Come studente non promosso voglio sapere cosa mi manca, così il percorso si aggiorna su quello.
+
+### Contenuti e admin
+- Come author voglio scrivere esercizi con test nascosti e vedere la soluzione di riferimento eseguita contro i test, così pubblico solo item corretti.
+- Come admin voglio vedere la spesa AI per giorno e per funzione, così resto nel budget.
+
+### Account
+- Come utente voglio esportare i miei dati e cancellare l'account, così controllo cosa resta.
+- Come utente voglio disdire con un clic, mantenendo l'accesso fino alla fine del periodo pagato.
+
+## Tipi di item
+
+| Tipo | Abilità | Correzione |
+|---|---|---|
+| Scelta multipla | Concetti | Chiusa |
+| "Cosa stampa questo codice" | Leggere codice | Chiusa |
+| Completamento di una riga | Scrivere codice | Test |
+| Esercizio con test nascosti | Scrivere codice | Test (giusto solo se tutti verdi) |
+| Bug da trovare e correggere | Debug | Test |
+
+Ogni item ha id permanente, livello, obiettivo, testo in inglese e italiano, codice unico, soluzione di riferimento e test. Un item riscritto prende un id nuovo. Chi fa il test non vede mai gli item: messaggi, commit e PR riportano solo numeri.
+
+## Regole dell'esame
+
+- Leggere codice e concetti: promosso con almeno il 65% giusto sugli item del livello.
+- Scrivere codice: 3–4 esercizi del livello con test nascosti; promosso se passano tutti i test in almeno N esercizi su M (N/M da fissare per banda) entro i limiti di esecuzione.
+- Debug: 2 bug da correggere, verificati dai test.
+- P4 e P5: un piccolo progetto finale valutato dai test più una rubrica dell'assessor su leggibilità e struttura (due run, un terzo se discordano).
+- Servono tutte le abilità. Una promozione parziale vale 30 giorni; il nuovo tentativo si apre dopo 7 giorni e 5 sessioni sugli obiettivi mancati, e ripete solo le abilità non superate.
+- Tre versioni per esame, si sceglie una non ancora vista.
+- Il codice dell'esame si scrive nell'editor dell'app, senza incolla dall'esterno.
+
+## Tabella di autorità degli agenti
+
+| Azione | Livello |
+|---|---|
+| Spiegare un concetto o un traceback in pratica | Da solo |
+| Dare un suggerimento graduato in pratica | Da solo |
+| Generare una bozza di esercizio (verificata dai test prima dell'uso) | Da solo |
+| Pianificare la prossima sessione | Da solo (regole in codice) |
+| Mostrare la soluzione completa di un esercizio di pratica | Chiedi prima ("Vuoi vedere la soluzione? L'esercizio non conterà come risolto.") |
+| Cambiare percorso | Chiedi prima |
+| Attivare, cambiare o disdire un abbonamento | Chiedi prima |
+| Rispondere a un item del test d'ingresso o dell'esame | Mai |
+| Consegnare un esame | Mai |
+| Leggere i test nascosti | Mai |
+
+Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
+
+## Costi AI
+
+- La correttezza del codice la decidono i test, mai un modello.
+- `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet.
+- Tetti giornalieri per persona: messaggi al tutor, esecuzioni in sandbox server; budget mensile con avviso all'80%.
+- Una riga `[ai-spend]` per chiamata e pagina `/app/admin/spend`.
+
+## Measurement
+
+- Evento di attivazione: prima sessione completata dopo il test d'ingresso.
+- Obiettivo D7: 40% degli attivati con almeno 3 sessioni; D30: 20% con almeno 10 sessioni.
+- Eventi: `placement_completed`, `session_completed`, `exercise_submitted` (esito), `hint_requested`, `exam_started`, `exam_passed`.
+
+## Non-goals
+
+- Voce in tempo reale nell'MVP.
+- Generazione di item a runtime per test ed esami.
+- Certificazioni ufficiali: il livello è una stima.
+- Classi, organizzazioni, linguaggi diversi da Python.
+- Stripe live finché non si apre a utenti esterni.
+
+## Technical constraints
+
+- Monorepo turborepo + pnpm, una app `apps/web` (Next.js 16, React 19, App Router), Node 24, TypeScript, Biome, Vitest, Playwright; confini tra pacchetti imposti da `boundaries.json` in CI.
+- Pacchetti di logica puri (niente database né modelli); `services` è l'unica porta del dominio.
+- Neon in regione UE (Francoforte) con branch dev separato; Drizzle; RLS con `withUser`; migrazioni solo additive; test su PGlite. Tabelle nuove: `code_submissions`, eventualmente `learner_snippets`.
+- Better Auth senza password, plugin admin, registrazione solo su invito, `ADMIN_EMAILS`; ruolo nuovo `author`.
+- Agente eve dentro `apps/web/agent`, `defaultTools: false`, un file per tool.
+- UI composta solo dal registry `@ui-agent` (ui-sdk); componenti nuovi nel kit: editor di codice (CodeMirror 6), pannello output e test, visualizzatore di traceback, diff con la soluzione.
+- next-intl con inglese (default) e italiano dal primo giorno; lingua dell'interfaccia separata da quella dei contenuti (il codice resta in inglese).
+- Sandbox: test di timeout, memoria, rete chiusa e codice malevolo (`while True`, `import os; os.system`); eval che esegue la soluzione di riferimento di ogni item contro i suoi test a ogni PR.
+- Coverage e CI con le stesse soglie di Fluently; deploy su Vercel in fra1 con runbook e smoke test.
+
+## Decisions (14 dicembre 2026)
+
+1. **Beta su invito.** La prima versione è per Luca e qualche collega invitato; registrazione solo su invito (`SIGNUP_MODE=invite`, `ADMIN_EMAILS`). Stripe live, piano Vercel Pro e rilettura legale restano fuori finché non si apre al pubblico.
+2. **Sandbox server: sandbox di Vercel/eve** in fra1, rete deny-all, dietro la porta `packages/sandbox`. Limiti iniziali: 5 secondi e 128 MB per esecuzione, da tarare.
+3. **Prezzi nascosti.** Nessuna pagina di prezzi, checkout o abbonamento visibile in beta. Chi si registra con un invito riceve subito un diritto gratuito ("beta") che sblocca tutto; il pacchetto `billing` resta nel codice con `PAYMENTS_PROVIDER=none` e la UI di abbonamento dietro un flag spento. I prezzi si decidono quando si apre al pubblico.
+4. **Bande e soglie d'esame** come proposte sopra (P1 10–25, P2 26–42, P3 43–58, P4 59–75, P5 76–90; scrittura 3 esercizi su 4 in P1–P3, 2 su 3 più progetto finale in P4–P5), da tarare con i primi dati.
+5. **Repository GitHub privato `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy.
+
+## Open questions
+
+- Limiti definitivi della sandbox (tempo, memoria, esecuzioni al giorno per persona).
+- Taratura delle bande e delle soglie d'esame dopo i primi utenti.
+- Prezzi e piani quando si apre al pubblico.

@@ -1,0 +1,100 @@
+{
+  "project_slug": "pylab",
+  "project_name": "PyLab",
+  "created_at": "2026-12-14T08:35:46Z",
+  "updated_at": "2026-12-14T08:46:29Z",
+  "phase": "prd_drafted",
+  "contract_version": 1,
+  "stack": {
+    "framework": null,
+    "ui": null,
+    "auth": null,
+    "db": null,
+    "payments": null,
+    "deploy": null
+  },
+  "history": [
+    {
+      "skill": "dev-flow",
+      "action": "inventory",
+      "inputs": {
+        "searched": [
+          "handoff tecnico Fluently (lukedj78/fluently main, 12 dic 2026)",
+          "repo lukedj78/ui-agent",
+          "~/my-skills (dev-flow)",
+          "~/projects (nomi delle cartelle)"
+        ],
+        "not_covered": [
+          "inventory.py scan: ~/projects non collegato a questa sessione"
+        ]
+      },
+      "outputs": {
+        "verdict": "adapts"
+      },
+      "phase_after": "empty",
+      "ran_at": "2026-12-14T08:41:49Z"
+    },
+    {
+      "skill": "prd-from-idea",
+      "ran_at": "2026-12-14T08:41:52Z",
+      "inputs": {
+        "source": "handoff tecnico Fluently 2026-12-14"
+      },
+      "outputs": [
+        "PROJECT.md",
+        "PRD.md"
+      ],
+      "phase_before": "empty",
+      "phase_after": "prd_drafted"
+    },
+    {
+      "skill": "prd-from-idea",
+      "ran_at": "2026-12-14T08:46:16Z",
+      "inputs": {
+        "decisions": "beta su invito, sandbox Vercel, prezzi nascosti, soglie proposte, repo GitHub"
+      },
+      "outputs": [
+        "PRD.md"
+      ],
+      "phase_before": "prd_drafted",
+      "phase_after": null
+    }
+  ],
+  "meta_digest": {
+    "sha256": "0ee790c5c6f7dec2",
+    "checked_phase": "prd_drafted"
+  },
+  "inventory": {
+    "verdict": "adapts",
+    "summary": "Si parte dal template di Fluently: monorepo, auth, db, agent-kit, billing, CI e deploy si riusano; nuovi il pacchetto sandbox, la scala P1-P5, gli item di codice e i componenti editor/output nel kit ui-agent.",
+    "searched": [
+      "handoff tecnico Fluently (lukedj78/fluently main, 12 dic 2026)",
+      "repo lukedj78/ui-agent",
+      "~/my-skills (dev-flow)",
+      "~/projects (nomi delle cartelle)"
+    ],
+    "not_covered": [
+      "inventory.py scan: ~/projects non collegato a questa sessione"
+    ],
+    "reason": "",
+    "ran_at": "2026-12-14T08:41:49Z"
+  },
+  "artifacts": {
+    ".workflow/PROJECT.md": {
+      "sha256": "01fd162c981e83970eb8f80f18607b1026caa63da5ee8cbe458e9b3b7aed3afd",
+      "produced_by": "prd-from-idea",
+      "produced_at": "2026-12-14T08:41:52Z"
+    },
+    ".workflow/PRD.md": {
+      "sha256": "b5b1e4d3a65994c50f8001c75661bbbed071791908ca0649eb93e7373f52255e",
+      "produced_by": "prd-from-idea",
+      "produced_at": "2026-12-14T08:46:29Z",
+      "derived_from": [
+        {
+          "path": ".workflow/PROJECT.md",
+          "sha256": "01fd162c981e83970eb8f80f18607b1026caa63da5ee8cbe458e9b3b7aed3afd"
+        }
+      ]
+    }
+  }
+}
