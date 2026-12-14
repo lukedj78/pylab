@@ -3,8 +3,8 @@
 // A line counts as covered when either run executed it. The e2e report lists every line of code with its count; the
 // unit report is by statement, so a line is run in a unit test when the innermost statement around it ran. The lines
 // measured are the ones a statement starts on (as vitest counts them), for both runs: an e2e line outside them is ignored. Prints the lines covered per area and for the total, and fails
-// when the total is under the floor (`--min 80`, the default). Same files as vitest.config.ts measures.
-//   node scripts/coverage-merge.mjs [--min 80] [--json coverage/merged-summary.json]
+// when the total is under the floor (`--min 80`, the default) or when the e2e tests alone are under theirs (`--min-e2e`, off by default). Same files as vitest.config.ts measures.
+//   node scripts/coverage-merge.mjs [--min 80] [--min-e2e 60] [--json coverage/merged-summary.json]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const min = Number(option("--min", "80"));
+const minE2e = Number(option("--min-e2e", "0"));
 const summaryFile = option("--json", "");
 
 const inputs = [
@@ -146,7 +147,7 @@ if (stepSummary) {
       ...rows.map(([name, { total: t, covered: c }]) => `| ${name} | ${pct(c, t).toFixed(1)}% | ${c}/${t} |`),
       `| **total** | **${totalPct.toFixed(1)}%** (floor ${min}%) | ${covered}/${total} |`,
       `| unit tests alone | ${pct(coveredByUnit, total).toFixed(1)}% | ${coveredByUnit}/${total} |`,
-      `| e2e tests alone | ${pct(coveredByE2e, total).toFixed(1)}% | ${coveredByE2e}/${total} |`,
+      `| e2e tests alone | ${pct(coveredByE2e, total).toFixed(1)}%${minE2e ? ` (floor ${minE2e}%)` : ""} | ${coveredByE2e}/${total} |`,
       "",
     ].join("\n"),
   );
@@ -160,6 +161,11 @@ if (summaryFile) {
   );
 }
 
+const e2ePct = pct(coveredByE2e, total);
+if (e2ePct < minE2e) {
+  console.error(`E2e line coverage ${e2ePct.toFixed(1)}% is under the ${minE2e}% floor.`);
+  process.exitCode = 1;
+}
 if (totalPct < min) {
   console.error(`Line coverage ${totalPct.toFixed(1)}% is under the ${min}% floor.`);
   process.exit(1);

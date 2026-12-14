@@ -116,4 +116,10 @@ La CI gira su un solo runner (il Mac di Luca), quindi i job si mettono in coda. 
 - **Pull request** (veloce): lint, controllo dei confini, agente su modello finto, e `turbo typecheck test --affected`, cioè typecheck e test unitari solo dei pacchetti toccati dalla PR e di quelli che ne dipendono. Una nuova push alla PR annulla il run precedente.
 - **Push su `main`** (un merge): la suite completa, cioè typecheck di tutto, `items:eval` (le soluzioni di riferimento su Pyodide e sul server), coverage con soglie, e2e con coverage unita. I run su `main` non si annullano a vicenda, così un `main` rosso non viene nascosto dal merge successivo.
 
+Soglie di coverage (righe), tutte su `main`:
+
+- unit, per pacchetto (`vitest.config.ts`): logica di livello 90 (branch 80), services 85/70, db 80/65, lib e agent di `apps/web` 45/40;
+- unit + e2e uniti (`scripts/coverage-merge.mjs --min 80`): totale almeno 80%, misurato a 92,5%;
+- e2e da soli (`--min-e2e 60`): almeno 60%, misurato a 64,2% (14 dicembre 2026). Si alzano quando i valori reali salgono, mai per far passare un calo.
+
 Regola: se `main` diventa rosso, si sistema subito, prima di unire altro. Per ridurre i run completi si raggruppano più PR e si unisce a ondate.
