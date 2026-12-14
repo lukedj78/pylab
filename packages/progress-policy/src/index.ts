@@ -59,9 +59,39 @@ export function nextStep(path: LearningPath, lessons: readonly LessonRecord[]): 
   };
 }
 
-/** Rule 4, exam readiness on Today: every step of the path finished. */
+/** How close the learner is to the level-up exam (US-13): the path's "can do" objectives and modules finished. */
+export interface ExamReadiness {
+  /** An objective is covered once every step of the path that teaches it is finished. */
+  readonly objectives: { readonly covered: number; readonly total: number };
+  readonly modules: { readonly done: number; readonly total: number };
+  /** The exam opens: every module of the band finished (and so every objective covered). */
+  readonly ready: boolean;
+}
+
+/**
+ * Rule 4, exam readiness (US-13): computed from the objectives the finished steps cover, and open only when every
+ * module of the band is finished, so nobody sits the exam too early. A path with no lessons yet is never ready.
+ */
+export function examReadiness(path: LearningPath, lessons: readonly LessonRecord[]): ExamReadiness {
+  const completed = new Set(lessons.filter((lesson) => lesson.completedAt).map((lesson) => lesson.lessonId));
+  const map = pathMap(path, completed);
+  const objectives = new Map<string, boolean>();
+  for (const { steps } of map.modules) {
+    for (const { step, status } of steps) {
+      for (const id of step.objectives) objectives.set(id, (objectives.get(id) ?? true) && status === "done");
+    }
+  }
+  const modulesDone = map.modules.filter((entry) => entry.status === "done").length;
+  return {
+    objectives: { covered: [...objectives.values()].filter(Boolean).length, total: objectives.size },
+    modules: { done: modulesDone, total: map.modules.length },
+    ready: map.modules.length > 0 && modulesDone === map.modules.length,
+  };
+}
+
+/** Rule 4 as a yes or no: the exam is open once every module of the band is finished. */
 export function examReady(path: LearningPath, lessons: readonly LessonRecord[]): boolean {
-  return nextStep(path, lessons).kind === "exam";
+  return examReadiness(path, lessons).ready;
 }
 
 // ── Rule 2: the review mix ──────────────────────────────────────────────────────────────────────────────────────

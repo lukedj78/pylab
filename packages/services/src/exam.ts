@@ -24,7 +24,7 @@ import {
   type SkillVerdict,
 } from "@pylab/exam";
 import { pathForBand, pathHasContent } from "@pylab/paths";
-import { examReady } from "@pylab/progress-policy";
+import { type ExamReadiness, examReadiness } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
@@ -352,11 +352,51 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   const intro = introOf(band, target, formOrThrow(band, 1), carried, rules);
   const lessons = await lessonProgressRepository.list(db, learner.userId);
   const records = lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
-  if (!examReady(path, records)) return { kind: "not_ready", band, intro };
+  if (!examReadiness(path, records).ready) return { kind: "not_ready", band, intro };
   if (!retake.open) {
     return { kind: "retake_closed", band, intro, opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing };
   }
   return { kind: "ready", band, intro, retake: past.length > 0 };
+}
+
+/**
+ * The exam card at the end of the path (D1) and on Today once the path is finished (C1), US-13. Its three states are
+ * locked (with the readiness: objectives covered, modules finished), ready (or under way), and the date a new attempt
+ * opens after a failed one. A band whose exam is not written yet, or already earned, says so.
+ */
+export type ExamCard =
+  /** No path yet. */
+  | { readonly kind: "none" }
+  | { readonly kind: "locked"; readonly band: Band; readonly readiness: ExamReadiness }
+  | { readonly kind: "ready"; readonly band: Band; readonly retake: boolean }
+  | { readonly kind: "in_progress"; readonly band: Band }
+  | { readonly kind: "retry"; readonly band: Band; readonly opensOn: Date; readonly sessionsMissing: number }
+  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band }
+  /** Every module finished, but this band's exam is not written yet. */
+  | { readonly kind: "soon"; readonly band: Band };
+
+export async function getExamCard(learner: Learner, options: ExamOptions = {}): Promise<ExamCard> {
+  const db = options.db ?? getDb();
+  const status = await getExamStatus(learner, { ...options, db });
+  if (status.kind === "no_path") return { kind: "none" };
+  if (status.kind === "passed") return { kind: "passed", band: status.band, earned: status.earned };
+  if (status.kind === "in_progress") return { kind: "in_progress", band: status.band };
+  if (status.kind === "ready") return { kind: "ready", band: status.band, retake: status.retake };
+  if (status.kind === "retake_closed") {
+    return { kind: "retry", band: status.band, opensOn: status.opensOn, sessionsMissing: status.sessionsMissing };
+  }
+  const [profile, lessons] = await Promise.all([
+    profileRepository.get(db, learner.userId),
+    lessonProgressRepository.list(db, learner.userId),
+  ]);
+  const path = profile?.currentPath;
+  if (!path) return { kind: "none" };
+  const readiness = examReadiness(
+    path,
+    lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt })),
+  );
+  if (status.kind === "no_exam" && readiness.ready) return { kind: "soon", band: status.band };
+  return { kind: "locked", band: status.band, readiness };
 }
 
 /** "Start the exam" on E1: a new attempt on a version not seen yet, or the open one (a second tab, a double click). */

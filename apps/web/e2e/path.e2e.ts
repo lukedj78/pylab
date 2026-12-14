@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { pathSteps } from "@pylab/paths";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
@@ -9,7 +10,8 @@ import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
  * The Path page (#21, boards D1, D1-empty, D2) on the desktop: before any path the empty state offers the test and
  * "Start from P1"; on P1→P2 with the first lesson done the page shows the modules, the current one open on today's
  * lesson and the exam locked; "Change path" asks first (D2), Cancel changes nothing, Confirm moves to P2→P3, and the
- * lesson done is still done on the way back. Axe on D1-empty, D1 and D2.
+ * lesson done is still done on the way back. With every module done (#28) the exam card opens on D1 and on Today.
+ * Axe on D1-empty, D1 and D2.
  */
 const lang: Lang = "en";
 
@@ -91,6 +93,8 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   const current = page.locator("[data-testid=path-step][aria-current=step]");
   await expect(current).toContainText(say(lang, "Path.todayTag"));
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
+  await expect(page.getByTestId("path-exam-detail")).toHaveText("Opens when you have finished the 3 modules");
+  await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^\d+\/\d+ objectives$/);
   await axe(page);
 
   // D2: Cancel changes nothing.
@@ -120,4 +124,33 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
   await expect(modules.first()).toContainText("1/5 lessons");
   await expect(page.getByTestId("path-step").first()).toContainText(say(lang, "Path.stepStatus.done"));
+});
+
+test("with every module done the exam card opens, on the Path page and on Today", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = freshEmail("path-ready");
+  await signUpWithInvite(page, lang, email);
+  await page.getByRole("button", { name: say(lang, "Today.startP1") }).click();
+  await page.waitForURL(/\/en\/app$/);
+  await finishLessons(
+    email,
+    pathSteps("P1_P2").map((step) => step.id),
+  );
+
+  // Today: the path is finished, the exam card is open and the whole path is a link away.
+  await page.reload();
+  await expect(page.getByTestId("today-exam-card")).toHaveAttribute("data-state", "ready");
+  await page.getByTestId("today-see-path").click();
+  await page.waitForURL(/\/en\/app\/path$/);
+
+  // D1: every module done, every objective covered, the exam open.
+  await expect(page.locator("[data-testid=path-module][data-status=done]")).toHaveCount(3);
+  await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("path-exam-detail")).toHaveText(say(lang, "Path.examReady"));
+  // A done module opens again on its lessons.
+  await page.getByTestId("path-module-toggle").first().click();
+  await expect(page.getByTestId("path-step").first()).toBeVisible();
+  await axe(page);
+  await page.getByTestId("path-exam-open").click();
+  await page.waitForURL(/\/en\/app\/exam$/);
 });

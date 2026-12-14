@@ -2,6 +2,7 @@ import { pathSteps } from "@pylab/paths";
 import { describe, expect, it } from "vitest";
 import {
   dayOf,
+  examReadiness,
   examReady,
   type LessonRecord,
   lessonStepCount,
@@ -211,5 +212,64 @@ describe("longestStreakWeeks", () => {
   });
   it("counts the current week once it has met the goal", () => {
     expect(longestStreakWeeks(new Set(run("2026-12-14", 5)), "2026-12-18")).toBe(1);
+  });
+});
+
+describe("exam readiness (US-13)", () => {
+  const steps = pathSteps("P1_P2");
+  const objectivesOf = (ids: readonly string[]) =>
+    new Set(ids.flatMap((id) => steps.find((step) => step.id === id)?.objectives ?? []));
+
+  it("at the start: nothing covered, the exam locked", () => {
+    const readiness = examReadiness("P1_P2", []);
+    expect(readiness.ready).toBe(false);
+    expect(readiness.objectives.covered).toBe(0);
+    expect(readiness.objectives.total).toBe(objectivesOf(steps.map((step) => step.id)).size);
+    expect(readiness.modules).toEqual({ done: 0, total: 3 });
+  });
+
+  it("covers an objective only when every step that teaches it is finished", () => {
+    const first = steps[0];
+    if (!first) throw new Error("no steps");
+    const readiness = examReadiness("P1_P2", [done(first.id)]);
+    const coveredAlone = first.objectives.filter((id) =>
+      steps.every((step) => step === first || !step.objectives.includes(id)),
+    );
+    expect(readiness.objectives.covered).toBe(coveredAlone.length);
+    expect(readiness.ready).toBe(false);
+  });
+
+  it("a module finished counts, the exam still locked until the last one", () => {
+    const firstModule = steps.filter((step) => step.id.startsWith("p1-m1-"));
+    const readiness = examReadiness(
+      "P1_P2",
+      firstModule.map((step) => done(step.id)),
+    );
+    expect(readiness.modules).toEqual({ done: 1, total: 3 });
+    expect(readiness.ready).toBe(false);
+  });
+
+  it("every module finished: every objective covered and the exam open", () => {
+    const readiness = examReadiness(
+      "P1_P2",
+      steps.map((step) => done(step.id)),
+    );
+    expect(readiness.ready).toBe(true);
+    expect(readiness.objectives.covered).toBe(readiness.objectives.total);
+    expect(readiness.modules).toEqual({ done: 3, total: 3 });
+  });
+
+  it("an unfinished lesson covers nothing", () => {
+    const first = steps[0];
+    if (!first) throw new Error("no steps");
+    expect(examReadiness("P1_P2", [{ lessonId: first.id, step: 3, completedAt: null }]).objectives.covered).toBe(0);
+  });
+
+  it("a path with no lessons yet is never ready", () => {
+    expect(examReadiness("P4_P5", [])).toEqual({
+      objectives: { covered: 0, total: 0 },
+      modules: { done: 0, total: 0 },
+      ready: false,
+    });
   });
 });

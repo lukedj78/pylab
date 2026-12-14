@@ -11,6 +11,7 @@ import {
   answerExam,
   DailyLimitError,
   type ExamAnswer,
+  getExamCard,
   getExamOutcome,
   getExamStatus,
   getExamView,
@@ -98,6 +99,46 @@ describe("the exam's gate", () => {
     await readyLearner(db);
     expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P1", retake: false });
     expect(nextBand("P5")).toBeNull();
+  });
+});
+
+describe("the exam card (D1, C1)", () => {
+  it("is locked with the readiness, then ready, under way, and shows the retry date after a miss", async () => {
+    const db = await database();
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "none" });
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P1_P2" });
+    const locked = await getExamCard(anna, { db });
+    expect(locked).toMatchObject({
+      kind: "locked",
+      band: "P1",
+      readiness: { ready: false, modules: { done: 0, total: 3 } },
+    });
+    if (locked.kind !== "locked") throw new Error(locked.kind);
+    expect(locked.readiness.objectives.covered).toBe(0);
+    expect(locked.readiness.objectives.total).toBeGreaterThan(0);
+    await readyLearner(db);
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "ready", band: "P1", retake: false });
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "in_progress", band: "P1" });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    const debug = new Set(form.items.debug);
+    await sit(db, attemptId, (id) => debug.has(id));
+    const finishedAt = (await examRepository.lastFinished(db, anna.userId))?.finishedAt;
+    const card = await getExamCard(anna, { db });
+    expect(card).toMatchObject({ kind: "retry", band: "P1", sessionsMissing: 5 });
+    if (card.kind !== "retry" || !finishedAt) throw new Error(card.kind);
+    expect(card.opensOn.getTime() - finishedAt.getTime()).toBe(7 * 86_400_000);
+  }, 60_000);
+
+  it("says the exam is coming when the band has none written yet, and the level once earned", async () => {
+    const db = await database();
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P2_P3" });
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P2" });
+    for (const step of pathSteps("P2_P3")) await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "soon", band: "P2" });
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P2" });
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P2", earned: "P2" });
   });
 });
 

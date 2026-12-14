@@ -1,11 +1,11 @@
 import { type Band, type LearningPath, pathBands } from "@pylab/contracts";
 import { isProject, pathMap } from "@pylab/paths";
-import { getPathOverview, getPlacementOutcome, pathChoices } from "@pylab/services";
+import { getExamCard, getPathOverview, getPlacementOutcome, pathChoices } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ChangePathDialog } from "@/components/path/change-path-dialog";
-import { type PathModuleRow, PathModules, StatusRing } from "@/components/path/path-modules";
-import { LinkButton } from "@/components/pylab/link-button";
+import { PathExamCard } from "@/components/path/exam-card";
+import { type PathModuleRow, PathModules } from "@/components/path/path-modules";
 import { StartEmptyActions } from "@/components/today/start-empty-actions";
 import { Card } from "@/components/ui/card";
 import { requireLearner } from "@/lib/session";
@@ -21,7 +21,7 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 
 /**
  * The Path page (board D1, `/app/path`): the level's modules with their status, the current one open on its lessons,
- * and the exam at the end. Linear but visible: any lesson already done opens again. "Change path" asks first (D2).
+ * and the exam at the end with its readiness (#28). Linear but visible: any lesson already done opens again. "Change path" asks first (D2).
  * Before the placement test (or "Start from P1") there is no path yet: D1-empty.
  */
 export default async function PathPage({ params }: Props) {
@@ -55,6 +55,7 @@ export default async function PathPage({ params }: Props) {
     );
   }
 
+  const exam = await getExamCard(learner, { locale });
   const path: LearningPath = overview.path;
   const band: Band = pathBands(path).from;
   const map = pathMap(path, new Set(overview.completed));
@@ -83,7 +84,6 @@ export default async function PathPage({ params }: Props) {
       ready,
     };
   });
-  const examOpen = map.total > 0 && map.current === null;
 
   return (
     <main className="mx-auto flex w-full max-w-[752px] flex-col gap-4 px-(--page-gutter) py-12 max-md:py-6">
@@ -96,22 +96,7 @@ export default async function PathPage({ params }: Props) {
       </div>
       <p className="m-0 mb-2 text-body text-muted-foreground">{t("lead", { topics: t(`topics.${band}`) })}</p>
       <PathModules modules={modules} />
-      <Card size="sm" data-testid="path-exam" data-state={examOpen ? "ready" : "locked"}>
-        <div className="flex flex-wrap items-center gap-4">
-          <StatusRing status={examOpen ? "current" : "upcoming"} square />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h2 className="m-0 font-heading text-base">{t("exam", { band })}</h2>
-            <span className="text-sm text-muted-foreground">
-              {examOpen ? t("examReady") : t("examLocked", { count: map.modules.length })}
-            </span>
-          </div>
-          {examOpen ? (
-            <LinkButton href="/app/exam" variant="brand" data-testid="path-exam-open">
-              {t("examOpen")}
-            </LinkButton>
-          ) : null}
-        </div>
-      </Card>
+      {exam.kind === "none" ? null : <PathExamCard card={exam} />}
     </main>
   );
 }

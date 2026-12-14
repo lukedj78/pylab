@@ -1,0 +1,67 @@
+import type { ExamCard } from "@pylab/services";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { StatusRing } from "@/components/path/path-modules";
+import { LinkButton } from "@/components/pylab/link-button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
+
+/**
+ * The exam at the end of the path (board D1, US-13): locked with how ready the learner is (objectives covered), open
+ * once every module is finished, under way, or the date a new attempt opens after a miss. The rule is
+ * @pylab/progress-policy's `examReadiness`; the retry date is @pylab/exam's.
+ */
+export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "none" }> }) {
+  const t = await getTranslations("Path");
+  const format = await getFormatter();
+  const ring =
+    card.kind === "passed" ? "done" : card.kind === "ready" || card.kind === "in_progress" ? "current" : "upcoming";
+  const detail =
+    card.kind === "locked"
+      ? t("examLocked", { count: card.readiness.modules.total })
+      : card.kind === "ready"
+        ? t("examReady")
+        : card.kind === "in_progress"
+          ? t("examInProgress")
+          : card.kind === "retry"
+            ? t("examRetry", {
+                date: format.dateTime(card.opensOn, { day: "numeric", month: "long" }),
+                sessions: card.sessionsMissing,
+              })
+            : card.kind === "passed"
+              ? t("examPassed", { band: card.earned })
+              : t("examSoon", { band: card.band });
+  return (
+    <Card size="sm" data-testid="path-exam" data-state={card.kind}>
+      <div className="flex flex-wrap items-center gap-4">
+        <StatusRing status={ring} square={ring !== "done"} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="m-0 font-heading text-base">{t("exam", { band: card.band })}</h2>
+          <span className="text-sm text-muted-foreground" data-testid="path-exam-detail">
+            {detail}
+          </span>
+        </div>
+        {card.kind === "locked" ? (
+          <span className="font-mono text-caption text-muted-foreground" data-testid="path-exam-readiness">
+            {t("examObjectives", {
+              covered: card.readiness.objectives.covered,
+              total: card.readiness.objectives.total,
+            })}
+          </span>
+        ) : card.kind === "ready" || card.kind === "in_progress" ? (
+          <LinkButton href="/app/exam" variant="brand" data-testid="path-exam-open">
+            {card.kind === "ready" ? t("examOpen") : t("examResume")}
+          </LinkButton>
+        ) : card.kind === "retry" ? (
+          <Link href="/app/exam/result" className="text-sm text-(--link)">
+            {t("examResult")}
+          </Link>
+        ) : card.kind === "passed" ? (
+          <Badge variant="success" shape="square" className="font-mono">
+            {card.earned}
+          </Badge>
+        ) : null}
+      </div>
+    </Card>
+  );
+}

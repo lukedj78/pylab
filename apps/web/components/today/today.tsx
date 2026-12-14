@@ -1,8 +1,8 @@
 import type { Band } from "@pylab/contracts";
 import { isProject, lessonPages, type ModuleMap, type PathMap, type StepPlace } from "@pylab/paths";
 import type { WeekProgress, WeekSummary } from "@pylab/progress-policy";
-import type { MilestoneView } from "@pylab/services";
-import { getTranslations } from "next-intl/server";
+import type { ExamCard as ExamCardState, MilestoneView } from "@pylab/services";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { MILESTONE_ICON } from "@/components/milestones/milestone-icon";
 import { milestoneParts } from "@/components/milestones/milestone-text";
 import { LinkButton } from "@/components/pylab/link-button";
@@ -154,17 +154,44 @@ export async function ContinueCard({
   );
 }
 
-/** Every step of the level is done: the exam comes next, on E1 (its states on the path arrive with #28). */
-export async function ExamCard({ band }: { band: Band }) {
+/**
+ * Every step of the level is done: the exam card (US-13), open, under way, or with the date a new attempt opens after a
+ * miss. Its rule is @pylab/progress-policy's readiness; the Path page shows the same card (#28).
+ */
+export async function ExamCard({ card }: { card: Exclude<ExamCardState, { kind: "none" | "passed" | "locked" }> }) {
   const t = await getTranslations("Today");
+  const format = await getFormatter();
   return (
-    <Card className="gap-3 p-8 max-md:p-5">
-      <p className={eyebrow}>{t("examEyebrow", { band })}</p>
-      <h2 className="m-0 font-heading text-heading-lg">{t("examTitle")}</h2>
-      <p className="m-0 text-muted-foreground">{t("examSoon")}</p>
-      <LinkButton href="/app/exam" variant="brand" className="w-fit" data-testid="today-exam">
-        {t("examOpen")}
-      </LinkButton>
+    <Card className="gap-3 p-8 max-md:p-5" data-testid="today-exam-card" data-state={card.kind}>
+      <p className={eyebrow}>{t("examEyebrow", { band: card.band })}</p>
+      <h2 className="m-0 font-heading text-heading-lg">
+        {card.kind === "retry"
+          ? t("examRetryTitle")
+          : card.kind === "in_progress"
+            ? t("examInProgressTitle")
+            : card.kind === "soon"
+              ? t("examSoonTitle", { band: card.band })
+              : t("examTitle")}
+      </h2>
+      <p className="m-0 text-muted-foreground">
+        {card.kind === "retry"
+          ? t("examRetry", {
+              date: format.dateTime(card.opensOn, { day: "numeric", month: "long" }),
+              sessions: card.sessionsMissing,
+            })
+          : card.kind === "soon"
+            ? t("examSoonText")
+            : t("examSoon")}
+      </p>
+      {card.kind === "ready" || card.kind === "in_progress" ? (
+        <LinkButton href="/app/exam" variant="brand" className="w-fit" data-testid="today-exam">
+          {card.kind === "in_progress" ? t("examResume") : t("examOpen")}
+        </LinkButton>
+      ) : card.kind === "retry" ? (
+        <Link href="/app/exam/result" className="text-sm text-(--link)" data-testid="today-exam-result">
+          {t("examResult")}
+        </Link>
+      ) : null}
     </Card>
   );
 }
