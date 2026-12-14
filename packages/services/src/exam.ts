@@ -336,7 +336,14 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   if (!path) return { kind: "no_path" };
   const band = pathBands(path).from;
   const target = nextBand(band);
-  if (!target || !hasExam(band)) return { kind: "no_exam", band };
+  if (!target || !hasExam(band)) {
+    // A learner who has just earned this band (the next path is open but its exam is not written) sees the level
+    // earned, not "not ready".
+    if (target && profile?.earnedBand === band) {
+      return { kind: "passed", band, earned: profile.earnedBand };
+    }
+    return { kind: "no_exam", band };
+  }
   if (profile?.earnedBand && bandRank(profile.earnedBand) >= bandRank(target)) {
     return { kind: "passed", band, earned: profile.earnedBand };
   }
