@@ -1,4 +1,4 @@
-import { desc, eq, ilike, max, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, lt, max, or, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { session, user } from "../schema/auth.ts";
 
@@ -57,5 +57,14 @@ export const adminUsersRepository = {
       rows: rows.map((r) => ({ ...r, banned: !!r.banned, lastSeenAt: r.lastSeenAt ? new Date(r.lastSeenAt) : null })),
       total: count?.total ?? 0,
     };
+  },
+
+  /** How many people used a session between `from` (included) and `to` (excluded): the "active users" of a period. */
+  activeCount: async (db: Db, { from, to }: { from: Date; to: Date }): Promise<number> => {
+    const [row] = await db
+      .select({ n: sql<number>`count(distinct ${session.userId})::int` })
+      .from(session)
+      .where(and(gte(session.updatedAt, from), lt(session.updatedAt, to)));
+    return row?.n ?? 0;
   },
 };

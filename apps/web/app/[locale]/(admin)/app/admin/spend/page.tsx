@@ -1,0 +1,150 @@
+import { readBudgetConfig } from "@pylab/agent-kit";
+import { getDb } from "@pylab/db";
+import { aiSpendDashboard } from "@pylab/services";
+import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requirePermission } from "@/lib/access";
+import { AdminTitle } from "../_components/admin-skeleton";
+import { SpendChart } from "./_components/spend-chart";
+
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "AdminSpend" });
+  return { title: t("title") };
+}
+
+const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
+
+/**
+ * I4, AI spend: this month against the monthly budget, today, the cost per active user, the last 7 days and the month by
+ * function, all summed from the `ai_usage` ledger (the same rows as the `[ai-spend]` log lines). Estimates at list
+ * prices, in US dollars as the ledger keeps them. Permission aiSpend:read.
+ */
+export default async function AdminSpendPage({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const actor = await requirePermission(locale, { aiSpend: ["read"] }, "/app/admin/spend");
+  const t = await getTranslations("AdminSpend");
+  const spend = await aiSpendDashboard(actor, { db: getDb(), budget: readBudgetConfig() });
+
+  const money = (usd: number) => {
+    const digits = usd > 0 && usd < 0.01 ? 4 : 2;
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(usd);
+  };
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  const number = new Intl.NumberFormat(locale);
+  const longDay = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" });
+  const weekday = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: "UTC" });
+
+  const { budget } = spend;
+  const task = (name: string) => (["chat", "generate", "assess", "review"].includes(name) ? t(`tasks.${name}`) : name);
+  const empty = spend.monthCalls === 0;
+
+  return (
+    <>
+      <AdminTitle>{t("title")}</AdminTitle>
+
+      {budget.state === "warn" || budget.state === "over" ? (
+        <Alert variant="warning" appearance="soft" live className="mb-4" data-testid="spend-budget-alert">
+          <AlertTitle>{budget.state === "over" ? t("alert.overTitle") : t("alert.warnTitle")}</AlertTitle>
+          <AlertDescription>
+            {t("alert.body", {
+              spent: money(budget.anthropicUsd),
+              limit: money(budget.limitUsd ?? 0),
+              share: percent.format(budget.share ?? 0),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {empty ? (
+        <Card className="border-dashed" data-testid="spend-empty">
+          <Empty>
+            <EmptyHeader>
+              {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
+              <EmptyTitle render={<h2 />}>{t("empty.title")}</EmptyTitle>
+              <EmptyDescription>{t("empty.body")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card data-testid="spend-month" className="gap-1">
+              <p className={eyebrow}>{t("month")}</p>
+              <p className="m-0 text-heading-sm font-bold text-foreground">{money(spend.monthUsd)}</p>
+              <p className="m-0 text-sm text-muted-foreground">
+                {budget.limitUsd
+                  ? t("budget", { limit: money(budget.limitUsd), share: percent.format(budget.share ?? 0) })
+                  : t("noBudget")}
+              </p>
+            </Card>
+            <Card data-testid="spend-today" className="gap-1">
+              <p className={eyebrow}>{t("today")}</p>
+              <p className="m-0 text-heading-sm font-bold text-foreground">{money(spend.todayUsd)}</p>
+              <p className="m-0 text-sm text-muted-foreground">{t("calls", { count: spend.todayCalls })}</p>
+            </Card>
+            <Card data-testid="spend-per-user" className="gap-1">
+              <p className={eyebrow}>{t("perUser")}</p>
+              <p className="m-0 text-heading-sm font-bold text-foreground">
+                {spend.perActiveUserUsd === null ? "—" : money(spend.perActiveUserUsd)}
+              </p>
+              <p className="m-0 text-sm text-muted-foreground">{t("users", { count: spend.activeUsers })}</p>
+            </Card>
+          </div>
+
+          <Card data-testid="spend-days">
+            <p className={eyebrow}>{t("last7")}</p>
+            <SpendChart
+              bars={spend.days.map((d) => ({
+                key: d.day,
+                label: weekday.format(new Date(`${d.day}T00:00:00Z`)),
+                ariaLabel: t("dayLabel", { day: longDay.format(new Date(`${d.day}T00:00:00Z`)), cost: money(d.usd) }),
+                valueText: money(d.usd),
+                usd: d.usd,
+              }))}
+            />
+          </Card>
+
+          <Card className="gap-0 overflow-x-auto p-0">
+            <Table appearance="plain" data-testid="spend-functions">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("columns.function")}</TableHead>
+                  <TableHead>{t("columns.model")}</TableHead>
+                  <TableHead>{t("columns.calls")}</TableHead>
+                  <TableHead>{t("columns.cost")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {spend.functions.map((row) => (
+                  <TableRow key={`${row.task}:${row.model}`} data-testid="spend-function-row">
+                    <TableCell className="text-foreground">{task(row.task)}</TableCell>
+                    <TableCell className="font-mono">{row.model}</TableCell>
+                    <TableCell>{number.format(row.calls)}</TableCell>
+                    <TableCell>{money(row.usd)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+          {spend.unpricedCalls > 0 && (
+            <p className="m-0 text-sm text-muted-foreground">{t("unpriced", { count: spend.unpricedCalls })}</p>
+          )}
+          <p className="m-0 text-sm text-muted-foreground">{t("note")}</p>
+        </div>
+      )}
+    </>
+  );
+}

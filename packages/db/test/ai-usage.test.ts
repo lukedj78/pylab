@@ -78,4 +78,27 @@ describe("AI spend ledger", () => {
     const { rows } = await pg.query("select count(*)::int as n from ai_usage");
     expect(rows).toEqual([{ n: 1 }]);
   });
+
+  it("sums the last days of UTC, every day present, the same rows as the month", async () => {
+    const { db } = await testDatabase();
+    await aiUsageRepository.record(db, call("2026-12-08T23:59:59Z", { costUsd: 1 }));
+    await aiUsageRepository.record(db, call("2026-12-10T00:00:00Z", { costUsd: 0.5 }));
+    await aiUsageRepository.record(db, call("2026-12-10T12:00:00Z", { costUsd: 0.25, provider: "gateway" }));
+    await aiUsageRepository.record(db, call("2026-12-14T08:00:00Z", { costUsd: 2 }));
+    await aiUsageRepository.record(db, call("2026-12-07T23:59:59Z", { costUsd: 9 }));
+    await aiUsageRepository.record(db, call("2026-12-15T00:00:00Z", { costUsd: 9 }));
+
+    const days = await aiUsageRepository.dailyTotals(db, { days: 7, at: new Date("2026-12-14T20:00:00Z") });
+    expect(days.map((d) => d.day)).toEqual([
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+      "2026-12-14",
+    ]);
+    expect(days.map((d) => d.usd)).toEqual([1, 0, 0.75, 0, 0, 0, 2]);
+    expect(days.map((d) => d.calls)).toEqual([1, 0, 2, 0, 0, 0, 1]);
+  });
 });

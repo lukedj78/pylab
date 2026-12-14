@@ -218,7 +218,8 @@
     "tabs": {
       "label": "Sezioni admin",
       "users": "Utenti",
-      "invites": "Inviti"
+      "invites": "Inviti",
+      "spend": "Spesa AI"
     },
     "backToApp": "Torna all'app"
   },
@@ -320,6 +321,41 @@
       "title": "Nessun invito ancora",
       "body": "Crea un link di invito e mandalo a un collega. Ogni link vale per una registrazione e scade dopo 14 giorni.",
       "submit": "Crea il primo invito"
+    }
+  },
+  "AdminSpend": {
+    "title": "Spesa AI",
+    "month": "Questo mese",
+    "today": "Oggi",
+    "perUser": "Per utente attivo",
+    "last7": "Ultimi 7 giorni",
+    "budget": "budget {limit} · {share}",
+    "noBudget": "nessun budget mensile impostato",
+    "calls": "{count, plural, one {# chiamata} other {# chiamate}}",
+    "users": "{count, plural, one {# utente} other {# utenti}}",
+    "dayLabel": "{day}: {cost}",
+    "unpriced": "{count, plural, one {# chiamata} other {# chiamate}} a un modello senza prezzo noto non sono nei totali.",
+    "note": "Stime ai prezzi di listino, in dollari, dal registro delle chiamate: non la fattura. Giorni e mesi sono in UTC.",
+    "columns": {
+      "function": "Funzione",
+      "model": "Modello",
+      "calls": "Chiamate",
+      "cost": "Costo"
+    },
+    "tasks": {
+      "chat": "Tutor: aiuti e spiegazioni",
+      "generate": "Bozze di esercizi",
+      "assess": "Rubrica del progetto finale",
+      "review": "Revisione del progetto"
+    },
+    "alert": {
+      "warnTitle": "Il budget mensile è quasi esaurito",
+      "overTitle": "Il budget mensile è esaurito",
+      "body": "La spesa Anthropic di questo mese è {spent} su {limit} ({share}). Oltre il limite le chiamate passano dalla via di riserva."
+    },
+    "empty": {
+      "title": "Ancora nessuna chiamata AI questo mese",
+      "body": "Il costo di aiuti e spiegazioni compare qui dalla prima chiamata."
     }
   },
   "App": {

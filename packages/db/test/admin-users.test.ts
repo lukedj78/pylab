@@ -32,4 +32,17 @@ describe("admin users", () => {
     expect((await adminUsersRepository.list(db, { search: "a.test" })).total).toBe(1);
     expect((await adminUsersRepository.list(db, { search: "%" })).total).toBe(0);
   });
+
+  it("counts the people who used a session in a period, each once", async () => {
+    await pg.exec(`
+      insert into "session" (id, expires_at, token, user_id, updated_at) values
+        ('s1', now() + interval '1 day', 't1', '${USER_A}', '2026-12-01T10:00:00Z'),
+        ('s2', now() + interval '1 day', 't2', '${USER_A}', '2026-12-10T10:00:00Z'),
+        ('s3', now() + interval '1 day', 't3', '${USER_B}', '2026-11-30T23:00:00Z');
+    `);
+    const period = { from: new Date("2026-12-01T00:00:00Z"), to: new Date("2027-01-01T00:00:00Z") };
+    expect(await adminUsersRepository.activeCount(db, period)).toBe(1);
+    expect(await adminUsersRepository.activeCount(db, { ...period, from: new Date("2026-11-01T00:00:00Z") })).toBe(2);
+    expect(await adminUsersRepository.activeCount(db, { ...period, from: new Date("2027-01-01T00:00:00Z") })).toBe(0);
+  });
 });

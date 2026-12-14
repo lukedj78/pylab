@@ -27,6 +27,9 @@ export type AiUsageGroup = {
   outputTokens: number;
 };
 
+/** One UTC day's spend, all providers. */
+export type AiUsageDay = { day: string; usd: number; calls: number };
+
 /** One month's spend for one provider. */
 export type AiUsageMonth = { month: string; provider: string; usd: number; calls: number };
 
@@ -94,5 +97,27 @@ export const aiUsageRepository = {
       .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
       .groupBy(month, aiUsage.provider)
       .orderBy(month, aiUsage.provider);
+  },
+
+  /**
+   * Spend per UTC day over the `days` days that end with the day of `at`, oldest first, every day present (a day
+   * without calls is 0), all providers: the numbers of the month total, cut by day.
+   */
+  dailyTotals: async (db: Db, input: { days: number; at?: Date }): Promise<AiUsageDay[]> => {
+    const at = input.at ?? new Date();
+    const last = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+    const from = new Date(last - (input.days - 1) * 86_400_000);
+    const to = new Date(last + 86_400_000);
+    const day = sql<string>`to_char(${aiUsage.at} at time zone 'UTC', 'YYYY-MM-DD')`;
+    const rows = await db
+      .select({ day, usd, calls })
+      .from(aiUsage)
+      .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
+      .groupBy(day);
+    const byDay = new Map(rows.map((r) => [r.day, r]));
+    return Array.from({ length: input.days }, (_, i) => {
+      const key = new Date(from.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+      return { day: key, usd: byDay.get(key)?.usd ?? 0, calls: byDay.get(key)?.calls ?? 0 };
+    });
   },
 };

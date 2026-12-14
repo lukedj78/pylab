@@ -6,7 +6,13 @@ import { aiUsageRepository, type Db, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it, vi } from "vitest";
-import { budgetState, createAiSpendService, createDatabaseSpendLedger, NotAdminError } from "../src/index.ts";
+import {
+  aiSpendDashboard,
+  budgetState,
+  createAiSpendService,
+  createDatabaseSpendLedger,
+  NotAdminError,
+} from "../src/index.ts";
 
 const LUCA: Caller = { kind: "user", userId: "user-l", email: "Luca@Example.test", name: "Luca" };
 const ANNA: Caller = { kind: "user", userId: "user-a", email: "anna@a.test", name: "Anna" };
@@ -145,5 +151,50 @@ describe("AI spend page", () => {
     expect(budgetState(159.99, { anthropicMonthlyUsd: 200, warnAt: 0.8 })).toBe("ok");
     expect(budgetState(160, { anthropicMonthlyUsd: 200, warnAt: 0.8 })).toBe("warn");
     expect(budgetState(200, { anthropicMonthlyUsd: 200, warnAt: 0.8 })).toBe("over");
+  });
+
+  it("builds the spend page from the ledger: month, today, per active user, 7 days, by function", async () => {
+    const db = await database();
+    const now = new Date("2026-12-14T10:00:00Z");
+    const ledger = createDatabaseSpendLedger({ db: () => db, log: quiet, now: () => now });
+    await ledger.record(entry({ at: new Date("2026-12-14T08:00:00Z"), usd: 1 }));
+    await ledger.record(entry({ at: new Date("2026-12-12T08:00:00Z"), usd: 3, task: "generate" }));
+    await ledger.record(entry({ at: new Date("2026-12-02T08:00:00Z"), usd: 4, task: "chat" }));
+    await ledger.record(entry({ at: new Date("2026-12-03T08:00:00Z"), usd: 2, provider: "gateway", modelId: "g" }));
+    await ledger.record(entry({ at: new Date("2026-11-30T08:00:00Z"), usd: 50 }));
+    await (db as unknown as { $client: { exec(sql: string): Promise<unknown> } }).$client.exec(`
+      insert into "user" (id, name, email, email_verified) values ('u1', 'A', 'a@a.test', true), ('u2', 'B', 'b@a.test', true);
+      insert into "session" (id, expires_at, token, user_id, updated_at) values
+        ('s1', now() + interval '1 day', 't1', 'u1', '2026-12-05T10:00:00Z'),
+        ('s2', now() + interval '1 day', 't2', 'u2', '2026-12-06T10:00:00Z');
+    `);
+
+    const page = await aiSpendDashboard(
+      { role: "admin" },
+      { db, budget: { anthropicMonthlyUsd: 10, warnAt: 0.8 }, now },
+    );
+    expect(page).toMatchObject({ month: "2026-12", todayCalls: 1, activeUsers: 2, unpricedCalls: 0, monthCalls: 4 });
+    expect(page.monthUsd).toBeCloseTo(10);
+    expect(page.todayUsd).toBeCloseTo(1);
+    expect(page.perActiveUserUsd).toBeCloseTo(5);
+    expect(page.days.map((d) => d.usd)).toEqual([0, 0, 0, 0, 3, 0, 1]);
+    expect(page.functions.map((f) => [f.task, f.model, f.usd])).toEqual([
+      ["chat", "claude-haiku-5-5", 5],
+      ["generate", "claude-haiku-5-5", 3],
+      ["chat", "g", 2],
+    ]);
+    // Anthropic alone counts against the budget: 8 of 10.
+    expect(page.budget).toMatchObject({ limitUsd: 10, anthropicUsd: 8, state: "warn" });
+  });
+
+  it("shows the spend page to admins only, and an empty month without dividing by nobody", async () => {
+    const db = await database();
+    const deps = { db, budget: { warnAt: 0.8 }, now: new Date("2026-12-14T10:00:00Z") };
+    await expect(aiSpendDashboard({ role: "editor" }, deps)).rejects.toBeInstanceOf(NotAdminError);
+    await expect(aiSpendDashboard({ role: null }, deps)).rejects.toBeInstanceOf(NotAdminError);
+    const page = await aiSpendDashboard({ role: "admin" }, deps);
+    expect(page).toMatchObject({ monthUsd: 0, monthCalls: 0, perActiveUserUsd: null });
+    expect(page.budget.state).toBe("none");
+    expect(page.days).toHaveLength(7);
   });
 });

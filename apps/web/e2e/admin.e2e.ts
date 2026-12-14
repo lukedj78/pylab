@@ -68,3 +68,21 @@ test.describe
       await expect(row).toContainText("revoked");
     });
   });
+
+test("the admin reads the AI spend page, in both languages", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/spend");
+  await expect(page.getByRole("heading", { name: "AI spend", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "AI spend" })).toHaveAttribute("aria-current", "page");
+  // Either the empty month or the page's three figures, the chart and the table by function.
+  await expect(page.getByTestId("spend-empty").or(page.getByTestId("spend-month"))).toBeVisible();
+  if (await page.getByTestId("spend-month").isVisible()) {
+    await expect(page.getByTestId("spend-today")).toBeVisible();
+    await expect(page.getByTestId("spend-per-user")).toBeVisible();
+    await expect(page.getByTestId("spend-days").getByRole("progressbar")).toHaveCount(7);
+    await expect(page.getByTestId("spend-functions")).toBeVisible();
+  }
+
+  await page.goto("/it/app/admin/spend");
+  await expect(page.getByRole("heading", { name: "Spesa AI", level: 1 })).toBeVisible();
+});

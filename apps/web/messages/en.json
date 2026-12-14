@@ -218,7 +218,8 @@
     "tabs": {
       "label": "Admin sections",
       "users": "Users",
-      "invites": "Invites"
+      "invites": "Invites",
+      "spend": "AI spend"
     },
     "backToApp": "Back to the app"
   },
@@ -320,6 +321,41 @@
       "title": "No invites yet",
       "body": "Create an invite link and send it to a colleague. Each link works for one sign-up and expires after 14 days.",
       "submit": "Create the first invite"
+    }
+  },
+  "AdminSpend": {
+    "title": "AI spend",
+    "month": "This month",
+    "today": "Today",
+    "perUser": "Per active user",
+    "last7": "Last 7 days",
+    "budget": "budget {limit} · {share}",
+    "noBudget": "no monthly budget set",
+    "calls": "{count, plural, one {# call} other {# calls}}",
+    "users": "{count, plural, one {# user} other {# users}}",
+    "dayLabel": "{day}: {cost}",
+    "unpriced": "{count, plural, one {# call} other {# calls}} to a model with no known price are not in the totals.",
+    "note": "Estimates at list prices, in US dollars, from the call ledger: not the invoice. Days and months are UTC.",
+    "columns": {
+      "function": "Function",
+      "model": "Model",
+      "calls": "Calls",
+      "cost": "Cost"
+    },
+    "tasks": {
+      "chat": "Tutor: hints and explanations",
+      "generate": "Exercise drafts",
+      "assess": "Final-project rubric",
+      "review": "Project review"
+    },
+    "alert": {
+      "warnTitle": "The monthly budget is nearly spent",
+      "overTitle": "The monthly budget is spent",
+      "body": "Anthropic spend this month is {spent} of {limit} ({share}). Past the limit, calls go through the fallback route."
+    },
+    "empty": {
+      "title": "No AI calls yet this month",
+      "body": "The cost of hints and explanations appears here with the first call."
     }
   },
   "App": {

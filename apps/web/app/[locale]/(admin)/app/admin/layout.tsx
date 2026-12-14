@@ -17,7 +17,7 @@ export default async function AdminLayout({ children, params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const areas = await adminAreas();
-  if (!areas.users && !areas.invites) await requirePermission(locale, { user: ["list"] });
+  if (!Object.values(areas).some(Boolean)) await requirePermission(locale, { user: ["list"] });
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <AdminHeader areas={areas} />

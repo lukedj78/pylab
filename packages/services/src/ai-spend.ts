@@ -9,8 +9,9 @@ import {
   type SpendTask,
   setSpendLedger,
 } from "@pylab/agent-kit";
+import { roleCan } from "@pylab/auth/access";
 import type { Caller } from "@pylab/contracts";
-import { type AiUsageGroup, aiUsageRepository, type Db, getDb } from "@pylab/db";
+import { type AiUsageGroup, adminUsersRepository, aiUsageRepository, type Db, getDb, monthBounds } from "@pylab/db";
 
 export type DatabaseSpendLedgerOptions = {
   /** Lazy: the database is opened on the first call, never at import or build time. */
@@ -340,5 +341,73 @@ export function createAiSpendService(deps: AiSpendServiceDeps): AiSpendService {
         months: history.map((h) => h.month).reverse(),
       };
     },
+  };
+}
+
+export type AiSpendDashboard = {
+  month: string;
+  /** All providers, the ledger's month total. */
+  monthUsd: number;
+  monthCalls: number;
+  todayUsd: number;
+  todayCalls: number;
+  /** People who used the app in the month (a session used in it). */
+  activeUsers: number;
+  /** The month's total over the active users; null while nobody was active. */
+  perActiveUserUsd: number | null;
+  /** Calls whose model has no known price: not in the totals. */
+  unpricedCalls: number;
+  budget: AiSpendOverview["budget"];
+  /** The last 7 UTC days, oldest first, today last. */
+  days: { day: string; usd: number; calls: number }[];
+  /** By task and model, most expensive first. */
+  functions: { task: string; model: string; calls: number; usd: number }[];
+};
+
+/**
+ * The AI spend page (I4): this month, today, the cost per active user, the last 7 days and the month by function, all
+ * summed from the `ai_usage` ledger so they equal its `[ai-spend]` lines. Estimates at list prices. Admins only.
+ */
+export async function aiSpendDashboard(
+  actor: { role: string | null },
+  deps: { db: Db; budget: BudgetConfig; now?: Date },
+): Promise<AiSpendDashboard> {
+  if (!roleCan(actor.role, { aiSpend: ["read"] })) throw new NotAdminError("only admins can see AI spend");
+  const now = deps.now ?? new Date();
+  const { from, to } = monthBounds(now);
+  const [groups, days, activeUsers] = await Promise.all([
+    aiUsageRepository.monthBreakdown(deps.db, now),
+    aiUsageRepository.dailyTotals(deps.db, { days: 7, at: now }),
+    adminUsersRepository.activeCount(deps.db, { from, to }),
+  ]);
+  const monthUsd = groups.reduce((t, r) => t + r.usd, 0);
+  const anthropicUsd = groups.filter((r) => r.provider === "anthropic").reduce((t, r) => t + r.usd, 0);
+  const limit = deps.budget.anthropicMonthlyUsd;
+  const merged = new Map<string, { task: string; model: string; calls: number; usd: number }>();
+  for (const r of groups) {
+    const key = `${r.task}\u0000${r.model}`;
+    const row = merged.get(key) ?? { task: r.task, model: r.model, calls: 0, usd: 0 };
+    row.calls += r.calls;
+    row.usd += r.usd;
+    merged.set(key, row);
+  }
+  const today = days[days.length - 1];
+  return {
+    month: monthKey(now),
+    monthUsd,
+    monthCalls: groups.reduce((t, r) => t + r.calls, 0),
+    todayUsd: today?.usd ?? 0,
+    todayCalls: today?.calls ?? 0,
+    activeUsers,
+    perActiveUserUsd: activeUsers > 0 ? monthUsd / activeUsers : null,
+    unpricedCalls: groups.reduce((t, r) => t + r.unpricedCalls, 0),
+    budget: {
+      ...(limit ? { limitUsd: limit, share: anthropicUsd / limit } : {}),
+      warnAt: deps.budget.warnAt,
+      anthropicUsd,
+      state: budgetState(anthropicUsd, deps.budget),
+    },
+    days,
+    functions: [...merged.values()].sort((a, b) => b.usd - a.usd),
   };
 }

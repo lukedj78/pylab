@@ -8,6 +8,7 @@ export {
 } from "./repositories/admin-audit.ts";
 export { type AdminUserRow, adminUsersRepository } from "./repositories/admin-users.ts";
 export {
+  type AiUsageDay,
   type AiUsageGroup,
   type AiUsageMonth,
   type AiUsageRow,

@@ -6,13 +6,14 @@ import { AdminTabs } from "./admin-tabs";
 
 /**
  * The admin header (boards I1–I4): the mark, the admin badge, the sections the caller may open, and back to the app.
- * Items and AI spend join the tabs when their pages exist (#33, #36).
+ * Items join the tabs when their page exists (#33).
  */
-export async function AdminHeader({ areas }: { areas: { users: boolean; invites: boolean } }) {
+export async function AdminHeader({ areas }: { areas: { users: boolean; invites: boolean; spend: boolean } }) {
   const t = await getTranslations("Admin");
   const tabs = [
     ...(areas.users ? [{ href: "/app/admin/users", label: t("tabs.users") }] : []),
     ...(areas.invites ? [{ href: "/app/admin/invites", label: t("tabs.invites") }] : []),
+    ...(areas.spend ? [{ href: "/app/admin/spend", label: t("tabs.spend") }] : []),
   ];
   return (
     <header className="flex min-h-14 flex-none flex-wrap items-center gap-x-6 gap-y-2 border-b border-border-muted bg-background px-4 py-2 sm:px-6">
