@@ -143,7 +143,7 @@ export function readAdminEnv(source: Record<string, string | undefined> = proces
 
 /**
  * What the server sandbox needs (@pylab/sandbox), read lazily on the first graded run. On Vercel the SDK authenticates
- * with VERCEL_OIDC_TOKEN; elsewhere the three VERCEL_* values go together. `local` runs a local python3 without
+ * with VERCEL_OIDC_TOKEN; elsewhere VERCEL_TOKEN goes with VERCEL_TEAM_ID and VERCEL_PROJECT_ID (those two alone are ignored: Vercel injects them). `local` runs a local python3 without
  * isolation and is refused in production.
  */
 export const sandboxEnvSchema = envSchema
@@ -166,14 +166,16 @@ export const sandboxEnvSchema = envSchema
   .superRefine((env, ctx) => {
     if (env.SANDBOX_PROVIDER === "local" && env.NODE_ENV === "production" && !localSandboxInProduction(env))
       ctx.addIssue({ code: "custom", path: ["SANDBOX_PROVIDER"], message: "local is not isolated: not in production" });
-    const explicit = [env.VERCEL_TEAM_ID, env.VERCEL_PROJECT_ID, env.VERCEL_TOKEN].filter(Boolean).length;
-    if (explicit !== 0 && explicit !== 3)
+    // Explicit credentials start with VERCEL_TOKEN. The runtime of a Vercel deployment injects VERCEL_PROJECT_ID (and
+    // sometimes VERCEL_TEAM_ID) by itself, so those two alone are not credentials: without a token the SDK uses OIDC.
+    const explicit = Boolean(env.VERCEL_TOKEN);
+    if (explicit && !(env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID))
       ctx.addIssue({
         code: "custom",
         path: ["VERCEL_TOKEN"],
         message: "set VERCEL_TEAM_ID, VERCEL_PROJECT_ID and VERCEL_TOKEN together",
       });
-    if (env.SANDBOX_PROVIDER === "vercel" && explicit === 0 && !env.VERCEL_OIDC_TOKEN && env.NODE_ENV === "production")
+    if (env.SANDBOX_PROVIDER === "vercel" && !explicit && !env.VERCEL_OIDC_TOKEN && env.NODE_ENV === "production")
       ctx.addIssue({
         code: "custom",
         path: ["VERCEL_OIDC_TOKEN"],

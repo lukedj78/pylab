@@ -79,6 +79,16 @@ describe("readSandboxEnv", () => {
     ).toBeTruthy();
   });
 
+  it("ignores the project and team ids Vercel injects into a deployment: without a token the sandbox uses OIDC", () => {
+    const production = { NODE_ENV: "production", VERCEL: "1", VERCEL_OIDC_TOKEN: "oidc" };
+    expect(readSandboxEnv({ ...production, VERCEL_PROJECT_ID: "prj_1" })).toBeTruthy();
+    expect(readSandboxEnv({ ...production, VERCEL_PROJECT_ID: "prj_1", VERCEL_TEAM_ID: "team_1" })).toBeTruthy();
+    // ...but they do not stand in for credentials: no token and no OIDC token is still a configuration error.
+    expect(() => readSandboxEnv({ NODE_ENV: "production", VERCEL_PROJECT_ID: "prj_1" })).toThrow("VERCEL_OIDC_TOKEN");
+    // A token with one of the two ids missing is still refused.
+    expect(() => readSandboxEnv({ ...production, VERCEL_TOKEN: "t", VERCEL_PROJECT_ID: "prj_1" })).toThrow("together");
+  });
+
   it("refuses limits outside the sandbox's own caps", () => {
     expect(() => readSandboxEnv({ SANDBOX_TIMEOUT_MS: "60000" })).toThrow();
   });
