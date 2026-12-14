@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { ThemeScript } from "@/components/app/theme-script";
 import { routing } from "@/i18n/routing";
-import { APPLY_THEME_SCRIPT } from "@/lib/theme";
 import "@/lib/ui-agent-fonts";
 // The design system's fonts under the theme's family names (scripts/font-aliases.mjs, issue #49).
 import "../pylab-fonts.css";
@@ -37,8 +37,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} data-theme="pylab" suppressHydrationWarning>
       <head>
         {/* The chosen theme (account page), or the system's: set before the first paint, so the page never flashes. */}
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed script (lib/theme.ts), no input in it. */}
-        <script dangerouslySetInnerHTML={{ __html: APPLY_THEME_SCRIPT }} />
+        <ThemeScript />
       </head>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
