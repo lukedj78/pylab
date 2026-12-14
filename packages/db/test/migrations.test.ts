@@ -5,6 +5,8 @@ const USER_OWNED = [
   "billing_events",
   "code_submissions",
   "daily_usage",
+  "exam_attempts",
+  "exam_responses",
   "item_answers",
   "lesson_progress",
   "placement_attempts",

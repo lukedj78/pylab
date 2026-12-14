@@ -328,7 +328,8 @@
     "today": "Today",
     "bandEstimate": "{band} · estimate",
     "account": "Account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "bandEarned": "{band}"
   },
   "Today": {
     "title": "Today",
@@ -353,7 +354,7 @@
     "reviewFirst": "{count, plural, one {First a quick review card} other {First # quick review cards}}",
     "examEyebrow": "Exam {band}",
     "examTitle": "You finished the path: the level exam is next",
-    "examSoon": "The exam opens in a coming update.",
+    "examSoon": "The exam's rules are fixed and the same for everyone.",
     "week": "This week",
     "dayDone": "practised",
     "dayToday": "today",
@@ -374,7 +375,8 @@
     "emptyText": "A test of about 20 minutes estimates your level and gives you a path. If you have never programmed, you can start from P1 right away.",
     "startP1": "Start from P1",
     "takeTest": "Take the placement test",
-    "seeResult": "See your placement result"
+    "seeResult": "See your placement result",
+    "examOpen": "See the exam"
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -585,5 +587,82 @@
     "switchNote": "You are on the {current} path: starting this one replaces it, your completed lessons stay.",
     "switchPath": "Switch to the {path} path",
     "continueToday": "Continue on Today"
+  },
+  "Exam": {
+    "eyebrow": "Level exam",
+    "title": "Exam {band} · {name}",
+    "lead": "About {minutes} minutes, in {parts, plural, one {one part} other {# parts}}. The rules are fixed and the same for everyone.",
+    "partsLabel": "The exam's parts",
+    "minutes": "{minutes} min",
+    "parts": {
+      "1": {
+        "title": "Reading code and concepts",
+        "detail": "{items} questions · {needed}% needed"
+      },
+      "2": {
+        "title": "Writing code",
+        "detail": "{items} exercises with hidden tests · {needed} needed"
+      },
+      "3": {
+        "title": "Debugging",
+        "detail": "{items} bugs to fix · {needed} needed"
+      }
+    },
+    "carried": "The parts you passed last time still count: only the missing ones are asked.",
+    "rulesTitle": "Rules",
+    "rules": {
+      "noHelp": "No tutor and no pasting from outside",
+      "run": "You can run your code before handing it in",
+      "final": "Every answer is final once confirmed or handed in",
+      "retake": "If you do not pass, you retake only the missing parts after {days} days"
+    },
+    "notReady": "The exam opens when every lesson and project of the path is done.",
+    "retakeClosed": "The next attempt opens on {date}{sessions, plural, =0 {} one {, after one more practice session} other {, after # more practice sessions}}.",
+    "resumeNote": "Your exam is under way: you pick up where you left.",
+    "start": "Start the exam",
+    "resume": "Resume the exam",
+    "later": "Later",
+    "noExamTitle": "The {band} exam is not ready yet",
+    "noExamText": "This level's exam is being written. Keep practising: it will open here.",
+    "passedTitle": "You are {band} · {name}",
+    "passedText": "You earned this level with the exam.",
+    "seeResult": "See the result",
+    "backToday": "Back to Today",
+    "header": "Exam {band} · Part {part} of {parts}",
+    "timeLeft": "Suggested time left",
+    "timeOver": "time's up, hand in when ready",
+    "question": "Question {number} of {total}",
+    "confirm": "Confirm",
+    "exercises": "Exercises of this part",
+    "tab": {
+      "exercise": "Ex. {number}",
+      "bug": "Bug {number}"
+    },
+    "handedIn": "handed in",
+    "example": "Example",
+    "hiddenTests": "Other tests are hidden: they run when you hand in. No tutor during the exam.",
+    "pasteOff": "Paste off",
+    "run": "Run",
+    "submit": "Hand in",
+    "problem": {
+      "failed": "The answer was not saved. Try again.",
+      "stale": "This item was already answered: here is the next one.",
+      "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow."
+    }
+  },
+  "ExamResult": {
+    "eyebrow": "Exam result",
+    "promotedTitle": "Promoted: you are now {band} · {name}",
+    "promotedLead": "You passed every part. The next path starts on Today.",
+    "promotedNextSoon": "You passed every part. The {band} path is being written: Today will offer it as soon as it is ready.",
+    "notPromotedTitle": "Not passed this time: exam {band}",
+    "notPromotedLead": "The parts you passed count for 30 days: next time you retake only the others.",
+    "passed": "passed",
+    "notPassed": "not passed",
+    "carried": "passed earlier",
+    "percent": "{value}%",
+    "count": "{score} of {of}",
+    "startNext": "Start {band}",
+    "backToday": "Back to Today"
   }
 }

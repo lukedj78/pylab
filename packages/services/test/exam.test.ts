@@ -1,0 +1,257 @@
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { examForm, getExamItem } from "@pylab/curriculum";
+import { type Db, examRepository, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
+import { pathSteps } from "@pylab/paths";
+import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  answerExam,
+  type ExamAnswer,
+  getExamOutcome,
+  getExamStatus,
+  getExamView,
+  memoryAnalytics,
+  nextBand,
+  PracticeError,
+  setAnalyticsAdapter,
+  startExam,
+} from "../src/index.ts";
+
+const anna = { userId: "user-a" };
+const bruno = { userId: "user-b" };
+
+async function database(): Promise<Db> {
+  const pg = new PGlite();
+  const owner = drizzle({ client: pg, schema });
+  await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
+  await pg.exec(`insert into "user" (id, name, email, email_verified) values
+    ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await pg.exec("set role app_rls");
+  return owner as unknown as Db;
+}
+
+const runner = createServerRunner({ client: localProcessClient() });
+const options = (db: Db) => ({ db, runner, log: { error: () => {}, warn: () => {} } });
+
+let analytics = memoryAnalytics();
+beforeEach(() => {
+  analytics = memoryAnalytics();
+  setAnalyticsAdapter(analytics);
+});
+afterEach(() => setAnalyticsAdapter(undefined));
+
+/** A learner on P1→P2 with every step of the path done: the exam is open. */
+async function readyLearner(db: Db, learner = anna) {
+  await profileRepository.upsert(db, learner.userId, { overallBand: "P1", currentPath: "P1_P2" });
+  for (const step of pathSteps("P1_P2")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
+}
+
+function answerTo(attemptId: string, itemId: string, right: boolean): ExamAnswer {
+  const item = getExamItem(itemId);
+  if (!item) throw new Error(itemId);
+  if ("answer" in item)
+    return { attemptId, itemId, kind: "choice", choice: right ? item.answer : (item.answer + 1) % 4 };
+  const code = item.kind === "fix_bug" ? item.code : item.kind === "code_exercise" ? item.starter : "";
+  return { attemptId, itemId, kind: "code", code: right ? item.solution : code };
+}
+
+/** Answers every item the attempt asks, right unless `wrong` says otherwise; returns the skills seen in order. */
+async function sit(db: Db, attemptId: string, wrong: (itemId: string) => boolean = () => false) {
+  const seen: string[] = [];
+  for (;;) {
+    const view = await getExamView(anna, { db });
+    if (view.kind !== "item") break;
+    seen.push(`${view.part}:${view.skill}`);
+    const { done } = await answerExam(anna, answerTo(attemptId, view.item.id, !wrong(view.item.id)), options(db));
+    if (done) break;
+  }
+  return seen;
+}
+
+const refused = (promise: Promise<unknown>, code: string) =>
+  expect(promise).rejects.toSatisfy((error) => error instanceof PracticeError && error.code === code);
+
+describe("the exam's gate", () => {
+  it("opens only on a path whose every step is done and whose band has an exam", async () => {
+    const db = await database();
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_path" });
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P2_P3" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P2" });
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P1_P2" });
+    const notReady = await getExamStatus(anna, { db });
+    expect(notReady).toMatchObject({ kind: "not_ready", band: "P1", intro: { target: "P2", minutes: 55 } });
+    if (notReady.kind !== "not_ready") throw new Error(notReady.kind);
+    expect(notReady.intro.parts.map((part) => [part.part, part.items, part.needed])).toEqual([
+      [1, 12, 0.65],
+      [2, 4, 3],
+      [3, 2, 2],
+    ]);
+    await refused(startExam(anna, { db }), "not_reachable");
+    await readyLearner(db);
+    expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P1", retake: false });
+    expect(nextBand("P5")).toBeNull();
+  });
+});
+
+describe("an exam attempt", () => {
+  it("keeps its version across reloads and serves no key, solution or hidden test", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 1 });
+    expect((await startExam(anna, { db, seed: 2 })).attemptId).toBe(attemptId);
+    const attempt = await examRepository.get(db, anna.userId, attemptId);
+    expect(attempt?.version).toBe(2);
+    const view = await getExamView(anna, { db });
+    expect(await getExamView(anna, { db })).toEqual(view);
+    if (view.kind !== "item") throw new Error("no item");
+    expect(view).toMatchObject({ part: 1, partIndex: 1, parts: 3, position: 1, answered: 0, total: 18 });
+    expect(view.item.id).toBe(examForm("P1", 2)?.items.read_code[0]);
+    expect(view.endsAt.getTime() - (attempt?.startedAt.getTime() ?? 0)).toBe(15 * 60_000);
+    expect(JSON.stringify(view)).not.toMatch(/"answer"|"solution"|"rationale"|"hidden"/);
+    expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "in_progress", attemptId });
+    expect(analytics.events.filter((event) => event.event === "exam_started")).toEqual([
+      expect.objectContaining({ distinctId: anna.userId, properties: { target: "P2", retake: false, locale: "en" } }),
+    ]);
+  });
+
+  it("refuses answers out of turn, of the wrong kind, twice, or from another learner", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    const first = form.items.read_code[0] as string;
+    await refused(answerExam(anna, answerTo(attemptId, form.items.debug[0] as string, true), options(db)), "conflict");
+    await refused(
+      answerExam(anna, { attemptId, itemId: first, kind: "choice", choice: 7 }, options(db)),
+      "bad_request",
+    );
+    await refused(answerExam(anna, { attemptId, itemId: first, kind: "code", code: "x" }, options(db)), "bad_request");
+    await refused(answerExam(bruno, answerTo(attemptId, first, true), options(db)), "not_found");
+    await answerExam(anna, answerTo(attemptId, first, true), options(db));
+    await refused(answerExam(anna, answerTo(attemptId, first, true), options(db)), "conflict");
+  });
+
+  it("lets the learner pick any exercise of a code part not handed in yet", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    for (const id of [...form.items.read_code, ...form.items.concepts]) {
+      await answerExam(anna, answerTo(attemptId, id, true), options(db));
+    }
+    const third = form.items.write_code[2] as string;
+    const picked = await getExamView(anna, { db, itemId: third });
+    expect(picked).toMatchObject({ part: 2, partIndex: 2, position: 3, item: { id: third } });
+    await answerExam(anna, answerTo(attemptId, third, true), options(db));
+    const after = await getExamView(anna, { db, itemId: third });
+    if (after.kind !== "item") throw new Error("no item");
+    expect(after.item.id).toBe(form.items.write_code[0]);
+    expect(after.items.map((item) => item.done)).toEqual([false, false, true, false]);
+  });
+
+  it("all right: promoted to P2, earned band on the profile, exam_passed once", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const seen = await sit(db, attemptId);
+    expect([...new Set(seen)]).toEqual(["1:read_code", "1:concepts", "2:write_code", "3:debug"]);
+    expect(await getExamView(anna, { db })).toEqual({ kind: "none" });
+    const profile = await profileRepository.get(db, anna.userId);
+    expect(profile).toMatchObject({ earnedBand: "P2", overallBand: "P2", currentPath: "P1_P2" });
+    const outcome = await getExamOutcome(anna, { db });
+    expect(outcome).toMatchObject({ attemptId, band: "P1", target: "P2", promoted: true, nextPath: "P2_P3" });
+    expect(outcome?.parts).toEqual([
+      { part: 1, passed: true, carried: false, score: 1, of: 1 },
+      { part: 2, passed: true, carried: false, score: 4, of: 4 },
+      { part: 3, passed: true, carried: false, score: 2, of: 2 },
+    ]);
+    const passed = analytics.events.filter((event) => event.event === "exam_passed");
+    expect(passed).toHaveLength(1);
+    expect(passed[0]?.properties).toMatchObject({ target: "P2", retake: false, locale: "en" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P1", earned: "P2" });
+  }, 60_000);
+
+  it("a missed part: not promoted, the parts passed carried, the next attempt waits", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    const debug = new Set(form.items.debug);
+    await sit(db, attemptId, (id) => debug.has(id));
+    const outcome = await getExamOutcome(anna, { db });
+    expect(outcome?.promoted).toBe(false);
+    expect(outcome?.parts.map((part) => part.passed)).toEqual([true, true, false]);
+    expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBeNull();
+    expect(analytics.events.filter((event) => event.event === "exam_passed")).toEqual([]);
+    const status = await getExamStatus(anna, { db });
+    expect(status).toMatchObject({
+      kind: "retake_closed",
+      sessionsMissing: 5,
+      intro: { carried: ["read_code", "write_code", "concepts"] },
+    });
+    if (status.kind !== "retake_closed") throw new Error(status.kind);
+    expect(status.intro.parts.map((part) => part.part)).toEqual([3]);
+  }, 60_000);
+
+  it("finishes an attempt whose last answer was stored but whose finish was lost", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    for (const skill of ["read_code", "concepts", "write_code", "debug"] as const) {
+      for (const itemId of form.items[skill]) {
+        await examRepository.record(db, anna.userId, { attemptId, skill, itemId, choice: null, correct: true });
+      }
+    }
+    expect(await getExamView(anna, { db })).toEqual({ kind: "none" });
+    expect(await getExamOutcome(anna, { db })).toMatchObject({ attemptId, promoted: true });
+  });
+
+  it("repairs a promotion whose profile write was lost, and sends exam_passed once", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    await examRepository.finish(db, anna.userId, attemptId, { promoted: true, passedNow: [], verdict: {} });
+    expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBeNull();
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P1", earned: "P2" });
+    await getExamOutcome(anna, { db });
+    expect(analytics.events.filter((event) => event.event === "exam_passed")).toHaveLength(1);
+  });
+
+  it("records nothing when the sandbox itself fails: the hand-in can be tried again", async () => {
+    const db = await database();
+    await readyLearner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const form = examForm("P1", 1);
+    if (!form) throw new Error("no form");
+    for (const id of [...form.items.read_code, ...form.items.concepts]) {
+      await answerExam(anna, answerTo(attemptId, id, true), options(db));
+    }
+    const exercise = form.items.write_code[0] as string;
+    const crashing = {
+      run: async () => ({
+        status: "crashed" as const,
+        stdout: "",
+        stderr: "",
+        tests: [],
+        allPassed: false,
+        durationMs: 0,
+      }),
+    };
+    await refused(
+      answerExam(anna, answerTo(attemptId, exercise, true), { db, runner: crashing as never }),
+      "not_reachable",
+    );
+    expect((await examRepository.responses(db, anna.userId, attemptId)).map((row) => row.itemId)).not.toContain(
+      exercise,
+    );
+    await answerExam(anna, answerTo(attemptId, exercise, true), options(db));
+  });
+});

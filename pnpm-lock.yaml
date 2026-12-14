@@ -615,6 +615,9 @@ importers:
       '@pylab/db':
         specifier: workspace:*
         version: link:../db
+      '@pylab/exam':
+        specifier: workspace:*
+        version: link:../exam
       '@pylab/feedback':
         specifier: workspace:*
         version: link:../feedback

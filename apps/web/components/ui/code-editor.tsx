@@ -130,7 +130,7 @@ const surfaceClass = [
   '[&_.cm-error-gutter]:text-(--destructive)! [&_.cm-error-gutter]:font-label',
   // Syntax, from the status tones: keywords violet, strings success, numbers warning, comments subtle, names the ink.
   '[&_.tok-keyword]:text-(--violet) [&_.tok-keyword]:font-label [&_.tok-string]:text-(--success) [&_.tok-string2]:text-(--success) [&_.tok-number]:text-(--warning) [&_.tok-bool]:text-(--warning) [&_.tok-atom]:text-(--warning)',
-  '[&_.tok-comment]:text-(--subtle-foreground) [&_.tok-variableName]:text-foreground [&_.tok-definition]:text-(--link) [&_.tok-propertyName]:text-foreground [&_.tok-className]:text-foreground',
+  '[&_.tok-comment]:text-(--subtle-foreground) [&_.cm-activeLine_.tok-comment]:text-muted-foreground [&_.tok-variableName]:text-foreground [&_.tok-definition]:text-(--link) [&_.tok-propertyName]:text-foreground [&_.tok-className]:text-foreground',
   '[&_.tok-operator]:text-(--muted-foreground) [&_.tok-punctuation]:text-(--muted-foreground) [&_.tok-invalid]:text-(--destructive)',
 ].join(' ')
 

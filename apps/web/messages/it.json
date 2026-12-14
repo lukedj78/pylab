@@ -328,7 +328,8 @@
     "today": "Oggi",
     "bandEstimate": "{band} · stima",
     "account": "Account",
-    "signOut": "Esci"
+    "signOut": "Esci",
+    "bandEarned": "{band}"
   },
   "Today": {
     "title": "Oggi",
@@ -353,7 +354,7 @@
     "reviewFirst": "{count, plural, one {Prima una scheda di ripasso} other {Prima # schede di ripasso}}",
     "examEyebrow": "Esame {band}",
     "examTitle": "Hai finito il percorso: ora c'è l'esame di livello",
-    "examSoon": "L'esame si apre con un prossimo aggiornamento.",
+    "examSoon": "Le regole dell'esame sono fisse e uguali per tutti.",
     "week": "Questa settimana",
     "dayDone": "fatto",
     "dayToday": "oggi",
@@ -374,7 +375,8 @@
     "emptyText": "Un test di circa 20 minuti stima il tuo livello e ti assegna un percorso. Se non hai mai programmato, puoi partire subito da P1.",
     "startP1": "Parto da P1",
     "takeTest": "Fai il test d'ingresso",
-    "seeResult": "Vedi il risultato del test"
+    "seeResult": "Vedi il risultato del test",
+    "examOpen": "Vai all'esame"
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -585,5 +587,82 @@
     "switchNote": "Sei sul percorso {current}: iniziare questo lo sostituisce, le lezioni fatte restano.",
     "switchPath": "Passa al percorso {path}",
     "continueToday": "Continua da Oggi"
+  },
+  "Exam": {
+    "eyebrow": "Esame di livello",
+    "title": "Esame {band} · {name}",
+    "lead": "Circa {minutes} minuti, in {parts, plural, one {una parte} other {# parti}}. Le regole sono fisse e uguali per tutti.",
+    "partsLabel": "Le parti dell'esame",
+    "minutes": "{minutes} min",
+    "parts": {
+      "1": {
+        "title": "Leggere codice e concetti",
+        "detail": "{items} domande · serve il {needed}%"
+      },
+      "2": {
+        "title": "Scrivere codice",
+        "detail": "{items} esercizi con test nascosti · ne servono {needed}"
+      },
+      "3": {
+        "title": "Debug",
+        "detail": "{items} errori da correggere · ne servono {needed}"
+      }
+    },
+    "carried": "Le parti superate l'altra volta valgono ancora: ti chiediamo solo quelle mancanti.",
+    "rulesTitle": "Regole",
+    "rules": {
+      "noHelp": "Niente tutor e niente incolla dall'esterno",
+      "run": "Puoi eseguire il codice prima di consegnare",
+      "final": "Ogni risposta è definitiva una volta confermata o consegnata",
+      "retake": "Se non passi, ripeti solo le parti mancanti dopo {days} giorni"
+    },
+    "notReady": "L'esame si apre quando hai finito tutte le lezioni e i progetti del percorso.",
+    "retakeClosed": "Il prossimo tentativo si apre il {date}{sessions, plural, =0 {} one {, dopo un'altra sessione di pratica} other {, dopo altre # sessioni di pratica}}.",
+    "resumeNote": "Il tuo esame è in corso: riprendi da dove eri rimasto.",
+    "start": "Inizia l'esame",
+    "resume": "Riprendi l'esame",
+    "later": "Più tardi",
+    "noExamTitle": "L'esame {band} non è ancora pronto",
+    "noExamText": "L'esame di questo livello è in scrittura. Continua a esercitarti: si aprirà qui.",
+    "passedTitle": "Sei {band} · {name}",
+    "passedText": "Hai guadagnato questo livello con l'esame.",
+    "seeResult": "Vedi il risultato",
+    "backToday": "Torna a Oggi",
+    "header": "Esame {band} · Parte {part} di {parts}",
+    "timeLeft": "Tempo suggerito rimasto",
+    "timeOver": "tempo finito, consegna quando sei pronto",
+    "question": "Domanda {number} di {total}",
+    "confirm": "Conferma",
+    "exercises": "Esercizi di questa parte",
+    "tab": {
+      "exercise": "Es. {number}",
+      "bug": "Errore {number}"
+    },
+    "handedIn": "consegnato",
+    "example": "Esempio",
+    "hiddenTests": "Gli altri test sono nascosti: girano quando consegni. Niente tutor durante l'esame.",
+    "pasteOff": "Incolla disattivato",
+    "run": "Esegui",
+    "submit": "Consegna",
+    "problem": {
+      "failed": "La risposta non è stata salvata. Riprova.",
+      "stale": "A questa domanda hai già risposto: ecco la prossima.",
+      "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani."
+    }
+  },
+  "ExamResult": {
+    "eyebrow": "Risultato dell'esame",
+    "promotedTitle": "Promosso: ora sei {band} · {name}",
+    "promotedLead": "Hai superato tutte le parti. Il nuovo percorso parte da Oggi.",
+    "promotedNextSoon": "Hai superato tutte le parti. Il percorso {band} è in scrittura: Oggi te lo proporrà appena è pronto.",
+    "notPromotedTitle": "Non superato questa volta: esame {band}",
+    "notPromotedLead": "Le parti superate valgono 30 giorni: la prossima volta ripeti solo le altre.",
+    "passed": "superata",
+    "notPassed": "non superata",
+    "carried": "superata prima",
+    "percent": "{value}%",
+    "count": "{score} su {of}",
+    "startNext": "Inizia {band}",
+    "backToday": "Torna a Oggi"
   }
 }

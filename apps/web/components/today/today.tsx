@@ -115,7 +115,7 @@ export async function ContinueCard({
   );
 }
 
-/** Every step of the level is done: the exam comes next (its card opens with #28). */
+/** Every step of the level is done: the exam comes next, on E1 (its states on the path arrive with #28). */
 export async function ExamCard({ band }: { band: Band }) {
   const t = await getTranslations("Today");
   return (
@@ -123,6 +123,9 @@ export async function ExamCard({ band }: { band: Band }) {
       <p className={eyebrow}>{t("examEyebrow", { band })}</p>
       <h2 className="m-0 font-heading text-heading-lg">{t("examTitle")}</h2>
       <p className="m-0 text-muted-foreground">{t("examSoon")}</p>
+      <LinkButton href="/app/exam" variant="brand" className="w-fit" data-testid="today-exam">
+        {t("examOpen")}
+      </LinkButton>
     </Card>
   );
 }

@@ -9,6 +9,7 @@ export type ProfileRow = typeof userProfiles.$inferSelect;
 export type ProfilePatch = Partial<{
   overallBand: Band | null;
   currentPath: LearningPath | null;
+  earnedBand: Band | null;
   preferredSessionMinutes: number;
 }>;
 

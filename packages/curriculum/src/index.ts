@@ -5,6 +5,16 @@ import { P1_OBJECTIVES } from "./p1/objectives.ts";
 import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
 
 export * from "./define.ts";
+export {
+  EXAM_FORMS,
+  EXAM_ITEMS,
+  EXAM_PARTS,
+  type ExamForm,
+  type ExamPartNumber,
+  examForm,
+  getExamItem,
+  hasExam,
+} from "./exam/index.ts";
 export { getPlacementItem, PLACEMENT_ITEMS } from "./placement/index.ts";
 export type * from "./types.ts";
 export * from "./vocabulary.ts";

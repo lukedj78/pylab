@@ -1,0 +1,591 @@
+import { type Band, bandSchema, type LearningPath, pathBands, type Skill } from "@pylab/contracts";
+import { EXAM_ITEMS, EXAM_PARTS, type ExamForm, examForm, getExamItem, hasExam, type Item } from "@pylab/curriculum";
+import {
+  codeSubmissionRepository,
+  type ExamAttemptRow,
+  ExamConflictError,
+  type ExamResponseRow,
+  examRepository,
+  getDb,
+  lessonProgressRepository,
+  practiceHistoryRepository,
+  profileRepository,
+} from "@pylab/db";
+import {
+  carriedSkills,
+  EXAM_SKILLS,
+  type ExamAnswers,
+  type ExamRules,
+  examRules,
+  gradeExam,
+  pickVersion,
+  type RetakeStatus,
+  retakeStatus,
+  type SkillVerdict,
+} from "@pylab/exam";
+import { pathForBand, pathHasContent } from "@pylab/paths";
+import { examReady } from "@pylab/progress-policy";
+import type { RunResult } from "@pylab/sandbox";
+import { trackProductEvent } from "./analytics.ts";
+import type { Learner } from "./learner.ts";
+import {
+  type CheckOptions,
+  type ClientItem,
+  clientItem,
+  PracticeError,
+  type PracticeOptions,
+  statusError,
+} from "./practice.ts";
+import { serverRunner } from "./sandbox.ts";
+
+/**
+ * The level-up exam (US-13, US-14, boards E1–E3): a fixed form of the band's exam, picked when the attempt starts and
+ * kept, so a reload resumes the same version. Three parts in order (reading code and concepts, writing code,
+ * debugging), the skills carried from an earlier attempt left out. Closed answers are checked against the key here;
+ * code runs in the server sandbox against every test, hidden ones included, which never reach the browser. No tutor,
+ * no hints, no right or wrong until the end. The last answer grades the attempt once, under the rules fixed at its
+ * start (@pylab/exam); a promotion writes the earned band on the profile.
+ */
+
+type ExamOptions = PracticeOptions & { locale?: string };
+
+const BANDS = bandSchema.options;
+
+/** The band an exam promotes to; null above P5. */
+export function nextBand(band: Band): Band | null {
+  return BANDS[BANDS.indexOf(band) + 1] ?? null;
+}
+
+const bandRank = (band: Band | null | undefined) => (band ? BANDS.indexOf(band) : -1);
+
+/** The exam's parts as E1 lists them: what each asks and what it needs. */
+export type ExamPartInfo = {
+  readonly part: 1 | 2 | 3;
+  readonly skills: readonly Skill[];
+  readonly items: number;
+  readonly minutes: number;
+  /** Part 1: the share right needed; parts 2 and 3: exercises (or bugs) that must pass. */
+  readonly needed: number;
+};
+
+export type ExamIntro = {
+  readonly band: Band;
+  readonly target: Band;
+  /** The parts asked (a part whose skills are all carried is left out). */
+  readonly parts: readonly ExamPartInfo[];
+  readonly carried: readonly Skill[];
+  readonly minutes: number;
+  readonly retakeAfterDays: number;
+  readonly partialValidDays: number;
+};
+
+export type ExamStatus =
+  /** No path yet: the placement test or "Start from P1" first. */
+  | { readonly kind: "no_path" }
+  /** This band's exam is not written yet. */
+  | { readonly kind: "no_exam"; readonly band: Band }
+  /** The band was already earned by exam. */
+  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band }
+  /** Some step of the path is not done yet. */
+  | { readonly kind: "not_ready"; readonly band: Band; readonly intro: ExamIntro }
+  /** A failed attempt and the wait before the next is not over. */
+  | {
+      readonly kind: "retake_closed";
+      readonly band: Band;
+      readonly intro: ExamIntro;
+      readonly opensOn: Date;
+      readonly sessionsMissing: number;
+    }
+  | { readonly kind: "in_progress"; readonly band: Band; readonly intro: ExamIntro; readonly attemptId: string }
+  | { readonly kind: "ready"; readonly band: Band; readonly intro: ExamIntro; readonly retake: boolean };
+
+/** The items an attempt asks, part by part, carried skills left out. */
+type AskedPart = {
+  readonly part: 1 | 2 | 3;
+  readonly skills: readonly Skill[];
+  readonly minutes: number;
+  readonly items: readonly string[];
+};
+
+function askedParts(form: ExamForm, carried: readonly Skill[]): AskedPart[] {
+  const held = new Set(carried);
+  return EXAM_PARTS.flatMap((part) => {
+    const skills = part.skills.filter((skill) => !held.has(skill));
+    if (skills.length === 0) return [];
+    return [{ part: part.part, skills, minutes: part.minutes, items: skills.flatMap((skill) => form.items[skill]) }];
+  });
+}
+
+function introOf(band: Band, target: Band, form: ExamForm, carried: readonly Skill[], rules: ExamRules): ExamIntro {
+  const parts = askedParts(form, carried).map(
+    (part): ExamPartInfo => ({
+      part: part.part,
+      skills: part.skills,
+      items: part.items.length,
+      minutes: part.minutes,
+      needed:
+        part.part === 1 ? rules.closedThreshold : part.part === 2 ? rules.writeCode.required : rules.debug.required,
+    }),
+  );
+  return {
+    band,
+    target,
+    parts,
+    carried,
+    minutes: parts.reduce((sum, part) => sum + part.minutes, 0),
+    retakeAfterDays: rules.retakeAfterDays,
+    partialValidDays: rules.partialValidDays,
+  };
+}
+
+function itemOrThrow(id: string): Item {
+  const item = getExamItem(id);
+  if (!item) throw new Error(`exam item ${id} is missing`);
+  return item;
+}
+
+function formOrThrow(band: Band, version: number): ExamForm {
+  const form = examForm(band, version);
+  if (!form) throw new Error(`exam ${band} has no version ${version}`);
+  return form;
+}
+
+const skillOf = (form: ExamForm, itemId: string): Skill => {
+  const skill = EXAM_SKILLS.find((candidate) => form.items[candidate].includes(itemId));
+  if (!skill) throw new Error(`exam item ${itemId} is not in this form`);
+  return skill;
+};
+
+/** Where an attempt is: the part under way, its items, and when its time runs out. */
+function stateOf(attempt: ExamAttemptRow, rows: readonly ExamResponseRow[]) {
+  const form = formOrThrow(attempt.band, attempt.version);
+  const parts = askedParts(form, attempt.carried);
+  const answered = new Map(rows.map((row) => [row.itemId, row]));
+  const index = parts.findIndex((part) => part.items.some((id) => !answered.has(id)));
+  const total = parts.reduce((sum, part) => sum + part.items.length, 0);
+  if (index === -1) return { form, parts, answered, total, current: null };
+  const current = parts[index] as AskedPart;
+  // A part starts when the one before it ends (its last answer); the first when the attempt starts.
+  const before = parts.slice(0, index).flatMap((part) => part.items);
+  const startedAt = before.reduce(
+    (latest, id) => Math.max(latest, answered.get(id)?.createdAt.getTime() ?? 0),
+    attempt.startedAt.getTime(),
+  );
+  return {
+    form,
+    parts,
+    answered,
+    total,
+    current: { ...current, index, endsAt: new Date(startedAt + current.minutes * 60_000) },
+  };
+}
+
+/** The attempt graded from its answers, under the rules version it started with. */
+function gradeOf(attempt: ExamAttemptRow, form: ExamForm, answered: ReadonlyMap<string, ExamResponseRow>) {
+  const carried = new Set<Skill>(attempt.carried);
+  const answers: { -readonly [K in keyof ExamAnswers]?: ExamAnswers[K] } = {};
+  const correct = (id: string) => answered.get(id)?.correct === true;
+  for (const skill of ["read_code", "concepts"] as const) {
+    if (carried.has(skill)) continue;
+    const ids = form.items[skill];
+    answers[skill] = { kind: "closed", correct: ids.filter(correct).length, total: ids.length };
+  }
+  for (const skill of ["write_code", "debug"] as const) {
+    if (carried.has(skill)) continue;
+    answers[skill] = { kind: "code", passed: form.items[skill].map(correct) };
+  }
+  const verdict = gradeExam(attempt.band, answers, { carried: attempt.carried, rulesVersion: attempt.rulesVersion });
+  // A final project (P4, P5) needs the assessor's rubric; no such exam is written yet.
+  if (verdict.status !== "decided") throw new Error(`exam ${attempt.band} needs a rubric, not supported yet`);
+  return verdict;
+}
+
+/** The end of an attempt: graded and marked finished, once; a promotion is then written on the profile. */
+async function finishAttempt(
+  learner: Learner,
+  attempt: ExamAttemptRow,
+  form: ExamForm,
+  answered: ReadonlyMap<string, ExamResponseRow>,
+  options: ExamOptions,
+) {
+  const db = options.db ?? getDb();
+  const verdict = gradeOf(attempt, form, answered);
+  const finished = await examRepository.finish(db, learner.userId, attempt.id, {
+    promoted: verdict.promoted,
+    passedNow: verdict.passedNow,
+    verdict: { rulesVersion: verdict.rulesVersion, skills: verdict.skills },
+  });
+  if (finished) await applyPromotion(learner, finished, options);
+}
+
+/**
+ * A promoted attempt's effect on the profile: the earned band (and the overall band, never lowered), the next path
+ * when its lessons exist, and `exam_passed`. Idempotent: it acts only while the earned band is below the target, so
+ * it also repairs a promotion whose profile write was lost after the finish (every read of the exam calls it), and
+ * the event goes out once, with the write that earns the band.
+ */
+async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions) {
+  if (!attempt.promoted || !attempt.finishedAt) return;
+  const target = nextBand(attempt.band);
+  if (!target) return;
+  const db = options.db ?? getDb();
+  const profile = await profileRepository.get(db, learner.userId);
+  if (bandRank(profile?.earnedBand) >= bandRank(target)) return;
+  const path = pathForBand(target);
+  await profileRepository.upsert(db, learner.userId, {
+    earnedBand: target,
+    overallBand: bandRank(profile?.overallBand) >= bandRank(target) ? (profile?.overallBand ?? target) : target,
+    ...(path && pathHasContent(path) ? { currentPath: path } : {}),
+  });
+  const past = await examRepository.finished(db, learner.userId, attempt.band);
+  await trackProductEvent("exam_passed", learner.userId, {
+    target,
+    retake: past.length > 1,
+    duration_seconds: Math.max(0, Math.round((attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000)),
+    locale: options.locale ?? "en",
+  });
+}
+
+/** The learner's last finished attempt, with a lost promotion write repaired. */
+async function lastFinishedAttempt(learner: Learner, options: ExamOptions) {
+  const db = options.db ?? getDb();
+  const last = await examRepository.lastFinished(db, learner.userId);
+  if (last) await applyPromotion(learner, last, { ...options, db });
+  return last;
+}
+
+/** The open attempt and its state; one whose last answer was stored but whose finish was lost is finished here. */
+async function openAttempt(learner: Learner, options: ExamOptions) {
+  const db = options.db ?? getDb();
+  const open = await examRepository.open(db, learner.userId);
+  if (!open) return null;
+  const rows = await examRepository.responses(db, learner.userId, open.id);
+  const state = stateOf(open, rows);
+  if (!state.current) {
+    await finishAttempt(learner, open, state.form, state.answered, { ...options, db });
+    return null;
+  }
+  return { attempt: open, rows, state };
+}
+
+const EXAM_ITEM_IDS = new Set(EXAM_ITEMS.map((item) => item.id));
+
+/** Practice sessions since a moment: the days with graded practice (exam items left out). */
+async function practiceDaysSince(learner: Learner, since: Date, options: ExamOptions) {
+  const db = options.db ?? getDb();
+  const outcomes = await practiceHistoryRepository.outcomesSince(db, learner.userId, since);
+  return new Set(
+    outcomes
+      .filter((outcome) => !EXAM_ITEM_IDS.has(outcome.itemId))
+      .map((outcome) => outcome.at.toISOString().slice(0, 10)),
+  ).size;
+}
+
+/** What the past attempts at a band leave to the next one: the versions seen, the carried skills, the retake gate. */
+async function historyOf(learner: Learner, band: Band, now: Date, options: ExamOptions) {
+  const db = options.db ?? getDb();
+  const rules = examRules(band);
+  const past = await examRepository.finished(db, learner.userId, band);
+  const carried = carriedSkills(
+    band,
+    past.map((row) => ({
+      finishedAt: row.finishedAt ?? row.startedAt,
+      version: row.version,
+      passedNow: row.passedNow ?? [],
+    })),
+    now,
+    rules,
+  );
+  const last = past.at(-1);
+  let retake: RetakeStatus = { open: true };
+  if (last && !last.promoted && last.finishedAt) {
+    retake = retakeStatus(
+      band,
+      { finishedAt: last.finishedAt, sessionsSince: await practiceDaysSince(learner, last.finishedAt, options) },
+      now,
+      rules,
+    );
+  }
+  return { past, carried, retake, rules };
+}
+
+/** E1: where the learner stands with the exam of their path's band. */
+export async function getExamStatus(learner: Learner, options: ExamOptions = {}): Promise<ExamStatus> {
+  const db = options.db ?? getDb();
+  const now = options.now ?? new Date();
+  const open = await openAttempt(learner, { ...options, db });
+  await lastFinishedAttempt(learner, { ...options, db });
+  const profile = await profileRepository.get(db, learner.userId);
+  if (open) {
+    const { attempt } = open;
+    const target = nextBand(attempt.band) ?? attempt.band;
+    const intro = introOf(
+      attempt.band,
+      target,
+      open.state.form,
+      attempt.carried,
+      examRules(attempt.band, attempt.rulesVersion),
+    );
+    return { kind: "in_progress", band: attempt.band, intro, attemptId: attempt.id };
+  }
+  const path: LearningPath | null = profile?.currentPath ?? null;
+  if (!path) return { kind: "no_path" };
+  const band = pathBands(path).from;
+  const target = nextBand(band);
+  if (!target || !hasExam(band)) return { kind: "no_exam", band };
+  if (profile?.earnedBand && bandRank(profile.earnedBand) >= bandRank(target)) {
+    return { kind: "passed", band, earned: profile.earnedBand };
+  }
+  const { past, carried, retake, rules } = await historyOf(learner, band, now, { ...options, db });
+  // The intro shows the parts of version 1: every version has the same shape.
+  const intro = introOf(band, target, formOrThrow(band, 1), carried, rules);
+  const lessons = await lessonProgressRepository.list(db, learner.userId);
+  const records = lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
+  if (!examReady(path, records)) return { kind: "not_ready", band, intro };
+  if (!retake.open) {
+    return { kind: "retake_closed", band, intro, opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing };
+  }
+  return { kind: "ready", band, intro, retake: past.length > 0 };
+}
+
+/** "Start the exam" on E1: a new attempt on a version not seen yet, or the open one (a second tab, a double click). */
+export async function startExam(learner: Learner, options: ExamOptions & { seed?: number } = {}) {
+  const db = options.db ?? getDb();
+  const now = options.now ?? new Date();
+  const status = await getExamStatus(learner, { ...options, db });
+  if (status.kind === "in_progress") return { attemptId: status.attemptId };
+  if (status.kind !== "ready") throw new PracticeError("not_reachable", `the exam is not open (${status.kind})`);
+  const { past, carried, rules } = await historyOf(learner, status.band, now, { ...options, db });
+  const version = pickVersion(
+    status.band,
+    past.map((row) => row.version),
+    options.seed ?? Math.floor(Math.random() * 1_000_000),
+    rules,
+  );
+  const { attempt, created } = await examRepository.start(db, learner.userId, {
+    band: status.band,
+    version,
+    rulesVersion: rules.version,
+    carried,
+  });
+  if (created) {
+    await trackProductEvent("exam_started", learner.userId, {
+      target: status.intro.target,
+      retake: past.length > 0,
+      locale: options.locale ?? "en",
+    });
+  }
+  return { attemptId: attempt.id };
+}
+
+/** The exam item as the page gets it: never a key, a solution or a hidden test. */
+export type ExamView =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "item";
+      readonly attemptId: string;
+      readonly band: Band;
+      readonly target: Band;
+      readonly item: ClientItem;
+      readonly skill: Skill;
+      /** The part under way (1–3 as on E1), its place among the parts asked, and when its suggested time ends. */
+      readonly part: 1 | 2 | 3;
+      readonly partIndex: number;
+      readonly parts: number;
+      readonly endsAt: Date;
+      /** The part's items in order, and which are handed in (never whether they were right). */
+      readonly items: readonly { readonly id: string; readonly done: boolean }[];
+      readonly position: number;
+      readonly answered: number;
+      readonly total: number;
+    };
+
+/**
+ * E2: the item the open attempt asks now. In a code part the learner may pick any exercise not handed in yet
+ * (`itemId`); a closed part goes in order.
+ */
+export async function getExamView(
+  learner: Learner,
+  options: ExamOptions & { itemId?: string } = {},
+): Promise<ExamView> {
+  const open = await openAttempt(learner, options);
+  if (!open) return { kind: "none" };
+  const { attempt, state } = open;
+  const current = state.current;
+  if (!current) return { kind: "none" };
+  const pending = current.items.filter((id) => !state.answered.has(id));
+  const closed = current.part === 1;
+  const itemId =
+    !closed && options.itemId && pending.includes(options.itemId) ? options.itemId : (pending[0] as string);
+  return {
+    kind: "item",
+    attemptId: attempt.id,
+    band: attempt.band,
+    target: nextBand(attempt.band) ?? attempt.band,
+    item: clientItem(itemOrThrow(itemId)),
+    skill: skillOf(state.form, itemId),
+    part: current.part,
+    partIndex: current.index + 1,
+    parts: state.parts.length,
+    endsAt: current.endsAt,
+    items: current.items.map((id) => ({ id, done: state.answered.has(id) })),
+    position: current.items.indexOf(itemId) + 1,
+    answered: state.answered.size,
+    total: state.total,
+  };
+}
+
+export type ExamAnswer =
+  | { readonly attemptId: string; readonly itemId: string; readonly kind: "choice"; readonly choice: number }
+  | { readonly attemptId: string; readonly itemId: string; readonly kind: "code"; readonly code: string };
+
+/**
+ * One answer to an item of the part under way, final: a closed choice, or code handed in. Anything else (an old tab,
+ * a forged id, an item of another part) is refused as stale; right or wrong is never told back. The last answer
+ * grades and finishes the attempt.
+ */
+export async function answerExam(
+  learner: Learner,
+  answer: ExamAnswer,
+  options: CheckOptions & { locale?: string } = {},
+): Promise<{ done: boolean }> {
+  const db = options.db ?? getDb();
+  const attempt = await examRepository.get(db, learner.userId, answer.attemptId);
+  if (!attempt || attempt.finishedAt) throw new PracticeError("not_found", "no open exam attempt");
+  const rows = await examRepository.responses(db, learner.userId, attempt.id);
+  const state = stateOf(attempt, rows);
+  const current = state.current;
+  if (!current || !current.items.includes(answer.itemId) || state.answered.has(answer.itemId)) {
+    throw new PracticeError("conflict", "stale answer");
+  }
+  const item = itemOrThrow(answer.itemId);
+  const skill = skillOf(state.form, item.id);
+
+  let correct: boolean;
+  let choice: number | null = null;
+  if (item.kind === "multiple_choice" || item.kind === "predict_output") {
+    if (answer.kind !== "choice") throw new PracticeError("bad_request", "a closed item takes a choice");
+    if (!Number.isInteger(answer.choice) || answer.choice < 0 || answer.choice >= item.options.length) {
+      throw new PracticeError("bad_request", "choice out of range");
+    }
+    choice = answer.choice;
+    correct = answer.choice === item.answer;
+  } else {
+    if (answer.kind !== "code") throw new PracticeError("bad_request", "a code item takes code");
+    if (typeof answer.code !== "string" || answer.code.length > 100_000) {
+      throw new PracticeError("bad_request", "code too long");
+    }
+    // No daily cap here: an attempt asks at most six runs, and the retake rules bound the attempts, so the cap of
+    // practice must never leave an exam unfinishable.
+    const runner = options.runner ?? serverRunner();
+    const result: RunResult = await runner.run({
+      code: answer.code,
+      cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+    });
+    // The sandbox itself failed (not the learner's code): nothing is recorded, the hand-in can be tried again.
+    if (result.status === "crashed") throw new PracticeError("not_reachable", "the sandbox failed");
+    const results = item.tests.map((test) => ({
+      name: test.name,
+      passed: result.tests.find((run) => run.name === test.name)?.passed === true,
+    }));
+    correct = result.allPassed && results.every((test) => test.passed);
+    // Another tab handed this in while it ran: that answer counts, this run is not stored as a scored submission.
+    const now = await examRepository.responses(db, learner.userId, attempt.id);
+    if (now.some((row) => row.itemId === item.id)) throw new PracticeError("conflict", "stale answer");
+    await codeSubmissionRepository.record(db, learner.userId, {
+      itemId: item.id,
+      context: "exam",
+      runner: "server",
+      code: answer.code,
+      results,
+      durationMs: result.durationMs,
+      errorKind: result.status === "ok" ? null : (result.error?.type ?? statusError(result.status)),
+    });
+    await trackProductEvent("exercise_submitted", learner.userId, {
+      itemId: item.id,
+      kind: item.kind,
+      passed: correct,
+      testsPassed: results.filter((test) => test.passed).length,
+      testsTotal: results.length,
+      context: "exam",
+    });
+  }
+
+  let row: ExamResponseRow | undefined;
+  try {
+    row = await examRepository.record(db, learner.userId, {
+      attemptId: attempt.id,
+      skill,
+      itemId: item.id,
+      choice,
+      correct,
+    });
+  } catch (error) {
+    if (error instanceof ExamConflictError) throw new PracticeError("conflict", "stale answer");
+    throw error;
+  }
+  // Read again: another item of this part may have been handed in meanwhile (two tabs), and the last one finishes.
+  const after = stateOf(attempt, row ? await examRepository.responses(db, learner.userId, attempt.id) : rows);
+  if (after.current) return { done: false };
+  await finishAttempt(learner, attempt, after.form, after.answered, { ...options, db });
+  return { done: true };
+}
+
+/** E3 (and E4, #31): the last finished attempt, as the result page shows it. */
+export type ExamOutcome = {
+  readonly attemptId: string;
+  readonly band: Band;
+  readonly target: Band;
+  readonly promoted: boolean;
+  readonly finishedAt: Date;
+  /** The three parts: part 1 as a share right, parts 2 and 3 as exercises passed of those asked. */
+  readonly parts: readonly {
+    readonly part: 1 | 2 | 3;
+    readonly passed: boolean;
+    readonly carried: boolean;
+    readonly score: number;
+    readonly of: number;
+  }[];
+  readonly skills: Readonly<Record<Skill, SkillVerdict>>;
+  /** The path that follows, and whether its lessons are written yet. */
+  readonly nextPath: LearningPath | null;
+  readonly nextPathReady: boolean;
+};
+
+export async function getExamOutcome(learner: Learner, options: ExamOptions = {}): Promise<ExamOutcome | null> {
+  const db = options.db ?? getDb();
+  // An attempt whose finish was lost is finished first.
+  await openAttempt(learner, { ...options, db });
+  const last = await lastFinishedAttempt(learner, { ...options, db });
+  if (!last) return null;
+  const rows = await examRepository.responses(db, learner.userId, last.id);
+  const form = formOrThrow(last.band, last.version);
+  const answered = new Map(rows.map((row) => [row.itemId, row]));
+  const verdict = gradeOf(last, form, answered);
+  const carried = new Set<Skill>(last.carried);
+  const parts = EXAM_PARTS.map((part) => {
+    const skills: readonly Skill[] = part.skills;
+    const ids = skills.filter((skill) => !carried.has(skill)).flatMap((skill) => form.items[skill]);
+    const right = ids.filter((id) => answered.get(id)?.correct === true).length;
+    return {
+      part: part.part,
+      passed: skills.every((skill) => verdict.skills[skill].passed),
+      carried: skills.every((skill) => carried.has(skill)),
+      score: part.part === 1 ? (ids.length === 0 ? 1 : right / ids.length) : right,
+      of: part.part === 1 ? 1 : ids.length,
+    };
+  });
+  const target = nextBand(last.band) ?? last.band;
+  const nextPath = pathForBand(target);
+  return {
+    attemptId: last.id,
+    band: last.band,
+    target,
+    promoted: last.promoted === true,
+    finishedAt: last.finishedAt ?? last.startedAt,
+    parts,
+    skills: verdict.skills,
+    nextPath,
+    nextPathReady: nextPath ? pathHasContent(nextPath) : false,
+  };
+}

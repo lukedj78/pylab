@@ -1,0 +1,95 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth.ts";
+import { BANDS, oneOf } from "./enums.ts";
+
+/** The four skills an exam asks (@pylab/exam EXAM_SKILLS). */
+export const EXAM_SKILLS = ["read_code", "write_code", "debug", "concepts"] as const;
+export type ExamSkill = (typeof EXAM_SKILLS)[number];
+
+/**
+ * One sitting of a band's level-up exam (US-14, boards E1–E3). The version is picked when it starts and kept, so a
+ * reload resumes the same form; the rules version and the skills carried from an earlier attempt are fixed at the
+ * start too. When the last answer is in, the attempt is graded once (@pylab/exam) and the verdict stored with it: the
+ * result page and a later attempt read it, never a regrade under newer rules. At most one open attempt per learner.
+ * RLS on user_id (0004).
+ */
+export const examAttempts = pgTable(
+  "exam_attempts",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The band whose exam this is (P1's exam promotes to P2). */
+    band: text("band", { enum: BANDS }).notNull(),
+    /** The form taken, 1-based. */
+    version: integer("version").notNull(),
+    rulesVersion: text("rules_version").notNull(),
+    /** Skills passed in an earlier attempt and still valid: not asked again. */
+    carried: jsonb("carried").$type<ExamSkill[]>().notNull().default(sql`'[]'::jsonb`),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Set with finishedAt: every skill passed (now or carried). */
+    promoted: boolean("promoted"),
+    /** Set with finishedAt: the skills this attempt passed itself (a later attempt carries them). */
+    passedNow: jsonb("passed_now").$type<ExamSkill[]>(),
+    /** Set with finishedAt: the verdict per skill, as @pylab/exam gave it (score, needed, carried). */
+    verdict: jsonb("verdict").$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    index("exam_attempts_user_started_idx").on(t.userId, t.startedAt),
+    uniqueIndex("exam_attempts_one_open_idx").on(t.userId).where(sql`${t.finishedAt} is null`),
+    check("exam_attempts_band_check", oneOf(t.band, BANDS)),
+    check("exam_attempts_version_check", sql`${t.version} between 1 and 9`),
+    check(
+      "exam_attempts_finished_check",
+      sql`(${t.finishedAt} is null) = (${t.promoted} is null) and (${t.finishedAt} is null) = (${t.passedNow} is null)`,
+    ),
+  ],
+);
+
+/**
+ * One answer of an exam attempt. `correct` is decided on the server: the key of a closed item, every test (hidden ones
+ * included) of a code item run in the server sandbox. Append-only, one per item. RLS on user_id (0004).
+ */
+export const examResponses = pgTable(
+  "exam_responses",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => examAttempts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    skill: text("skill", { enum: EXAM_SKILLS }).notNull(),
+    itemId: text("item_id").notNull(),
+    /** The option picked for a closed item (0..3); null for code items. */
+    choice: integer("choice"),
+    correct: boolean("correct").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("exam_responses_attempt_item_unique").on(t.attemptId, t.itemId),
+    index("exam_responses_user_idx").on(t.userId),
+    check("exam_responses_skill_check", oneOf(t.skill, EXAM_SKILLS)),
+    check("exam_responses_choice_check", sql`${t.choice} is null or ${t.choice} between 0 and 3`),
+  ],
+);

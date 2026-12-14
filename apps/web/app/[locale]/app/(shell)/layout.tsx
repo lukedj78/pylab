@@ -10,7 +10,12 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   const profile = await getProfile({ userId: caller.userId }).catch(() => null);
   return (
     <div className="min-h-dvh bg-page">
-      <AppHeader current="today" band={profile ? (profile.overallBand ?? "P1") : null} name={displayName(caller)} />
+      <AppHeader
+        current="today"
+        band={profile ? (profile.overallBand ?? "P1") : null}
+        earned={profile?.earnedBand ?? null}
+        name={displayName(caller)}
+      />
       {children}
     </div>
   );

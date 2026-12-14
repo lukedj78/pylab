@@ -13,6 +13,8 @@ export const USER_DATA_TABLES = [
   "item_answers",
   "placement_attempts",
   "placement_responses",
+  "exam_attempts",
+  "exam_responses",
   "daily_usage",
   "subscriptions",
   "billing_events",

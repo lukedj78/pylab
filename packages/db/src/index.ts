@@ -17,6 +17,15 @@ export {
 } from "./repositories/ai-usage.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
 export {
+  type ExamAttemptRow,
+  ExamConflictError,
+  type ExamGrade,
+  type ExamResponseRow,
+  examRepository,
+  type NewExamAttempt,
+  type NewExamResponse,
+} from "./repositories/exam.ts";
+export {
   type NewPlacementResponse,
   type PlacementAttemptRow,
   PlacementConflictError,

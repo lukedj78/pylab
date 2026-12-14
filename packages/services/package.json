@@ -20,6 +20,7 @@
     "@pylab/contracts": "workspace:*",
     "@pylab/curriculum": "workspace:*",
     "@pylab/db": "workspace:*",
+    "@pylab/exam": "workspace:*",
     "@pylab/feedback": "workspace:*",
     "@pylab/learner-model": "workspace:*",
     "@pylab/paths": "workspace:*",
