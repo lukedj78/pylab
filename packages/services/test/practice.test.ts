@@ -109,7 +109,7 @@ describe("today", () => {
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
     const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
-    expect(await advanceLesson(anna, "p1-m1-l1", 5, { db, now })).toEqual({ step: 4, completed: true });
+    expect(await advanceLesson(anna, "p1-m1-l1", 5, { db, now })).toMatchObject({ step: 4, completed: true });
 
     const today = await getTodayOverview(anna, { db, now: new Date() });
     expect(today.completed).toEqual(["p1-m1-l1"]);
@@ -135,15 +135,15 @@ describe("the lesson flow", () => {
   it("opens the next page only once the current item is done; going back is free", async () => {
     const db = await database();
     await expect(advanceLesson(anna, "p1-m1-l1", 2, { db })).rejects.toMatchObject({ code: "not_reachable" });
-    expect(await advanceLesson(anna, "p1-m1-l1", 1, { db })).toEqual({ step: 1, completed: false });
+    expect(await advanceLesson(anna, "p1-m1-l1", 1, { db })).toMatchObject({ step: 1, completed: false });
     await expect(advanceLesson(anna, "p1-m1-l1", 2, { db })).rejects.toMatchObject({ code: "not_reachable" });
     const wrong = await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 3 }, { db });
     expect(wrong).toMatchObject({ correct: false, answer: 0 });
     expect(wrong.rationale.it.length).toBeGreaterThan(0);
-    expect(await advanceLesson(anna, "p1-m1-l1", 2, { db })).toEqual({ step: 2, completed: false });
-    expect(await advanceLesson(anna, "p1-m1-l1", 0, { db })).toEqual({ step: 0, completed: false });
+    expect(await advanceLesson(anna, "p1-m1-l1", 2, { db })).toMatchObject({ step: 2, completed: false });
+    expect(await advanceLesson(anna, "p1-m1-l1", 0, { db })).toMatchObject({ step: 0, completed: false });
     await expect(advanceLesson(anna, "p1-m1-l1", 9, { db })).rejects.toMatchObject({ code: "bad_request" });
-    expect(await advanceLesson(bruno, "p1-m1-l1", 0, { db })).toEqual({ step: 0, completed: false });
+    expect(await advanceLesson(bruno, "p1-m1-l1", 0, { db })).toMatchObject({ step: 0, completed: false });
     expect(events.events.map((e) => e.event)).toEqual(["exercise_submitted"]);
     expect(events.events[0]?.properties).toMatchObject({ itemId: "out-p1-01", passed: false, context: "practice" });
   });

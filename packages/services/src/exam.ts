@@ -28,6 +28,7 @@ import { examReady } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
+import { earnMilestones } from "./milestones.ts";
 import {
   type CheckOptions,
   type ClientItem,
@@ -244,6 +245,8 @@ async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options
     duration_seconds: Math.max(0, Math.round((attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000)),
     locale: options.locale ?? "en",
   });
+  // The band just earned is the level milestone (#69): stored now, not at the next practice action. Never throws.
+  await earnMilestones(learner, { db });
 }
 
 /** The learner's last finished attempt, with a lost promotion write repaired. */

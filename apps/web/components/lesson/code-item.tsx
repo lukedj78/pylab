@@ -156,6 +156,7 @@ export function CodeItem({
         total: tests.length,
         runner: "browser",
         server: null,
+        newMilestones: [],
       };
       return setChecked({ outcome: local, received, error, code, queued: true });
     }

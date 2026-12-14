@@ -4,6 +4,7 @@ import { lessonPages, type PathStep, pathMap, type StepPlace } from "@pylab/path
 import { POLICY } from "./config.ts";
 
 export { POLICY } from "./config.ts";
+export * from "./milestones.ts";
 
 /**
  * @pylab/progress-policy — what to do today (PRD US-7; the progress agent "uses rules in code, no model"). The same
@@ -173,4 +174,11 @@ export function streakWeeks(practiceDays: ReadonlySet<Day>, today: Day): number 
     monday = addDays(monday, -7);
   }
   return streak;
+}
+
+/** The most practice days any single week holds (Monday to Sunday): what "full week" reads. */
+export function bestWeekDays(practiceDays: ReadonlySet<Day>): number {
+  const perWeek = new Map<Day, number>();
+  for (const day of practiceDays) perWeek.set(weekStart(day), (perWeek.get(weekStart(day)) ?? 0) + 1);
+  return Math.max(0, ...perWeek.values());
 }

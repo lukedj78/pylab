@@ -25,6 +25,7 @@ export {
   type NewExamAttempt,
   type NewExamResponse,
 } from "./repositories/exam.ts";
+export { type LearnerMilestoneRow, milestoneRepository } from "./repositories/milestones.ts";
 export {
   type NewPlacementResponse,
   type PlacementAttemptRow,

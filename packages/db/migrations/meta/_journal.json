@@ -36,6 +36,13 @@
       "when": 1797257040081,
       "tag": "0004_exam",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797263555605,
+      "tag": "0005_learner_milestones",
+      "breakpoints": true
     }
   ]
 }

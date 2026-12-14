@@ -26,6 +26,7 @@ import type { PublicRunResult, RunResult, SandboxRunner } from "@pylab/sandbox";
 import { toPublicResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
+import { earnMilestones } from "./milestones.ts";
 import { serverRunner } from "./sandbox.ts";
 import { consumeDailyQuota, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
 
@@ -327,7 +328,7 @@ export async function advanceLesson(
   lessonId: string,
   toStep: number,
   options: PracticeOptions = {},
-): Promise<{ step: number; completed: boolean }> {
+): Promise<{ step: number; completed: boolean; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   const { step } = stepOf(lessonId);
   const pages = lessonPages(step);
@@ -338,7 +339,7 @@ export async function advanceLesson(
   const reached = row?.step ?? 0;
   if (toStep <= reached && toStep < pages.length) {
     const opened = row ?? (await lessonProgressRepository.advance(db, learner.userId, lessonId, 0, false, options.now));
-    return { step: toStep, completed: Boolean(opened.completedAt) };
+    return { step: toStep, completed: Boolean(opened.completedAt), newMilestones: [] };
   }
   if (toStep > reached + 1) throw new PracticeError("not_reachable", "finish the current step first");
   const current = pages[reached];
@@ -357,7 +358,11 @@ export async function advanceLesson(
     complete,
     options.now,
   );
-  return { step: Math.min(toStep, pages.length - 1), completed: Boolean(saved.completedAt) };
+  return {
+    step: Math.min(toStep, pages.length - 1),
+    completed: Boolean(saved.completedAt),
+    newMilestones: complete ? await earnMilestones(learner, options) : [],
+  };
 }
 
 /** The answer to a closed item, checked against the key on the server. */
@@ -365,7 +370,7 @@ export async function answerClosedItem(
   learner: Learner,
   input: { lessonId: string; itemId: string; choice: number },
   options: PracticeOptions = {},
-): Promise<{ correct: boolean; answer: number; rationale: Localized }> {
+): Promise<{ correct: boolean; answer: number; rationale: Localized; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   itemIndexIn(input.lessonId, input.itemId);
   const item = itemOrThrow(input.itemId);
@@ -390,7 +395,12 @@ export async function answerClosedItem(
     testsTotal: 1,
     context: "practice",
   });
-  return { correct, answer: item.answer, rationale: item.rationale };
+  return {
+    correct,
+    answer: item.answer,
+    rationale: item.rationale,
+    newMilestones: await earnMilestones(learner, options),
+  };
 }
 
 /** What the browser reports after running the visible tests with Pyodide. */
@@ -411,6 +421,8 @@ export type CheckOutcome = {
   readonly runner: "browser" | "server";
   /** The server run's public result, when the server ran the code (its error, its output). */
   readonly server: PublicRunResult | null;
+  /** Milestones this attempt just earned (PRD Decisions 6), for the toast. */
+  readonly newMilestones: readonly string[];
 };
 
 function codeItem(item: Item) {
@@ -446,7 +458,7 @@ export async function checkPracticeCode(
   const visible = visibleTests(item);
   const hidden = item.tests.length - visible.length;
 
-  let outcome: CheckOutcome;
+  let outcome: Omit<CheckOutcome, "newMilestones">;
   const browser = input.browser;
   const browserComplete =
     browser !== null && visible.every((test) => browser.results.some((result) => result.name === test.name));
@@ -522,7 +534,7 @@ export async function checkPracticeCode(
     testsTotal: outcome.total,
     context: "practice",
   });
-  return outcome;
+  return { ...outcome, newMilestones: await earnMilestones(learner, options) };
 }
 
 /** A run that did not finish, as `code_submissions.error_kind` names it. */

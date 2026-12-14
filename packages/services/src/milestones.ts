@@ -1,0 +1,182 @@
+import { pathBands } from "@pylab/contracts";
+import { getItem } from "@pylab/curriculum";
+import {
+  type Db,
+  getDb,
+  type ItemOutcome,
+  lessonProgressRepository,
+  milestoneRepository,
+  type ProfileRow,
+  practiceHistoryRepository,
+  profileRepository,
+} from "@pylab/db";
+import { itemsSummary } from "@pylab/learner-model";
+import { isProject, lessonPages, moduleSteps, PATHS, pathModules, pathOfStep, placeOf } from "@pylab/paths";
+import {
+  bestWeekDays,
+  dayOf,
+  evaluateMilestones,
+  levelKey,
+  MILESTONE_IDS,
+  type MilestoneFacts,
+  type MilestoneStatus,
+  newlyEarned,
+  streakWeeks,
+} from "@pylab/progress-policy";
+import type { Learner } from "./learner.ts";
+import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
+
+/**
+ * Milestones (PRD Decisions 6): the rules live in @pylab/progress-policy; this reads the learner's history, boils it
+ * down to the facts those rules read, and stores what became earned. No model, no extra cost. The practice actions
+ * call `earnMilestones` after a graded attempt or a lesson and hand the new ones back to the page for the toast.
+ */
+
+type LessonRow = import("@pylab/db").LessonProgressRow;
+
+/** The facts the rules read, from the stored history. Exported for the tests. */
+export function milestoneFacts(
+  rows: readonly LessonRow[],
+  outcomes: readonly ItemOutcome[],
+  today: string,
+  timeZone: string,
+  levelPassed = false,
+): MilestoneFacts {
+  const shown = new Set(rows.flatMap((row) => row.solutionShown));
+  const completed = new Set(rows.filter((row) => row.completedAt).map((row) => row.lessonId));
+  // "First program" and "Error fixed" are about code: a right closed answer, or a closed item answered again, does not count.
+  const codeOutcomes = outcomes.filter((outcome) => {
+    const kind = getItem(outcome.itemId)?.kind;
+    return kind !== undefined && kind !== "multiple_choice" && kind !== "predict_output";
+  });
+  const byItem = new Map<string, ItemOutcome[]>();
+  for (const outcome of [...codeOutcomes].sort((a, b) => a.at.getTime() - b.at.getTime())) {
+    byItem.set(outcome.itemId, [...(byItem.get(outcome.itemId) ?? []), outcome]);
+  }
+  let errorsFixed = 0;
+  for (const [itemId, attempts] of byItem) {
+    if (shown.has(itemId)) continue;
+    const firstFail = attempts.findIndex((attempt) => !attempt.passed);
+    if (firstFail !== -1 && attempts.slice(firstFail + 1).some((attempt) => attempt.passed)) errorsFixed += 1;
+  }
+  let bestFirstTry = 0;
+  for (const row of rows) {
+    const path = pathOfStep(row.lessonId);
+    const step = path ? placeOf(path, row.lessonId)?.step : undefined;
+    if (!step || isProject(step)) continue;
+    const exercises = lessonPages(step).flatMap((page) =>
+      page.kind === "item" && page.phase === "practice" ? [page.itemId] : [],
+    );
+    bestFirstTry = Math.max(bestFirstTry, itemsSummary(exercises, outcomes, new Set(row.solutionShown)).firstTry);
+  }
+  const lessonsWithoutHelp = rows.filter(
+    (row) =>
+      row.completedAt && row.solutionShown.length === 0 && Object.values(row.hints).every((count) => count === 0),
+  ).length;
+  const modulesCompleted = PATHS.flatMap((path) => pathModules(path)).filter((module) =>
+    moduleSteps(module).every((step) => completed.has(step.id)),
+  ).length;
+  const practiceDays = new Set([
+    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
+    ...rows.flatMap((row) => (row.completedAt ? [dayOf(row.completedAt, timeZone)] : [])),
+  ]);
+  return {
+    passedAttempts: codeOutcomes.filter((outcome) => outcome.passed).length,
+    lessonsCompleted: completed.size,
+    modulesCompleted,
+    // The level-up exam (#30): the band it earned is the one the level milestone is about. The review comes with #26.
+    levelPassed,
+    bestFirstTryInLesson: bestFirstTry,
+    errorsFixed,
+    lessonsWithoutHelp,
+    reviewStreak: 0,
+    practiceDays: practiceDays.size,
+    bestWeekDays: bestWeekDays(practiceDays),
+    streakWeeks: streakWeeks(practiceDays, today),
+  };
+}
+
+export interface MilestoneView extends MilestoneStatus {
+  /** When it was earned; null while it is not. */
+  readonly earnedAt: Date | null;
+  /** Earned and not looked at yet: Today shows the "new" mark. */
+  readonly isNew: boolean;
+}
+
+/**
+ * The band the level milestone is about: the highest band the learner has earned with an exam, and until the first one
+ * the band their path leads to (before a path is chosen, P2). Passing an exam earns it at once.
+ */
+const levelBandOf = (profile: ProfileRow | null | undefined) =>
+  profile?.earnedBand ?? pathBands(profile?.currentPath ?? "P1_P2").to;
+
+/** Every milestone but the level one: once all are stored, only a new band can earn anything. */
+const FIXED_KEYS = MILESTONE_IDS.filter((id) => id !== "level");
+
+async function load(db: Db, learner: Learner, now: Date, timeZone: string, profile: ProfileRow | null | undefined) {
+  const [rows, outcomes] = await Promise.all([
+    lessonProgressRepository.list(db, learner.userId),
+    practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
+  ]);
+  const facts = milestoneFacts(rows, outcomes, dayOf(now, timeZone), timeZone, Boolean(profile?.earnedBand));
+  return evaluateMilestones(facts, levelBandOf(profile));
+}
+
+/**
+ * Stores the milestones that are earned and not stored yet, and returns their keys: what just happened. Calling it
+ * again returns nothing. It never throws: a milestone must not get in the way of the practice that triggered it.
+ */
+export async function earnMilestones(learner: Learner, options: PracticeOptions = {}): Promise<string[]> {
+  try {
+    const db = options.db ?? getDb();
+    const now = options.now ?? new Date();
+    const [profile, stored] = await Promise.all([
+      profileRepository.get(db, learner.userId),
+      milestoneRepository.list(db, learner.userId),
+    ]);
+    const keys = new Set(stored.map((row) => row.key));
+    // A learner who has every milestone costs this one small read, not the whole history.
+    if (FIXED_KEYS.every((id) => keys.has(id)) && keys.has(levelKey(levelBandOf(profile)))) return [];
+    const statuses = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
+    return await milestoneRepository.record(db, learner.userId, newlyEarned(statuses, keys), now);
+  } catch (error) {
+    console.warn("[milestones] could not evaluate", error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
+/** Every milestone with its state, for the milestones page and Today. Catches up on any milestone earned meanwhile. */
+export async function getMilestones(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneView[]> {
+  const db = options.db ?? getDb();
+  const now = options.now ?? new Date();
+  const [profile, stored] = await Promise.all([
+    profileRepository.get(db, learner.userId),
+    milestoneRepository.list(db, learner.userId),
+  ]);
+  const statuses = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
+  const fresh = newlyEarned(statuses, new Set(stored.map((row) => row.key)));
+  // Catching up is a bonus: a failed write must not break the page that only reads.
+  await milestoneRepository.record(db, learner.userId, fresh, now).catch((error: unknown) => {
+    console.warn("[milestones] could not store", error instanceof Error ? error.message : error);
+    return [];
+  });
+  const rows = new Map(
+    [...stored, ...(await milestoneRepository.list(db, learner.userId))].map((row) => [row.key, row] as const),
+  );
+  return statuses.map((status) => {
+    const row = rows.get(status.key);
+    // A milestone earned is stored for good, even if the rules would not say so today.
+    const earned = status.state === "earned" || row !== undefined;
+    return {
+      ...status,
+      state: earned ? "earned" : status.state,
+      earnedAt: earned ? (row?.earnedAt ?? now) : null,
+      isNew: earned && row !== undefined && row.seenAt === null,
+    };
+  });
+}
+
+/** The learner looked at these: the "new" mark goes away. */
+export async function markMilestonesSeen(learner: Learner, keys: readonly string[], options: PracticeOptions = {}) {
+  await milestoneRepository.markSeen(options.db ?? getDb(), learner.userId, keys, options.now);
+}
