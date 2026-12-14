@@ -3,8 +3,8 @@
 // A line counts as covered when either run executed it. The e2e report lists every line of code with its count; the
 // unit report is by statement, so a line is run in a unit test when the innermost statement around it ran. The lines
 // measured are the ones a statement starts on (as vitest counts them), for both runs: an e2e line outside them is ignored. Prints the lines covered per area and for the total, and fails
-// when the total is under the floor (`--min 80`, the default) or when the e2e tests alone are under theirs (`--min-e2e`, off by default). Same files as vitest.config.ts measures.
-//   node scripts/coverage-merge.mjs [--min 80] [--min-e2e 60] [--json coverage/merged-summary.json]
+// when the total is under the floor (`--min`, 80 by default) or when the e2e tests alone are under theirs (`--min-e2e`, off by default). Same files as vitest.config.ts measures.
+//   node scripts/coverage-merge.mjs [--min 80] [--min-e2e 62] [--json coverage/merged-summary.json]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
