@@ -16,7 +16,7 @@ Decisioni di Luca (14 dicembre 2026): l'apprendimento deve essere semplice, line
 - **Lezione in tre colonne su desktop**: a sinistra lo schema della lezione e il riassunto del concetto, al centro la consegna, a destra editor, feedback in una frase ed elenco compatto dei test. Su telefono è tutto in colonna.
 - **Tutor a scomparsa**: un pulsante "Tutor" nell'intestazione apre un pannello laterale con aiuti graduali (al massimo 3) e domande libere, e lo richiude.
 - **Feedback in una frase** in italiano semplice; il messaggio originale di Python è chiuso, a un clic.
-- **Gamification leggera**: obiettivo settimanale e settimane di fila, nient'altro.
+- **Gamification sobria** (approvata il 14 dicembre 2026, vedi Decisions 6): obiettivo settimanale e settimane di fila, mappa del livello sempre visibile, dodici traguardi che premiano come si impara (non quanto tempo si passa), qualche micro-animazione e una chiusura di modulo che dice cosa si sa fare. Niente punti, classifiche, serie che si perdono, suoni, coriandoli o mascotte.
 
 ## Solution overview
 
@@ -70,6 +70,8 @@ Un'app web Next.js 16 in un monorepo (template di Fluently) con:
 ### Account
 - **US-18** Come utente voglio esportare i miei dati e cancellare l'account, così controllo cosa resta.
 - **US-19** Come utente in beta voglio vedere che il mio accesso è gratuito e fino a quando, senza pagine di pagamento, così so cosa aspettarmi. (Dopo la beta: disdetta con un clic, accesso fino alla fine del periodo pagato.)
+
+- **US-20** Come studente voglio vedere a colpo d'occhio dove sono nel livello e che cosa ho già ottenuto (traguardi, settimane di fila), così ho voglia di tornare domani. (Gamification sobria, Decisions 6.)
 
 ## Tipi di item
 
@@ -152,8 +154,17 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 5. **Repository GitHub privato `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy.
 6. **Chi decide l'esito della pratica (#50, scelta B).** Nella pratica, per gli esercizi senza test nascosti, decide il browser (Pyodide): niente costo di sandbox per ogni "Controlla". Ogni consegna registra il runner (`browser` o `server`). Gli esiti `browser` contano per la pratica (avanzare nella lezione, riepiloghi, settimana) ma **mai per l'esame**: la prontezza all'esame legge solo esiti verificati dal server (risposte chiuse, esecuzioni nella sandbox server, `getExamEvidence` in `services`), e l'esame stesso riesegue tutto sul server con test nascosti. Chi falsifica il risultato nel browser inganna solo la propria pratica.
 
+6. **Gamification sobria** (approvata da Luca il 14 dicembre 2026). Tavole G1–G5 nel canvas, issue #69–#73 nello Sprint 3.
+   - *Mappa del livello*: su Oggi la barra dei moduli diventa un percorso a tappe (fatto, in corso, prossime, esame), con lo stesso schema nella pagina Percorso.
+   - *Traguardi*: 12 nel pacchetto iniziale in tre gruppi (Imparare: Primo programma, Prima lezione, Primo modulo, Livello; Metodo: Al primo colpo, Errore corretto, Da solo, Memoria in forma; Costanza: Tre sessioni, Dieci sessioni, Settimana piena, 4 settimane di fila). Si calcolano con regole pure in `progress-policy`, si salvano in una tabella additiva `learner_milestones` (utente, chiave, data). Sono tutti sempre visibili, nessuno è bloccato; quelli non ancora ottenuti dicono come ottenerli. Tre e dieci sessioni coincidono con le soglie D7 e D30 della misura.
+   - *Movimento*: spunte dei test che si disegnano una dopo l'altra, avanzamento che si riempie, toast del traguardo; da 120 a 300 ms, solo opacità, transform e tratto SVG, nessun movimento con `prefers-reduced-motion`.
+   - *Fine modulo* (mini-progetto compreso): schermata con il modulo in un colpo d'occhio, «Ora sai fare» (gli obiettivi del curriculum), l'eventuale traguardo e il percorso aggiornato. Il passaggio di banda resta E3 (#30).
+   - *Costi*: nessuna chiamata AI, nessuna dipendenza nuova, una tabella additiva.
+   - *Non si fa*: punti esperienza, classifiche, serie giornaliere che si azzerano, sfide, suoni, coriandoli, mascotte, notifiche di richiamo.
+
 ## Open questions
 
 - Limiti definitivi della sandbox (tempo, memoria, esecuzioni al giorno per persona).
 - Taratura delle bande e delle soglie d'esame dopo i primi utenti.
 - Prezzi e piani quando si apre al pubblico.
+- Elenco e nomi dei traguardi dopo i primi utenti: cosa premiano davvero, cosa ignorano.

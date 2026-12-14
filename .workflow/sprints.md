@@ -35,7 +35,7 @@ Un collega invitato entra con il codice via email e fa una lezione completa con 
 
 ## Sprint 3 — Test d'ingresso, esame e beta online
 
-2027-01-11 → 2027-01-22 · 22/40 punti
+2027-01-11 → 2027-01-22 · 38/40 punti
 
 La beta si apre agli invitati: test d'ingresso adattivo, esame di livello con regole fisse, smoke test in produzione.
 
@@ -45,6 +45,11 @@ La beta si apre agli invitati: test d'ingresso adattivo, esame di livello con re
 - #29 Implement the exam rules as pure functions (3)
 - #30 Build the exam run and results (5)
 - #40 Open the beta: domain, invite-only check and production smoke test (1)
+- #69 Add milestone rules and the learner_milestones table (5) — gamification sobria (PRD Decisions 6, scelta di Luca, 14 dicembre 2026)
+- #70 Add completion motion and the milestone toast (3)
+- #71 Draw the level trail and week history on Today (3)
+- #72 Build the milestones page (3)
+- #73 Build the module-completed screen (2)
 
 ## Sprint 4 — Beta completa
 

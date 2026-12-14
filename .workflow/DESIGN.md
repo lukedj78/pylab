@@ -162,7 +162,7 @@ A quiet slate-and-white workspace where the code editor is the hero, one electri
 
 Starting reference: the "daylight IDE" style on Refero Styles (Val Town). Taken from it: the near-white canvas, the cool slate neutrals, the humanist sans plus monospace pairing, flat hairline surfaces, and the rule that colour only appears where state changes. Not taken: brand, logo, copy, illustrations or proprietary fonts (iA Writer Mono is replaced by JetBrains Mono).
 
-PyLab is a daylight lab bench for learning Python: a white work surface on a pale slate page, structured by hairline borders instead of shadows. Typography carries the identity: IBM Plex Sans for everything people read, JetBrains Mono for everything the computer reads (code, output, file names, test names) and for small uppercase eyebrows. Colour is rationed like a cursor. Cyan is the run button and nothing else that fills; green belongs to passing tests and earned progress; red belongs to failing tests and tracebacks; violet marks what the tutor agent says. Everything else stays slate. The one expressive moment of the product is the instant all tests turn green: the run button's cyan hands over to a green "all tests passed" bar, and that is the only celebration the interface allows itself.
+PyLab is a daylight lab bench for learning Python: a white work surface on a pale slate page, structured by hairline borders instead of shadows. Typography carries the identity: IBM Plex Sans for everything people read, JetBrains Mono for everything the computer reads (code, output, file names, test names) and for small uppercase eyebrows. Colour is rationed like a cursor. Cyan is the run button and nothing else that fills; green belongs to passing tests and earned progress; red belongs to failing tests and tracebacks; violet marks what the tutor agent says. Everything else stays slate. The expressive moments of the product are few and all earned: the instant all tests turn green (the run button's cyan hands over to a green "all tests passed" bar, rows ticking one after the other), a finished lesson, a new milestone (a quiet toast) and a finished module. Each one is a short, flat, slate-and-green motion of at most 300 ms; nothing else celebrates.
 
 ## Tokens — Colors
 
@@ -279,9 +279,29 @@ Page Slate background, hairline top border, Run Button on the right. Status text
 Each row: a status mark (check in Pass Green, cross in Fail Red, dash in Iron when not run), the test name in mono, and, for a failure, expected vs received in two mono lines. Passed rows sit on Pass Wash, failed rows on Fail Wash. Hidden tests show only their number and outcome, never their content.
 
 ### All Tests Passed Bar (kit: Alert `soft-tone`, `variant="success"`)
-**Role:** The single celebration in the product.
+**Role:** The first and most frequent celebration in the product.
 
-Replaces the run status when every test is green: Pass Wash background, Pass Green check and text "All tests passed", the time taken, and the next step button. No confetti, no animation beyond a 200ms fade.
+Replaces the run status when every test is green: Pass Wash background, Pass Green check and text "All tests passed", the time taken, and the next step button. No confetti. The bar fades in over 200 ms while the test rows tick one after the other (see Motion).
+
+### Level Trail (kit gap: Trail)
+**Role:** Where the learner is in the level, on Today and on the Path page.
+
+One node per module joined by 4px lines: done is a Pass Green disc with a check, current is a Run Cyan ring on Cyan Mist with the line after it filled in cyan up to the lesson reached, next ones are Porcelain rings, and the level exam is a dashed square with a flag. Labels in IBM Plex Sans 13px, the current one bold with a mono "lesson 5 of 7" under it. On phone only the nodes show, with a one-line caption.
+
+### Milestone Stamp (kit gap: Stamp)
+**Role:** One milestone on the Milestones tab, in the Today card and in the toast.
+
+A 44px rounded tile with a stroke icon, a title (IBM Plex Sans 700 15px) and a one-line "how to earn it". Earned: Pass Wash tile, Pass Green icon, a small check, the date in mono. In progress: Page Slate tile and a slim Iron bar with `3/5`. Not earned: a dashed Porcelain tile and Slate text. Nothing is hidden or locked, and cyan is never used.
+
+### Milestone Toast (kit: Alert `soft-tone` as a popup)
+**Role:** Tells the learner a milestone was just earned.
+
+White card with the one popup shadow, an eyebrow `NEW MILESTONE` in Pass Green, the stamp title and one sentence, a "See milestones" link and a close button. Slides up 12px and fades in over 240 ms, 600 ms after the green bar; `role="status"`, 6 seconds, paused on hover, never takes focus. Several at once become one toast: "2 new milestones".
+
+### Week History (kit gap: WeekHistory)
+**Role:** The last 8 weeks (13 on the Milestones tab) as squares.
+
+16–20px squares, 4px radius: goal met in Pass Green, partial in a light green tint, none in Porcelain, this week outlined in Run Cyan. A legend sits below on the Milestones tab.
 
 ### Output Console (kit: CodeBlock `variant="soft"`)
 **Role:** What `print` wrote.
@@ -318,6 +338,15 @@ Status ring (empty, in progress in Run Cyan, done in Pass Green), objective text
 
 JetBrains Mono 500 11px uppercase, +0.1em tracking, Slate. Example: `EXERCISE 3 OF 5 · LISTS`.
 
+## Motion
+
+Added with the gamification proposal (PRD Decisions 6). Four moments move, nothing else does: all tests green, lesson finished, a milestone earned, a module or level finished.
+
+- Only `opacity`, `transform` and SVG stroke; 120–300 ms; easing `cubic-bezier(.2,.7,.2,1)`. No loops, bounces or blocking.
+- Test rows tick one after another (180 ms stroke, 40 ms stagger), the run bar fades cyan to green (200 ms), the lesson or path progress fills (300 ms), the milestone toast comes last (240 ms, 600 ms later).
+- `prefers-reduced-motion: reduce`: only the final state appears, with no movement.
+- No sound, ever. Green is earned (tests passed, progress made); using the tutor takes nothing away.
+
 ## Simplicity with context
 
 One primary button per view, 16–17px lesson text, generous white space, but always show where the learner is. Today: the "Continue the lesson" card, the level's module bar, the current module's lesson map in a 340px side column. Lesson (desktop): a 260px left column with the lesson outline and the concept recap, a 400px instruction column, and the editor, one-line feedback and compact test list on the right; the lesson header carries breadcrumb, step count and progress, the Tutor toggle and Exit. The tutor is a 380px slide-in drawer (bottom sheet on phone) that opens from the header toggle and closes with ×; it is never open by default. Raw tracebacks and secondary actions are collapsed behind a link.
@@ -336,6 +365,6 @@ One primary button per view, 16–17px lesson text, generous white space, but al
 
 - Don't add a second filled accent colour or use cyan for decoration.
 - Don't use green or red for anything that isn't a test result or a status.
-- Don't celebrate with confetti, mascots or sounds; the green bar is enough.
+- Don't celebrate with confetti, mascots or sounds, and don't add points, ranks, leaderboards or streaks that reset; the four motions above are all the interface has.
 - Don't show hidden tests, item text or solutions anywhere outside their allowed moment.
 - Don't hand-draw a surface, badge or button: compose ui-agent primitives, and add a variant here first when one is missing.

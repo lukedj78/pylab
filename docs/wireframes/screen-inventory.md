@@ -79,3 +79,13 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 | X5 | Access denied (403) for non-admins | `forbidden` | user | US-3 | Er |
 | X6 | Session expired, sign in again without losing code | `dialog` | user | US-1, US-2 | Er |
 | X7 | Python can't start in this browser, fall back to the server sandbox | `panel` | user | US-8 | Er |
+
+## G — Milestones and motion (approved, PRD Decisions 6)
+
+| ID | Screen | Route | Roles | Stories | States |
+|---|---|---|---|---|---|
+| G1 | Today with the level trail, weekly history and milestones card | `/app` | user | US-7, US-20 | — |
+| G2 | Exercise solved: ticks, progress fill, milestone toast | `/app/lesson/[id]` | user | US-8, US-20 | S |
+| G3 | Milestones tab on the Path page (12 milestones, 13-week history) | `/app/path` | user | US-20 | — |
+| G4 | Module completed: what you can do now, new milestone, next module | `/app/lesson/[id]/done` | user | US-12, US-20 | S |
+| G5 | Motion rules, toast states and cost | spec | — | US-20 | — |
