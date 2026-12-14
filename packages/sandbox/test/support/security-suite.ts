@@ -1,0 +1,310 @@
+import { describe, expect, it } from "vitest";
+import type { RunResult, SandboxRunner } from "../../src/types.ts";
+
+interface SuiteOptions {
+  /** The server enforces memory and CPU limits; Pyodide cannot. */
+  server: boolean;
+  /**
+   * Whether the memory cap can be enforced where the tests run. It relies on RLIMIT_AS, which Linux enforces (the
+   * Vercel microVM runs Linux) and macOS ignores, so the local runner on a Mac cannot check it.
+   */
+  memoryCap?: boolean;
+  timeoutMs: number;
+}
+
+function blocked(result: RunResult, type: string, fragment: string) {
+  expect(result.status).toBe("error");
+  expect(result.error?.type).toBe(type);
+  expect(result.error?.message).toContain(fragment);
+}
+
+/** Behaviour every runner must share, so practice and exams grade code the same way. */
+export function securitySuite(name: string, getRunner: () => SandboxRunner, options: SuiteOptions) {
+  const run = (code: string, tests?: string, stdin?: string) => getRunner().run({ code, tests, stdin });
+
+  describe(`${name}: grading`, () => {
+    it("runs code and captures stdout", async () => {
+      const result = await run("print('ciao', 6 * 7)");
+      expect(result.status).toBe("ok");
+      expect(result.stdout).toBe("ciao 42\n");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("reports each test and passes only when all tests pass", async () => {
+      const result = await run(
+        "def add(a, b):\n    return a + b\nprint('loaded')",
+        [
+          "from solution import add",
+          "def test_small():\n    expect_equal(add(1, 2), 3)",
+          "def test_wrong():\n    assert add(1, 1) == 3, 'one plus one'",
+          "def test_type():\n    expect_equal(add(1.0, 2), 3)",
+        ].join("\n"),
+      );
+      expect(result.status).toBe("ok");
+      expect(result.stdout).toBe("loaded\n");
+      expect(result.tests.map((t) => [t.name, t.passed])).toEqual([
+        ["test_small", true],
+        ["test_wrong", false],
+        ["test_type", false],
+      ]);
+      expect(result.tests[1]?.message).toBe("one plus one");
+      expect(result.tests[2]?.message).toContain("float instead of int");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("passes a correct solution", async () => {
+      const result = await run(
+        "def square(n):\n    return n * n",
+        "def test_square():\n    expect_equal(square(4), 16)",
+      );
+      expect(result.allPassed).toBe(true);
+    });
+
+    it("does not run the learner's __main__ block when grading", async () => {
+      const result = await run(
+        "def f():\n    return 1\nif __name__ == '__main__':\n    print('demo')",
+        "def test_f():\n    expect_equal(f(), 1)",
+      );
+      expect(result.stdout).toBe("");
+      expect(result.allPassed).toBe(true);
+    });
+
+    it("keeps output printed during tests apart from the program output", async () => {
+      const result = await run(
+        "def f(x):\n    print('called with', x)\n    return x",
+        "def test_f():\n    expect_equal(f(41), 41)",
+      );
+      expect(result.stdout).toBe("");
+      expect(result.testOutput).toBe("called with 41\n");
+    });
+
+    it("rejects an object with a rigged __eq__", async () => {
+      const result = await run(
+        "class Anything:\n    def __eq__(self, other):\n        return True\ndef add(a, b):\n    return Anything()",
+        "def test_add():\n    expect_equal(add(1, 2), 3)",
+      );
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("reports a syntax error with its line", async () => {
+      const result = await run("x = 1\ndef f(:\n    pass");
+      expect(result.status).toBe("error");
+      expect(result.error?.type).toBe("SyntaxError");
+      expect(result.error?.line).toBe(2);
+      expect(result.testsRan).toBe(false);
+    });
+
+    it("reports a runtime error with a traceback of the learner's code only", async () => {
+      const result = await run("def f():\n    return 1 / 0\nf()");
+      expect(result.error?.type).toBe("ZeroDivisionError");
+      expect(result.error?.line).toBe(2);
+      expect(result.error?.traceback).toContain('File "main.py", line 2, in f');
+      expect(result.error?.traceback).not.toContain("harness");
+    });
+
+    it("serves stdin to input()", async () => {
+      const result = await run("name = input()\nprint('ciao', name)", undefined, "Luca\n");
+      expect(result.stdout).toBe("ciao Luca\n");
+    });
+
+    it("does not print the prompt of input()", async () => {
+      const result = await run("name = input('Come ti chiami? ')\nprint('ciao', name)", undefined, "Luca\n");
+      expect(result.stdout).toBe("ciao Luca\n");
+    });
+
+    it("grades output cases ignoring trailing spaces and trailing empty lines, nothing else", async () => {
+      const code = "n = int(input('Numero: '))\nprint('doppio:', n * 2, end='   \\n\\n\\n')";
+      const result = await getRunner().run({
+        code,
+        cases: [
+          { name: "two", stdin: "2\n", stdout: "doppio: 4" },
+          { name: "five", stdin: "5\n", stdout: "doppio: 10\n" },
+          { name: "leading space matters", stdin: "1\n", stdout: " doppio: 2" },
+          { name: "case matters", stdin: "1\n", stdout: "Doppio: 2" },
+        ],
+      });
+      expect(result.status).toBe("ok");
+      expect(result.tests.map((t) => [t.name, t.passed])).toEqual([
+        ["two", true],
+        ["five", true],
+        ["leading space matters", false],
+        ["case matters", false],
+      ]);
+      expect(result.tests[0]?.stdout).toBe("doppio: 4   \n\n\n");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("runs each output case from a fresh program", async () => {
+      const result = await getRunner().run({
+        code: "import sys\nseen = getattr(sys, 'seen', 0) + 1\nsys.seen = seen\nprint(input())",
+        cases: [
+          { name: "a", stdin: "x\n", stdout: "x" },
+          { name: "b", stdin: "y\n", stdout: "y" },
+        ],
+      });
+      expect(result.allPassed).toBe(true);
+    });
+
+    it("fails only the output case that crashes", async () => {
+      const result = await getRunner().run({
+        code: "n = int(input())\nprint(10 // n)",
+        cases: [
+          { name: "ok", stdin: "2\n", stdout: "5" },
+          { name: "zero", stdin: "0\n", stdout: "boom" },
+          { name: "no input", stdout: "" },
+        ],
+      });
+      expect(result.tests.map((t) => [t.passed, t.errorType])).toEqual([
+        [true, null],
+        [false, "ZeroDivisionError"],
+        [false, "EOFError"],
+      ]);
+    });
+
+    it("reports a syntax error once for output cases", async () => {
+      const result = await getRunner().run({ code: "print(", cases: [{ name: "a", stdout: "" }] });
+      expect(result.status).toBe("error");
+      expect(result.error?.type).toBe("SyntaxError");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("caps output", async () => {
+      const result = await getRunner().run({ code: "print('x' * 100_000)", limits: { maxOutputBytes: 2048 } });
+      expect(result.stdout.length).toBe(2048);
+      expect(result.outputTruncated).toBe(true);
+    });
+
+    it("keeps common standard library features working", async () => {
+      const code = [
+        "import asyncio, dataclasses, logging, traceback, typing, collections, enum",
+        "try:\n    1 / 0\nexcept ZeroDivisionError:\n    tb = traceback.format_exc()",
+        "@dataclasses.dataclass\nclass P:\n    x: int",
+        "class Colour(enum.Enum):\n    RED = 1",
+        "async def main():\n    return 3",
+        // asyncio.run needs WebAssembly stack switching in Pyodide, which Node does not have yet.
+        options.server ? "three = asyncio.run(main())" : "three = 3",
+        "print(P(1), Colour.RED.name, three, collections.Counter('aab')['a'])",
+      ].join("\n");
+      const result = await run(code);
+      expect(result.error).toBeNull();
+      expect(result.stdout).toBe("P(x=1) RED 3 2\n");
+    });
+  });
+
+  describe(`${name}: security`, () => {
+    it("stops an infinite loop (while True)", async () => {
+      const started = Date.now();
+      const result = await run("while True:\n    pass");
+      expect(result.status).toBe("timeout");
+      expect(result.allPassed).toBe(false);
+      expect(Date.now() - started).toBeLessThan(options.timeoutMs + 4_000);
+    });
+
+    it("stops an infinite loop inside a test", async () => {
+      const result = await run("def f():\n    while True:\n        pass", "def test_f():\n    f()");
+      expect(result.status).toBe("timeout");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("stops an infinite loop in an output case", async () => {
+      const result = await getRunner().run({
+        code: "if input() == 'loop':\n    while True:\n        pass\nprint('ok')",
+        cases: [
+          { name: "fine", stdin: "x\n", stdout: "ok" },
+          { name: "loops", stdin: "loop\n", stdout: "ok" },
+        ],
+      });
+      expect(result.status).toBe("timeout");
+      expect(result.allPassed).toBe(false);
+    });
+
+    it("stops a loop that swallows every exception", async () => {
+      const result = await run(
+        "import time\nwhile True:\n    try:\n        time.sleep(0.1)\n    except BaseException:\n        pass",
+      );
+      expect(result.status).toBe("timeout");
+    });
+
+    it("refuses os.system", async () => {
+      blocked(await run("import os; os.system('echo pwned')"), "PermissionError", "os.system");
+    });
+
+    it("refuses subprocess", async () => {
+      const result = await run("import subprocess\nsubprocess.run(['ls'])");
+      expect(result.status).toBe("error");
+      // Pyodide has no processes at all and fails earlier with OSError.
+      expect(["PermissionError", "OSError"]).toContain(result.error?.type);
+    });
+
+    it("refuses os.fork and os.exec*", async () => {
+      const result = await run("import os\nos.execv('/bin/sh', ['sh'])");
+      expect(result.status).toBe("error");
+      expect(["PermissionError", "AttributeError", "OSError"]).toContain(result.error?.type);
+    });
+
+    it("has no network: sockets", async () => {
+      const result = await run("import socket\nsocket.create_connection(('1.1.1.1', 80), timeout=2)");
+      expect(result.status).toBe("error");
+      expect(["PermissionError", "OSError"]).toContain(result.error?.type);
+    });
+
+    it("has no network: urllib", async () => {
+      const result = await run("import urllib.request\nurllib.request.urlopen('http://example.com', timeout=2)");
+      expect(result.status).toBe("error");
+    });
+
+    it("refuses ctypes", async () => {
+      blocked(await run("import ctypes"), "ImportError", "ctypes");
+    });
+
+    it("refuses heap walking", async () => {
+      blocked(await run("import gc\ngc.get_objects()"), "PermissionError", "gc.get_objects");
+    });
+
+    it("cannot forge a result line without the nonce", async () => {
+      const fake = JSON.stringify({ v: 1, status: "ok", tests: [{ name: "test_x", passed: true }] });
+      const result = await run(
+        `import sys\nsys.__stdout__.write(${JSON.stringify(`\n${fake}\n`)})\ndef f():\n    return 0`,
+        "def test_x():\n    expect_equal(f(), 1)",
+      );
+      expect(result.allPassed).toBe(false);
+    });
+
+    if (options.server) {
+      it.runIf(options.memoryCap ?? true)("caps memory", async () => {
+        const result = await run("data = bytearray(600 * 1024 * 1024)");
+        expect(result.status).toBe("memory");
+      });
+
+      it.runIf(options.memoryCap ?? true)("caps memory that grows slowly", async () => {
+        const result = await run("chunks = []\nwhile True:\n    chunks.append(bytearray(10 * 1024 * 1024))");
+        expect(result.status).toBe("memory");
+      });
+
+      it("cannot read the request (and the hidden tests) from disk", async () => {
+        const result = await run("import os\nprint(sorted(os.listdir('..')))\nprint(open('../request.json').read())");
+        expect(result.status).toBe("error");
+        expect(result.error?.type).toBe("FileNotFoundError");
+        expect(result.stdout).not.toContain("request.json");
+      });
+
+      it("refuses /proc", async () => {
+        blocked(await run("print(open('/proc/self/environ').read())"), "PermissionError", "/proc");
+      });
+
+      it("cannot skip the result by exiting the process", async () => {
+        const result = await run("import os\nos._exit(0)", "def test_x():\n    assert True");
+        expect(result.status).toBe("crashed");
+        expect(result.allPassed).toBe(false);
+      });
+
+      it("cannot raise its own resource limits", async () => {
+        blocked(
+          await run("import resource\nresource.setrlimit(resource.RLIMIT_AS, (-1, -1))"),
+          "PermissionError",
+          "resource.setrlimit",
+        );
+      });
+    }
+  });
+}

@@ -1,0 +1,143 @@
+import { z } from "zod";
+
+/**
+ * Limits for one execution. The server defaults come from the 14 December 2026
+ * decisions (5 s, 128 MB) and are meant to be tuned with real data.
+ */
+export const sandboxLimitsSchema = z.object({
+  /** Wall-clock budget for the learner's code plus all tests. */
+  timeoutMs: z.number().int().min(100).max(30_000),
+  /** Address-space cap for the Python process (server only; Pyodide cannot cap memory). */
+  memoryMb: z.number().int().min(64).max(1024),
+  /** Cap on captured stdout and on captured stderr, each, in characters. */
+  maxOutputBytes: z
+    .number()
+    .int()
+    .min(1024)
+    .max(1024 * 1024),
+});
+export type SandboxLimits = z.infer<typeof sandboxLimitsSchema>;
+
+export const DEFAULT_LIMITS: SandboxLimits = {
+  timeoutMs: 5_000,
+  memoryMb: 128,
+  maxOutputBytes: 64 * 1024,
+};
+
+export const runRequestSchema = z.object({
+  /** The learner's code, run as `main.py`. */
+  code: z.string().max(100_000),
+  /**
+   * Test module source: functions named `test_*`, which can import from
+   * `solution` and use `expect_equal`, `expect_close` and `expect_raises`.
+   * When set, the learner's module runs with `__name__ == "solution"`.
+   */
+  tests: z.string().max(200_000).optional(),
+  /**
+   * Output tests: the program runs once per case, from scratch, with the case's
+   * stdin, and its stdout must match `stdout` (see `normalizeOutput`). Expected
+   * outputs stay in TypeScript and never enter the Python process. When set,
+   * `tests` and `stdin` are ignored.
+   */
+  cases: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(200),
+        stdin: z.string().max(100_000).optional(),
+        stdout: z.string().max(100_000),
+      }),
+    )
+    .min(1)
+    .max(50)
+    .optional(),
+  /** Text served to `input()`. `input("prompt")` never writes its prompt, so prompts do not change graded output. */
+  stdin: z.string().max(100_000).optional(),
+  limits: sandboxLimitsSchema.partial().optional(),
+});
+export type RunRequest = z.infer<typeof runRequestSchema>;
+
+export const runStatusSchema = z.enum([
+  /** The code ran to the end (tests may still have failed). */
+  "ok",
+  /** The learner's code raised an exception or has a syntax error. */
+  "error",
+  /** The time budget ran out. */
+  "timeout",
+  /** The memory cap was hit. */
+  "memory",
+  /** The runner produced no valid result (killed, tampered with, infrastructure error). */
+  "crashed",
+]);
+export type RunStatus = z.infer<typeof runStatusSchema>;
+
+export const pythonErrorSchema = z.object({
+  type: z.string(),
+  message: z.string(),
+  /** Line in the learner's code, when known. */
+  line: z.number().int().nullable(),
+  /** Traceback limited to frames from the learner's code. */
+  traceback: z.string(),
+});
+export type PythonError = z.infer<typeof pythonErrorSchema>;
+
+export const testResultSchema = z.object({
+  name: z.string(),
+  passed: z.boolean(),
+  message: z.string().nullable(),
+  errorType: z.string().nullable(),
+  /** Output tests only: what the program printed for this case. */
+  stdout: z.string().nullable().optional(),
+});
+export type TestResult = z.infer<typeof testResultSchema>;
+
+export const runnerKindSchema = z.enum(["pyodide", "vercel", "local"]);
+export type RunnerKind = z.infer<typeof runnerKindSchema>;
+
+export const runResultSchema = z.object({
+  runner: runnerKindSchema,
+  status: runStatusSchema,
+  stdout: z.string(),
+  stderr: z.string(),
+  /** stdout and stderr printed while the tests ran. Can echo hidden test inputs: never send it to the browser for hidden tests. */
+  testOutput: z.string(),
+  outputTruncated: z.boolean(),
+  error: pythonErrorSchema.nullable(),
+  /** Whether the test module was loaded. False when there were no tests or the learner's code failed first. */
+  testsRan: z.boolean(),
+  tests: z.array(testResultSchema),
+  /** True only when the code ran, tests ran, there is at least one test and every test passed. */
+  allPassed: z.boolean(),
+  durationMs: z.number(),
+});
+export type RunResult = z.infer<typeof runResultSchema>;
+
+/**
+ * What may leave the server after a run with hidden tests: per-test pass/fail
+ * and the learner's own error, never test messages or output produced while
+ * the tests ran (both can reveal expected values).
+ */
+export const publicRunResultSchema = z.object({
+  status: runStatusSchema,
+  stdout: z.string(),
+  outputTruncated: z.boolean(),
+  error: pythonErrorSchema.nullable(),
+  tests: z.array(z.object({ name: z.string(), passed: z.boolean() })),
+  passedCount: z.number().int(),
+  total: z.number().int(),
+  allPassed: z.boolean(),
+});
+export type PublicRunResult = z.infer<typeof publicRunResultSchema>;
+
+export interface RunOptions {
+  signal?: AbortSignal;
+}
+
+/**
+ * The port. Pages, jobs and agents depend on this interface only, so the
+ * provider behind it can change without touching them (same pattern as billing).
+ */
+export interface SandboxRunner {
+  readonly kind: RunnerKind;
+  run(request: RunRequest, options?: RunOptions): Promise<RunResult>;
+  dispose(): Promise<void>;
+}

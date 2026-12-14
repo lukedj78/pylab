@@ -6,6 +6,7 @@ import {
   readBillingEnv,
   readEnv,
   readPaymentsProvider,
+  readSandboxEnv,
   readServerEnv,
 } from "../src/index.ts";
 
@@ -49,5 +50,32 @@ describe("environment", () => {
       SIGNUP_MODE: "open",
       ADMIN_EMAILS: ["luca@example.com", "b@c.it"],
     });
+  });
+});
+
+describe("readSandboxEnv", () => {
+  it("defaults to Vercel with 5 s and 128 MB", () => {
+    expect(readSandboxEnv({})).toMatchObject({
+      SANDBOX_PROVIDER: "vercel",
+      SANDBOX_TIMEOUT_MS: 5_000,
+      SANDBOX_MEMORY_MB: 128,
+    });
+  });
+
+  it("refuses the local runner in production", () => {
+    expect(() => readSandboxEnv({ NODE_ENV: "production", SANDBOX_PROVIDER: "local" })).toThrow("not in production");
+  });
+
+  it("needs Vercel credentials in production, all three together", () => {
+    expect(() => readSandboxEnv({ NODE_ENV: "production" })).toThrow("VERCEL_OIDC_TOKEN");
+    expect(() => readSandboxEnv({ VERCEL_TOKEN: "t" })).toThrow("together");
+    expect(readSandboxEnv({ NODE_ENV: "production", VERCEL_OIDC_TOKEN: "oidc" })).toBeTruthy();
+    expect(
+      readSandboxEnv({ NODE_ENV: "production", VERCEL_TEAM_ID: "a", VERCEL_PROJECT_ID: "b", VERCEL_TOKEN: "c" }),
+    ).toBeTruthy();
+  });
+
+  it("refuses limits outside the sandbox's own caps", () => {
+    expect(() => readSandboxEnv({ SANDBOX_TIMEOUT_MS: "60000" })).toThrow();
   });
 });

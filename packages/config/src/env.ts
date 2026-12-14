@@ -140,3 +140,43 @@ export type AdminEnv = z.infer<typeof adminEnvSchema>;
 export function readAdminEnv(source: Record<string, string | undefined> = process.env): AdminEnv {
   return adminEnvSchema.parse(source);
 }
+
+/**
+ * What the server sandbox needs (@pylab/sandbox), read lazily on the first graded run. On Vercel the SDK authenticates
+ * with VERCEL_OIDC_TOKEN; elsewhere the three VERCEL_* values go together. `local` runs a local python3 without
+ * isolation and is refused in production.
+ */
+export const sandboxEnvSchema = envSchema
+  .extend({
+    SANDBOX_PROVIDER: z.enum(["vercel", "local"]).default("vercel"),
+    VERCEL_OIDC_TOKEN: z.string().optional(),
+    VERCEL_TEAM_ID: z.string().optional(),
+    VERCEL_PROJECT_ID: z.string().optional(),
+    VERCEL_TOKEN: z.string().optional(),
+    /** Per-run limits; @pylab/sandbox still caps them (30 s, 1024 MB). */
+    SANDBOX_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+    SANDBOX_MEMORY_MB: z.coerce.number().int().min(64).max(1024).default(128),
+  })
+  .superRefine((env, ctx) => {
+    if (env.SANDBOX_PROVIDER === "local" && env.NODE_ENV === "production")
+      ctx.addIssue({ code: "custom", path: ["SANDBOX_PROVIDER"], message: "local is not isolated: not in production" });
+    const explicit = [env.VERCEL_TEAM_ID, env.VERCEL_PROJECT_ID, env.VERCEL_TOKEN].filter(Boolean).length;
+    if (explicit !== 0 && explicit !== 3)
+      ctx.addIssue({
+        code: "custom",
+        path: ["VERCEL_TOKEN"],
+        message: "set VERCEL_TEAM_ID, VERCEL_PROJECT_ID and VERCEL_TOKEN together",
+      });
+    if (env.SANDBOX_PROVIDER === "vercel" && explicit === 0 && !env.VERCEL_OIDC_TOKEN && env.NODE_ENV === "production")
+      ctx.addIssue({
+        code: "custom",
+        path: ["VERCEL_OIDC_TOKEN"],
+        message: "needs VERCEL_OIDC_TOKEN or VERCEL_TEAM_ID/VERCEL_PROJECT_ID/VERCEL_TOKEN",
+      });
+  });
+
+export type SandboxEnv = z.infer<typeof sandboxEnvSchema>;
+
+export function readSandboxEnv(source: Record<string, string | undefined> = process.env): SandboxEnv {
+  return sandboxEnvSchema.parse(source);
+}

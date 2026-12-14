@@ -1,0 +1,29 @@
+{
+  "name": "@pylab/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs learner Python code and tests behind one port: Pyodide in the browser for practice, Vercel Sandbox on the server for placement tests and exams.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./browser/worker": "./src/pyodide/worker.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "gen:harness": "node scripts/gen-harness.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:live": "SANDBOX_LIVE=1 vitest run test/vercel.live.test.ts"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "5.3.1",
+    "pyodide": "314.0.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
