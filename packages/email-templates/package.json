@@ -1,0 +1,25 @@
+{
+  "name": "@pylab/email-templates",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "the transactional emails (React Email + Tailwind) with their Italian and English copy, rendered to subject, HTML and plain text; no sending, no database access",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "email:dev": "email dev --dir emails --port 3001"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-email": "6.11.19"
+  },
+  "devDependencies": {
+    "@react-email/ui": "6.11.19",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

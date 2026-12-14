@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - ".workflow/**"
+      - "README.md"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - ".workflow/**"
+      - "README.md"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # The runner comes from the repository variable CI_RUNS_ON (a JSON label or list, e.g. ["self-hosted","mac"] for
+    # Luca's Mac, whose minutes are free); without it the job runs on ubuntu-latest. As in Fluently and Kairos.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: python3 scripts/check_boundaries.py --self-test
+      - run: pnpm typecheck
+      # Runs every package's tests once, measures coverage, writes the per-package table to the job summary and fails
+      # if the level logic drops below its floor (vitest.config.ts).
+      - run: pnpm test:coverage
+      - run: node scripts/coverage-summary.mjs
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+      # End-to-end in a real browser (apps/web/e2e, playwright.config.ts): a throwaway Postgres in memory, no model
+      # provider, no email provider. `e2e:coverage` builds the app with browser source maps, runs the tests with V8
+      # coverage on (server and browser) and writes apps/web/coverage/e2e. On Luca's Mac the browser stays installed.
+      - run: pnpm --filter @pylab/web exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
+      - run: pnpm --filter @pylab/web e2e:coverage
+      # The unit tests' and the end-to-end tests' coverage together (scripts/coverage-merge.mjs): a line counts when
+      # either ran it. The total goes to the job summary and fails the job under its floor.
+      - run: node scripts/coverage-merge.mjs --min 80 --json coverage/merged-summary.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-coverage-report
+          path: apps/web/coverage/e2e/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 14

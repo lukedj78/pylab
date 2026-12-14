@@ -1,0 +1,21 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# pnpm holds a freshly published version for a day (minimumReleaseAge); the fast-moving AI SDK stack is exempt by name.
+minimumReleaseAgeExclude:
+  - ai
+  - "@ai-sdk/*"
+  - "@vercel/*"
+
+# Dependencies whose install scripts may run. These ship prebuilt binaries; their scripts are not needed.
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
+  esbuild: false
+  sharp: false
+# The ai package offers agent skills to install into the repo: not ours to take (pnpm approve '!ai').
+permissions:
+  ai:
+    skills: false
+  monocart-coverage-reports:
+    skills: false

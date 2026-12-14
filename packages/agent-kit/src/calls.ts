@@ -1,0 +1,114 @@
+import type { SystemModelMessage } from "ai";
+import { isClaude, ModelConfigError, type ModelRef, type ModelTask } from "./config.ts";
+import { getModelRouter, type ModelHandle, type ModelRouter } from "./router.ts";
+
+/**
+ * Every kind of model call PyLab makes, with the task whose model serves it and how hard the model thinks (PRD §Costi
+ * AI). The correctness of code is never a model call: the tests in the sandbox decide it. Models only explain, hint,
+ * draft exercises (whose reference solution must then pass its tests) and review the open part of a final project.
+ *
+ * Effort is the thinking depth of Claude's adaptive thinking (`output_config.effort`). Thinking is billed as output,
+ * so each purpose takes the lowest effort that keeps the result good.
+ *
+ * `cacheSystem` marks the system prompt for Anthropic's prompt cache (5 minutes): only where the same long system
+ * prompt is sent again within minutes. `maxOutputTokens` bounds a runaway answer (thinking included).
+ *
+ * AI_EFFORT_<PURPOSE> (e.g. AI_EFFORT_HINT=medium) changes one purpose's effort per environment, so a change can be
+ * undone without a release.
+ */
+export const efforts = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof efforts)[number];
+
+export type AiCallProfile = {
+  task: ModelTask;
+  effort: Effort;
+  cacheSystem: boolean;
+  maxOutputTokens: number;
+};
+
+export const AI_CALLS = {
+  /** The tutor chat: every turn of the conversation, on the `chat` model (Haiku by default). */
+  chat_turn: { task: "chat", effort: "low", cacheSystem: false, maxOutputTokens: 8_000 },
+  /** A graduated hint on a practice exercise: never the solution (PRD §Tabella di autorità). */
+  hint: { task: "chat", effort: "low", cacheSystem: true, maxOutputTokens: 4_000 },
+  /** A traceback explained in the learner's language, at their level. */
+  traceback_explain: { task: "chat", effort: "low", cacheSystem: true, maxOutputTokens: 4_000 },
+  /** One exercise draft with tests and a reference solution; used only after the solution passes its tests. */
+  exercise_draft: { task: "generate", effort: "medium", cacheSystem: false, maxOutputTokens: 16_000 },
+  /** The rubric on readability and structure of a P4–P5 final project (two runs, a third if they disagree). */
+  code_review: { task: "assess", effort: "medium", cacheSystem: true, maxOutputTokens: 16_000 },
+} as const satisfies Record<string, AiCallProfile>;
+
+export type AiPurpose = keyof typeof AI_CALLS;
+export const aiPurposes = Object.keys(AI_CALLS) as AiPurpose[];
+
+/** The effort of a purpose: AI_EFFORT_<PURPOSE> when set, else the table above. */
+export function effortOf(purpose: AiPurpose, env: Record<string, string | undefined> = process.env): Effort {
+  const name = `AI_EFFORT_${purpose.toUpperCase()}`;
+  const raw = env[name]?.trim().toLowerCase();
+  if (!raw) return AI_CALLS[purpose].effort;
+  if (!(efforts as readonly string[]).includes(raw)) {
+    throw new ModelConfigError(`${name}: "${raw}" is not one of ${efforts.join(", ")}`);
+  }
+  return raw as Effort;
+}
+
+const EPHEMERAL = { anthropic: { cacheControl: { type: "ephemeral" } } } as const;
+
+export type AiCallSettings = {
+  ref: ModelRef;
+  model: ModelHandle;
+  maxOutputTokens: number;
+  /** `providerOptions.anthropic.effort`; empty for a model that is not Claude. Gateway forwards it to Anthropic. */
+  providerOptions: { anthropic?: { effort: Effort } };
+  /** The system prompt as a message, marked for the prompt cache when the purpose asks for it and the model is Claude. */
+  system: (content: string) => SystemModelMessage;
+};
+
+export type AiCallOptions = { router?: ModelRouter; env?: Record<string, string | undefined> };
+
+/**
+ * The model and settings for one call, for `generateText`, e.g.
+ *
+ *   const call = aiCall("hint");
+ *   generateText({ model: call.model, maxOutputTokens: call.maxOutputTokens, providerOptions: call.providerOptions,
+ *     instructions: call.system(rules), prompt, output: Output.object({ schema }) });
+ */
+export function aiCall(purpose: AiPurpose, options: AiCallOptions = {}): AiCallSettings {
+  const profile: AiCallProfile = AI_CALLS[purpose];
+  const { ref, handle } = (options.router ?? getModelRouter()).resolve(profile.task);
+  const claude = isClaude(ref);
+  const cache = claude && profile.cacheSystem;
+  return {
+    ref,
+    model: handle,
+    maxOutputTokens: profile.maxOutputTokens,
+    providerOptions: claude ? { anthropic: { effort: effortOf(purpose, options.env) } } : {},
+    system: (content) => ({ role: "system", content, ...(cache ? { providerOptions: EPHEMERAL } : {}) }),
+  };
+}
+
+/**
+ * The selection object eve's `defineDynamic` model accepts (`{ model, reasoning?, modelContextWindowTokens? }`, eve
+ * 1.10.0 docs/agent-config.md §Choose the model dynamically and §Reasoning effort). Declared as a plain type to keep
+ * eve out of this package. eve turns `reasoning` into Claude's effort, on Anthropic and through the Gateway.
+ */
+export type EveModelSelection = {
+  model: ModelHandle;
+  reasoning?: Exclude<Effort, "max">;
+  modelContextWindowTokens?: number;
+};
+
+export function eveModelSelection(
+  purpose: "chat_turn" | "code_review",
+  options: AiCallOptions = {},
+): EveModelSelection {
+  const { ref, handle, contextWindowTokens } = (options.router ?? getModelRouter()).resolve(AI_CALLS[purpose].task);
+  const effort = effortOf(purpose, options.env);
+  return {
+    model: handle,
+    // eve accepts every level but "max"; the nearest it has is "xhigh".
+    ...(isClaude(ref) ? { reasoning: effort === "max" ? "xhigh" : effort } : {}),
+    ...(contextWindowTokens ? { modelContextWindowTokens: contextWindowTokens } : {}),
+  };
+}

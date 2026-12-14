@@ -1,0 +1,14 @@
+{
+  "Metadata": {
+    "description": "Learn Python step by step: a short daily session, code checked by real tests, a tutor that guides without giving the answer."
+  },
+  "Home": {
+    "title": "PyLab",
+    "tagline": "Python, one step at a time.",
+    "soon": "Private beta, by invitation. The first screens are on their way."
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "back": "Back to the home page"
+  }
+}

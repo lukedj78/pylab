@@ -1,0 +1,33 @@
+{
+  "name": "@pylab/root",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "biome check . && python3 scripts/check_boundaries.py . && turbo lint",
+    "format": "biome format --write .",
+    "boundaries": "python3 scripts/check_boundaries.py .",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:coverage": "vitest run --coverage",
+    "eval": "turbo eval",
+    "ai:spend": "pnpm --filter @pylab/agent-kit ai:spend"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.28.0+sha512.1dbe73bc3b975a92803cb58b5e65e761ac22e60990e6bc5b5d89b73df616eec74aaee5f83290ddd628fec2988fe869fbfb88117f68a2c86c5d125bdab7321369",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@jridgewell/trace-mapping": "0.3.31",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "istanbul-lib-coverage": "3.2.2",
+    "monocart-coverage-reports": "3.3.1",
+    "turbo": "2.11.14",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

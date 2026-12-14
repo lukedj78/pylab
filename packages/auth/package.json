@@ -1,0 +1,28 @@
+{
+  "name": "@pylab/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Better Auth (passkey, email code, admin, invite-only sign-up), sessions, the Caller identity used by services",
+  "exports": {
+    ".": "./src/index.ts",
+    "./display-name": "./src/display-name.ts",
+    "./access": "./src/access.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "@pylab/config": "workspace:*",
+    "@pylab/contracts": "workspace:*",
+    "@pylab/db": "workspace:*",
+    "@pylab/email-templates": "workspace:*",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

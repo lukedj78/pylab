@@ -1,0 +1,344 @@
+import {
+  type BudgetConfig,
+  MemorySpendLedger,
+  type MonthSummary,
+  monthKey,
+  type SpendEntry,
+  type SpendLedger,
+  type SpendProvider,
+  type SpendTask,
+  setSpendLedger,
+} from "@pylab/agent-kit";
+import type { Caller } from "@pylab/contracts";
+import { type AiUsageGroup, aiUsageRepository, type Db, getDb } from "@pylab/db";
+
+export type DatabaseSpendLedgerOptions = {
+  /** Lazy: the database is opened on the first call, never at import or build time. */
+  db: () => Db;
+  /**
+   * How long a month's total read from the database is reused before it is read again. The budget switch asks on
+   * every Anthropic call; in between, this instance adds its own calls to the cached total, so only other instances'
+   * spend can be up to this late.
+   */
+  cacheMs?: number;
+  now?: () => Date;
+  log?: Pick<Console, "info" | "error">;
+};
+
+const errorName = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+
+/**
+ * The spend ledger on the `ai_usage` table, shared by every server instance. When the database does not
+ * answer, a call is never held up or lost: what could not be written is kept in this instance's memory and still
+ * counts toward the budget here, and the failure is logged once until the database answers again.
+ */
+export function createDatabaseSpendLedger(options: DatabaseSpendLedgerOptions): SpendLedger {
+  const cacheMs = options.cacheMs ?? 30_000;
+  const now = options.now ?? (() => new Date());
+  const log = options.log ?? console;
+  /** Calls that could not be written: counted here, on this instance, so the budget still sees them. */
+  const unwritten = new MemorySpendLedger();
+  const totals = new Map<string, { usd: number; readAt: number }>();
+  let failing = false;
+
+  const failed = (what: string, error: unknown) => {
+    if (!failing) {
+      log.error(
+        `[ai-spend] the spend table did not answer (${what}: ${errorName(error)}); counting in this instance's memory until it does`,
+      );
+    }
+    failing = true;
+  };
+  const answered = () => {
+    if (failing) log.info("[ai-spend] the spend table answers again");
+    failing = false;
+  };
+
+  return {
+    async record(entry: SpendEntry) {
+      const cached = totals.get(`${monthKey(entry.at)}:${entry.provider}`);
+      if (cached) cached.usd += entry.usd ?? 0;
+      try {
+        await aiUsageRepository.record(options.db(), {
+          at: entry.at,
+          task: entry.task,
+          provider: entry.provider,
+          model: entry.modelId,
+          inputTokens: entry.usage.inputTokens,
+          cacheReadTokens: entry.usage.cacheReadTokens,
+          cacheWriteTokens: entry.usage.cacheWriteTokens,
+          outputTokens: entry.usage.outputTokens,
+          costUsd: entry.usd ?? null,
+          fallback: entry.fallback,
+        });
+        answered();
+      } catch (error) {
+        failed("record", error);
+        unwritten.record(entry);
+      }
+    },
+
+    async monthToDate(provider: SpendProvider, at = now()) {
+      const key = `${monthKey(at)}:${provider}`;
+      const cached = totals.get(key);
+      const t = now().getTime();
+      if (cached && t - cached.readAt < cacheMs) return cached.usd;
+      try {
+        const stored = await aiUsageRepository.monthTotal(options.db(), { at, provider });
+        answered();
+        const usd = stored + unwritten.monthToDate(provider, at);
+        totals.set(key, { usd, readAt: t });
+        return usd;
+      } catch (error) {
+        failed("read", error);
+        // The last total read (with this instance's calls since added), else what this instance spent.
+        return cached?.usd ?? unwritten.monthToDate(provider, at);
+      }
+    },
+
+    async summary(at = now()): Promise<MonthSummary> {
+      try {
+        const groups = await aiUsageRepository.monthBreakdown(options.db(), at);
+        answered();
+        const s = summarize(monthKey(at), groups);
+        const extra = unwritten.summary(at);
+        if (extra.calls === 0) return s;
+        return mergeSummaries(s, extra);
+      } catch (error) {
+        failed("summary", error);
+        return unwritten.summary(at);
+      }
+    },
+  };
+}
+
+function summarize(month: string, groups: AiUsageGroup[]): MonthSummary {
+  const s: MonthSummary = { month, totalUsd: 0, byProvider: {}, byTask: {}, byModel: {}, calls: 0, fallbackCalls: 0 };
+  for (const g of groups) {
+    const provider = g.provider as SpendProvider;
+    const task = g.task as SpendTask;
+    s.totalUsd += g.usd;
+    s.byProvider[provider] = (s.byProvider[provider] ?? 0) + g.usd;
+    s.byTask[task] = (s.byTask[task] ?? 0) + g.usd;
+    s.byModel[g.model] = (s.byModel[g.model] ?? 0) + g.usd;
+    s.calls += g.calls;
+    s.fallbackCalls += g.fallbackCalls;
+  }
+  return s;
+}
+
+function mergeSummaries(a: MonthSummary, b: MonthSummary): MonthSummary {
+  const add = <K extends string>(x: Partial<Record<K, number>>, y: Partial<Record<K, number>>) => {
+    const out: Partial<Record<K, number>> = { ...x };
+    for (const [k, v] of Object.entries(y) as [K, number][]) out[k] = (out[k] ?? 0) + v;
+    return out;
+  };
+  return {
+    month: a.month,
+    totalUsd: a.totalUsd + b.totalUsd,
+    byProvider: add(a.byProvider, b.byProvider),
+    byTask: add(a.byTask, b.byTask),
+    byModel: add(a.byModel, b.byModel) as Record<string, number>,
+    calls: a.calls + b.calls,
+    fallbackCalls: a.fallbackCalls + b.fallbackCalls,
+  };
+}
+
+const g = globalThis as unknown as { __pylabDbSpendLedger?: boolean };
+
+/**
+ * Makes the `ai_usage` table the process's spend ledger: every metered model call is
+ * written there, and the budget switch reads the month's total from it. Call it once at startup (the web app's
+ * instrumentation, the agent's entry); a second call does nothing. The database is opened on the first call.
+ */
+export function installDatabaseSpendLedger(db: () => Db = getDb) {
+  if (g.__pylabDbSpendLedger) return;
+  g.__pylabDbSpendLedger = true;
+  setSpendLedger(createDatabaseSpendLedger({ db }));
+}
+
+/** The caller may not see the admin pages. Pages answer 404, so nobody learns that they exist. */
+export class NotAdminError extends Error {
+  override name = "NotAdminError";
+}
+
+export type BudgetState = "none" | "ok" | "warn" | "over";
+
+export type AiSpendOverview = {
+  /** `2026-12`: the UTC calendar month shown. */
+  month: string;
+  /** True for the month that is still running. */
+  current: boolean;
+  totalUsd: number;
+  calls: number;
+  fallbackCalls: number;
+  /** Calls whose model has no known price: not in the totals. */
+  unpricedCalls: number;
+  /** Provider, most expensive first. */
+  byProvider: { provider: string; usd: number; calls: number }[];
+  /** Agent (task), most expensive first. */
+  byTask: { task: string; usd: number; calls: number; fallbackCalls: number }[];
+  /** Model and the provider it was called through, most expensive first. */
+  byModel: {
+    model: string;
+    provider: string;
+    usd: number;
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+  }[];
+  budget: {
+    /** Undefined when AI_ANTHROPIC_MONTHLY_BUDGET_USD is not set. */
+    limitUsd?: number;
+    warnAt: number;
+    anthropicUsd: number;
+    /** Anthropic spend over the limit, 0 to 1 and beyond; undefined without a limit. */
+    share?: number;
+    state: BudgetState;
+  };
+  /** The last months, oldest first, the shown month last; a month without calls is 0. */
+  history: { month: string; anthropicUsd: number; gatewayUsd: number; otherUsd: number; totalUsd: number }[];
+  /** Months that can be opened, newest first (the history's months). */
+  months: string[];
+};
+
+export type AiSpendServiceDeps = {
+  db: Db;
+  /**
+   * Whether the caller may read the AI spend (permission aiSpend:read, packages/auth/src/access.ts), from their role
+   * in the database. Asked on every overview, after the page's own gate.
+   */
+  canRead: (caller: Caller) => boolean | Promise<boolean>;
+  budget: () => BudgetConfig;
+  now?: () => Date;
+  /** How many months the history shows, the current one included. Default 6. */
+  historyMonths?: number;
+};
+
+export type AiSpendService = {
+  /** The month `month` (`YYYY-MM`) or, when it is missing, malformed or in the future, the current one. */
+  overview(caller: Caller, month?: string | null): Promise<AiSpendOverview>;
+};
+
+export function budgetState(anthropicUsd: number, budget: BudgetConfig): BudgetState {
+  const limit = budget.anthropicMonthlyUsd;
+  if (!limit) return "none";
+  if (anthropicUsd >= limit) return "over";
+  if (anthropicUsd >= limit * budget.warnAt) return "warn";
+  return "ok";
+}
+
+const sum = <T>(rows: T[], by: (row: T) => string, pick: (row: T) => Record<string, number>) => {
+  const out = new Map<string, Record<string, number>>();
+  for (const row of rows) {
+    const key = by(row);
+    const acc = out.get(key) ?? {};
+    for (const [k, v] of Object.entries(pick(row))) acc[k] = (acc[k] ?? 0) + v;
+    out.set(key, acc);
+  }
+  return out;
+};
+
+/**
+ * The AI spend page's data: a month by agent, provider and model, the Anthropic spend against the monthly
+ * budget, and the last months. Estimates at list prices from the ledger, not the invoice. Admins only.
+ */
+export function createAiSpendService(deps: AiSpendServiceDeps): AiSpendService {
+  const now = deps.now ?? (() => new Date());
+  const historyMonths = deps.historyMonths ?? 6;
+  return {
+    async overview(caller, requested) {
+      if (!(await deps.canRead(caller))) throw new NotAdminError("only admins can see AI spend");
+      const today = now();
+      const currentMonth = monthKey(today);
+      const picked = requested?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+      const month = picked && requested && requested <= currentMonth ? requested : currentMonth;
+      // The middle of the month: any instant in it selects it.
+      const at = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15));
+
+      const [groups, monthly] = await Promise.all([
+        aiUsageRepository.monthBreakdown(deps.db, at),
+        aiUsageRepository.monthlyTotals(deps.db, { months: historyMonths, at: today }),
+      ]);
+
+      const byProvider = [
+        ...sum(
+          groups,
+          (r) => r.provider,
+          (r) => ({ usd: r.usd, calls: r.calls }),
+        ),
+      ]
+        .map(([provider, v]) => ({ provider, usd: v.usd ?? 0, calls: v.calls ?? 0 }))
+        .sort((a, b) => b.usd - a.usd);
+      const byTask = [
+        ...sum(
+          groups,
+          (r) => r.task,
+          (r) => ({ usd: r.usd, calls: r.calls, fallbackCalls: r.fallbackCalls }),
+        ),
+      ]
+        .map(([task, v]) => ({ task, usd: v.usd ?? 0, calls: v.calls ?? 0, fallbackCalls: v.fallbackCalls ?? 0 }))
+        .sort((a, b) => b.usd - a.usd);
+      const byModel = [
+        ...sum(
+          groups,
+          (r) => `${r.provider}\u0000${r.model}`,
+          (r) => ({ usd: r.usd, calls: r.calls, inputTokens: r.inputTokens, outputTokens: r.outputTokens }),
+        ),
+      ]
+        .map(([key, v]) => {
+          const [provider = "", model = ""] = key.split("\u0000");
+          return {
+            model,
+            provider,
+            usd: v.usd ?? 0,
+            calls: v.calls ?? 0,
+            inputTokens: v.inputTokens ?? 0,
+            outputTokens: v.outputTokens ?? 0,
+          };
+        })
+        .sort((a, b) => b.usd - a.usd);
+
+      const budget = deps.budget();
+      const anthropicUsd = byProvider.find((p) => p.provider === "anthropic")?.usd ?? 0;
+      const limit = budget.anthropicMonthlyUsd;
+
+      const history: AiSpendOverview["history"] = [];
+      for (let i = historyMonths - 1; i >= 0; i--) {
+        const key = monthKey(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 15)));
+        const rows = monthly.filter((r) => r.month === key);
+        const of = (provider: string) => rows.find((r) => r.provider === provider)?.usd ?? 0;
+        const totalUsd = rows.reduce((t, r) => t + r.usd, 0);
+        const anthropic = of("anthropic");
+        const gateway = of("gateway");
+        history.push({
+          month: key,
+          anthropicUsd: anthropic,
+          gatewayUsd: gateway,
+          otherUsd: totalUsd - anthropic - gateway,
+          totalUsd,
+        });
+      }
+
+      return {
+        month,
+        current: month === currentMonth,
+        totalUsd: groups.reduce((t, r) => t + r.usd, 0),
+        calls: groups.reduce((t, r) => t + r.calls, 0),
+        fallbackCalls: groups.reduce((t, r) => t + r.fallbackCalls, 0),
+        unpricedCalls: groups.reduce((t, r) => t + r.unpricedCalls, 0),
+        byProvider,
+        byTask,
+        byModel,
+        budget: {
+          ...(limit ? { limitUsd: limit, share: anthropicUsd / limit } : {}),
+          warnAt: budget.warnAt,
+          anthropicUsd,
+          state: budgetState(anthropicUsd, budget),
+        },
+        history,
+        months: history.map((h) => h.month).reverse(),
+      };
+    },
+  };
+}

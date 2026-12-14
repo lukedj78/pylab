@@ -1,0 +1,32 @@
+{
+  "name": "@pylab/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drizzle schema, migrations, repositories scoped to the owning user",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --experimental-strip-types src/migrate.ts",
+    "db:status": "node --experimental-strip-types src/status.ts",
+    "db:check": "drizzle-kit check",
+    "db:seed": "node --experimental-strip-types scripts/seed.ts",
+    "db:e2e-server": "node --experimental-strip-types scripts/e2e-server.ts"
+  },
+  "dependencies": {
+    "@pylab/config": "workspace:*",
+    "@pylab/contracts": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.3",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11"
+  }
+}

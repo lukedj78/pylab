@@ -1,0 +1,78 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * End-to-end tests in a real browser against the production build (`pnpm build` first), on a throwaway Postgres
+ * (packages/db/scripts/e2e-server.ts) and with no outside service: no model provider, no email provider (emails are
+ * printed and written to the outbox file), payments off.
+ *   pnpm --filter @pylab/web e2e
+ */
+const port = Number(process.env.E2E_PORT ?? 3100);
+const dbPort = Number(process.env.E2E_DB_PORT ?? 54329);
+// localhost, not 127.0.0.1: a passkey's relying party is a domain, never an IP address (WebAuthn).
+export const baseURL = `http://localhost:${port}`;
+/** Each email the app would send, one JSON line (lib/email.ts): the tests read the sign-in code here. */
+export const emailOutbox = join(tmpdir(), `pylab-e2e-outbox-${port}.jsonl`);
+export const databaseUrl = `postgres://postgres@127.0.0.1:${dbPort}/postgres`;
+/** The root admin (ADMIN_EMAILS) of the e2e server. */
+export const ADMIN_EMAIL = "admin@e2e.test";
+/** E2E_COVERAGE=1 (pnpm e2e:coverage): Node writes the server's V8 coverage here, the browser's goes to coverage/e2e-client. */
+const serverCoverageDir = join(process.cwd(), "coverage", "e2e-server");
+const coverage = process.env.E2E_COVERAGE === "1";
+
+export default defineConfig({
+  testDir: "e2e",
+  testMatch: "**/*.e2e.ts",
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 60_000,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL,
+    locale: "en-GB",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      command: "pnpm --filter @pylab/db db:e2e-server",
+      port: dbPort,
+      env: { E2E_DB_PORT: String(dbPort) },
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: `pnpm start --port ${port} --hostname 127.0.0.1`,
+      url: `http://127.0.0.1:${port}/en`,
+      // Node writes its coverage when the server exits: stop it with SIGTERM and wait for the file.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        // Not "production": emails are then printed instead of sent through Resend (lib/email.ts). The build is the
+        // production build all the same.
+        NODE_ENV: "test",
+        ...(coverage ? { NODE_V8_COVERAGE: serverCoverageDir } : {}),
+        DATABASE_URL: databaseUrl,
+        BETTER_AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else-0000",
+        BETTER_AUTH_URL: baseURL,
+        EMAIL_OUTBOX_FILE: emailOutbox,
+        NEXT_PUBLIC_APP_URL: baseURL,
+        ADMIN_EMAILS: ADMIN_EMAIL,
+        // Invite-only, as in production: the tests prove that a stranger cannot open an account.
+        SIGNUP_MODE: "invite",
+        PAYMENTS_PROVIDER: "none",
+        ANALYTICS_PROVIDER: "none",
+        CRON_SECRET: "e2e-only-cron-secret",
+        DATA_RETENTION_DAYS: "180",
+        AI_PROVIDER: "",
+        ANTHROPIC_API_KEY: "",
+        AI_GATEWAY_API_KEY: "",
+      },
+    },
+  ],
+});

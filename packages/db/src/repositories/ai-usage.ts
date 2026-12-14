@@ -1,0 +1,98 @@
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import type { Db } from "../client.ts";
+import { aiUsage } from "../schema/ai-usage.ts";
+
+/** The UTC calendar month around `at`: [first day 00:00, first day of the next month 00:00). */
+export function monthBounds(at: Date): { from: Date; to: Date } {
+  return {
+    from: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1)),
+    to: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)),
+  };
+}
+
+export type AiUsageRow = typeof aiUsage.$inferSelect;
+export type NewAiUsageRow = typeof aiUsage.$inferInsert;
+
+/** One month's spend for one task, provider and model. */
+export type AiUsageGroup = {
+  task: string;
+  provider: string;
+  model: string;
+  usd: number;
+  calls: number;
+  fallbackCalls: number;
+  /** Calls whose model had no known price: their cost is not in `usd`. */
+  unpricedCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
+/** One month's spend for one provider. */
+export type AiUsageMonth = { month: string; provider: string; usd: number; calls: number };
+
+const usd = sql<number>`coalesce(sum(${aiUsage.costUsd}), 0)`.mapWith(Number);
+const calls = sql<number>`count(*)`.mapWith(Number);
+
+/**
+ * The AI spend ledger. Not user-owned (no user id, no content), so it is read and written outside `withUser`; the
+ * application role may only insert and select (0001).
+ */
+export const aiUsageRepository = {
+  record: async (db: Db, row: NewAiUsageRow) => {
+    await db.insert(aiUsage).values(row);
+  },
+
+  /** Estimated USD spent in the UTC calendar month of `at`, with one provider or with all of them. */
+  monthTotal: async (db: Db, input: { at?: Date; provider?: string } = {}) => {
+    const { from, to } = monthBounds(input.at ?? new Date());
+    const [row] = await db
+      .select({ usd })
+      .from(aiUsage)
+      .where(
+        and(
+          gte(aiUsage.at, from),
+          lt(aiUsage.at, to),
+          input.provider ? eq(aiUsage.provider, input.provider) : undefined,
+        ),
+      );
+    return row?.usd ?? 0;
+  },
+
+  /** The month of `at` by task, provider and model, most expensive first. */
+  monthBreakdown: (db: Db, at: Date = new Date()): Promise<AiUsageGroup[]> => {
+    const { from, to } = monthBounds(at);
+    return db
+      .select({
+        task: aiUsage.task,
+        provider: aiUsage.provider,
+        model: aiUsage.model,
+        usd,
+        calls,
+        fallbackCalls: sql<number>`count(*) filter (where ${aiUsage.fallback})`.mapWith(Number),
+        unpricedCalls: sql<number>`count(*) filter (where ${aiUsage.costUsd} is null)`.mapWith(Number),
+        inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)`.mapWith(Number),
+        outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)`.mapWith(Number),
+      })
+      .from(aiUsage)
+      .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
+      .groupBy(aiUsage.task, aiUsage.provider, aiUsage.model)
+      .orderBy(desc(usd), aiUsage.task, aiUsage.model);
+  },
+
+  /**
+   * Spend per month and provider over the `months` calendar months that end with the month of `at` (UTC), oldest
+   * first. Months without a call have no row.
+   */
+  monthlyTotals: (db: Db, input: { months: number; at?: Date }): Promise<AiUsageMonth[]> => {
+    const at = input.at ?? new Date();
+    const from = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() - (input.months - 1), 1));
+    const { to } = monthBounds(at);
+    const month = sql<string>`to_char(${aiUsage.at} at time zone 'UTC', 'YYYY-MM')`;
+    return db
+      .select({ month, provider: aiUsage.provider, usd, calls })
+      .from(aiUsage)
+      .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
+      .groupBy(month, aiUsage.provider)
+      .orderBy(month, aiUsage.provider);
+  },
+};

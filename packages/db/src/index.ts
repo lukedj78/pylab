@@ -1,0 +1,37 @@
+export * from "./client.ts";
+export { type AccountExport, accountRepository, USER_DATA_TABLES } from "./repositories/account.ts";
+export {
+  type AdminAuditAction,
+  type AdminAuditEntry,
+  adminAuditRepository,
+  type NewAdminAuditRow,
+} from "./repositories/admin-audit.ts";
+export {
+  type AiUsageGroup,
+  type AiUsageMonth,
+  type AiUsageRow,
+  aiUsageRepository,
+  monthBounds,
+  type NewAiUsageRow,
+} from "./repositories/ai-usage.ts";
+export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
+export { type ProfilePatch, type ProfileRow, profileRepository } from "./repositories/profiles.ts";
+export { type PurgeResult, retentionRepository } from "./repositories/retention.ts";
+export {
+  type ClaimResult,
+  INVITE_CODE_LENGTH,
+  type InviteRow,
+  type InviteStatus,
+  normalizeEmail,
+  normalizeInviteCode,
+  signupRepository,
+} from "./repositories/signup.ts";
+export {
+  type CodeSubmissionRow,
+  codeSubmissionRepository,
+  type NewCodeSubmission,
+} from "./repositories/submissions.ts";
+export { dailyUsageRepository, usageDay } from "./repositories/usage.ts";
+export type { SubmissionContext, SubmissionRunner } from "./schema/enums.ts";
+export * as schema from "./schema/index.ts";
+export type { SubmissionTestResult } from "./schema/submissions.ts";

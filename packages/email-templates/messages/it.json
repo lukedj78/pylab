@@ -1,0 +1,21 @@
+{
+  "Brand": {
+    "name": "PyLab",
+    "tagline": "PyLab · Python, un passo alla volta"
+  },
+  "Email": {
+    "common": {
+      "greeting": "Ciao {name},",
+      "greetingAnonymous": "Ciao,"
+    },
+    "code": {
+      "subject": "{code} è il tuo codice per PyLab",
+      "preview": "Il tuo codice di accesso. Vale 10 minuti.",
+      "heading": "Il tuo codice di accesso",
+      "intro": "Scrivilo nella pagina di accesso di PyLab. Vale una volta sola.",
+      "validity": "Vale 10 minuti",
+      "ignore": "Se non hai chiesto tu di accedere, ignora questa email: senza il codice nessuno entra nel tuo account.",
+      "footer": "Hai ricevuto questa email perché è stato chiesto un codice di accesso a PyLab per {email}."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@pylab/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "shared tsconfig, Biome and environment variables validated with Zod",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tsconfig/*": "./tsconfig/*",
+    "./biome.base.json": "./biome.base.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

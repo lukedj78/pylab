@@ -1,0 +1,18 @@
+{
+  "name": "@pylab/payments-mock",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "a billing gateway that moves no money (test checkout page, signed webhooks); Stripe is the other adapter of the same port",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/billing": "workspace:*",
+    "@pylab/contracts": "workspace:*"
+  }
+}

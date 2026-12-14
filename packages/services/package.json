@@ -1,0 +1,25 @@
+{
+  "name": "@pylab/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "application service facade: the only domain door for pages, jobs and agents, with ownership checks",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pylab/agent-kit": "workspace:*",
+    "@pylab/billing": "workspace:*",
+    "@pylab/config": "workspace:*",
+    "@pylab/contracts": "workspace:*",
+    "@pylab/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "drizzle-orm": "0.45.4"
+  }
+}

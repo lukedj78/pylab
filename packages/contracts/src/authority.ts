@@ -1,0 +1,115 @@
+import { z } from "zod";
+
+/**
+ * Agent authority (PRD §Tabella di autorità degli agenti): what an agent may do alone, only after the person says
+ * yes, or never. This table is the single source: the agent derives every tool's approval from it, its approval
+ * policy refuses anything the table does not allow, and the tests read it to check both.
+ */
+
+/** The four agents of the PRD (Solution overview, 6). The progress agent is rules in code, no model. */
+export const agentRoles = ["tutor", "exercise", "assessor", "progress"] as const;
+export const agentRoleSchema = z.enum(agentRoles);
+export type AgentRole = z.infer<typeof agentRoleSchema>;
+
+/** alone: no question asked · ask_first: a person approves each call · never: no agent has a way to do it. */
+export const agentAuthorityLevels = ["alone", "ask_first", "never"] as const;
+export const agentAuthoritySchema = z.enum(agentAuthorityLevels);
+export type AgentAuthority = z.infer<typeof agentAuthoritySchema>;
+
+export const agentActions = [
+  // PRD table, row by row.
+  "explain_concept",
+  "explain_traceback",
+  "give_hint",
+  "draft_exercise",
+  "plan_next_session",
+  "review_final_project",
+  "show_practice_solution",
+  "switch_learning_path",
+  "change_subscription",
+  "cancel_subscription",
+  "answer_test_item",
+  "submit_exam",
+  "read_hidden_tests",
+  "delete_account",
+] as const;
+export const agentActionSchema = z.enum(agentActions);
+export type AgentAction = z.infer<typeof agentActionSchema>;
+
+export type AgentAuthorityRule =
+  | { authority: "alone" }
+  /** `consent` is the sentence the person sees before saying yes. `{name}` placeholders come from the tool's input. */
+  | { authority: "ask_first"; consent: string }
+  | { authority: "never"; why: string };
+
+export const agentAuthority = {
+  explain_concept: { authority: "alone" },
+  explain_traceback: { authority: "alone" },
+  give_hint: { authority: "alone" },
+  // A draft is used only after its reference solution passes its tests (packages/sandbox).
+  draft_exercise: { authority: "alone" },
+  plan_next_session: { authority: "alone" },
+  // Only the open part of a P4–P5 final project: readability and structure. Correctness is the tests' job.
+  review_final_project: { authority: "alone" },
+  show_practice_solution: {
+    authority: "ask_first",
+    consent: "Do you want to see the solution? The exercise will not count as solved.",
+  },
+  switch_learning_path: {
+    authority: "ask_first",
+    consent: "Moves you to the {path} path. Your progress on the current path is kept.",
+  },
+  change_subscription: {
+    authority: "ask_first",
+    consent: "Starts the {plan} plan at {price}. You can cancel any time from your account.",
+  },
+  cancel_subscription: {
+    authority: "ask_first",
+    consent: "Cancels your subscription. You keep access until the end of the period you paid for.",
+  },
+  answer_test_item: {
+    authority: "never",
+    why: "The placement test and the exams measure the person, not the agent.",
+  },
+  submit_exam: { authority: "never", why: "Only the person submits a level-up exam." },
+  read_hidden_tests: { authority: "never", why: "Hidden tests never leave the server sandbox." },
+  delete_account: { authority: "never", why: "Only the person deletes the account, by hand." },
+} as const satisfies Record<AgentAction, AgentAuthorityRule>;
+
+/** The actions no agent may take: no tool exists for them, and the agent's policy denies any call that names one. */
+export type NeverAction = {
+  [A in AgentAction]: (typeof agentAuthority)[A]["authority"] extends "never" ? A : never;
+}[AgentAction];
+export type AllowedAction = Exclude<AgentAction, NeverAction>;
+
+export type AgentToolSpec = { role: AgentRole; action: AllowedAction };
+
+/**
+ * Every tool the agent has (apps/web/agent/tools/<name>.ts, one file per tool), with the role it serves and the action
+ * it takes. A tool for a "never" action cannot be written here: `action` only accepts allowed actions. Empty until the
+ * agent is built; each tool adds its row here first.
+ */
+export const agentTools = {} as const satisfies Record<string, AgentToolSpec>;
+export type AgentToolName = keyof typeof agentTools;
+
+export function isAgentToolName(name: string): name is AgentToolName {
+  return Object.hasOwn(agentTools, name);
+}
+
+/**
+ * The authority of a tool call by the tool's name. A name the registry does not know is "never": fail closed, so a
+ * tool added without a row here (or a default tool switched back on) is refused rather than let through.
+ */
+export function toolAuthority(name: string): AgentAuthorityRule {
+  if (!isAgentToolName(name)) return { authority: "never", why: `"${name}" is not a registered PyLab tool.` };
+  const spec: AgentToolSpec = agentTools[name];
+  return agentAuthority[spec.action];
+}
+
+/** The consent sentence with its `{name}` placeholders filled from the input; unknown placeholders stay as written. */
+export function consentSentence(template: string, values: Record<string, unknown> = {}): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+    const value = values[key];
+    return typeof value === "string" || typeof value === "number" ? String(value) : match;
+  });
+}

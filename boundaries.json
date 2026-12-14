@@ -1,0 +1,58 @@
+{
+  "scope": "@pylab",
+  "packages": {
+    "packages/config": {
+      "purpose": "shared tsconfig, Biome and environment variables validated with Zod",
+      "may_depend_on": []
+    },
+    "packages/contracts": {
+      "purpose": "Zod schemas and types: the P1–P5 scale, skills, item kinds, agent roles and authority, events, ports",
+      "may_depend_on": []
+    },
+    "packages/curriculum": {
+      "purpose": "the P1 → P5 curriculum as typed data: can-do objectives per band, concepts, beginners' typical mistakes; pure data, no database access",
+      "may_depend_on": ["contracts"]
+    },
+    "packages/sandbox": {
+      "purpose": "runs the learner's Python against an item's tests behind a port: Pyodide in the browser for practice, a closed-network server sandbox for placement and exams; the provider is an adapter",
+      "may_depend_on": ["contracts", "config"]
+    },
+    "packages/db": {
+      "purpose": "Drizzle schema, migrations, repositories scoped to the owning user",
+      "may_depend_on": ["contracts", "config"]
+    },
+    "packages/auth": {
+      "purpose": "Better Auth (passkey, email code, admin, invite-only sign-up), sessions, the Caller identity used by services",
+      "may_depend_on": ["db", "contracts", "config", "email-templates"]
+    },
+    "packages/email-templates": {
+      "purpose": "the transactional emails (React Email + Tailwind) with their Italian and English copy, rendered to subject, HTML and plain text; no sending, no database access",
+      "may_depend_on": []
+    },
+    "packages/agent-kit": {
+      "purpose": "model router, provider adapters chosen by configuration, AI calls with explicit effort, token cost tracking and the monthly budget",
+      "may_depend_on": ["contracts", "config"]
+    },
+    "packages/billing": {
+      "purpose": "plans, trial, entitlement (free beta access while billing is hidden) and per-plan caps; the Stripe gateway behind a port (test mode only)",
+      "may_depend_on": ["contracts", "config"]
+    },
+    "packages/payments-mock": {
+      "purpose": "a billing gateway that moves no money (test checkout page, signed webhooks); Stripe is the other adapter of the same port",
+      "may_depend_on": ["billing", "contracts"]
+    },
+    "packages/services": {
+      "purpose": "application service facade: the only domain door for pages, jobs and agents, with ownership checks",
+      "may_depend_on": ["contracts", "curriculum", "sandbox", "db", "auth", "agent-kit", "billing", "config"]
+    },
+    "apps/web": {
+      "purpose": "the Next.js 16 app, with the agent in agent/",
+      "may_depend_on": ["*"]
+    }
+  },
+  "paths": {
+    "apps/web/agent": {
+      "may_import": ["contracts", "curriculum", "services", "agent-kit"]
+    }
+  }
+}

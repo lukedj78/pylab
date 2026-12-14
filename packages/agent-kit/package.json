@@ -1,0 +1,24 @@
+{
+  "name": "@pylab/agent-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "model router, provider adapters chosen by configuration, AI calls with explicit effort, token cost tracking and the monthly budget",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "ai:spend": "node --env-file-if-exists=../../.env.local --env-file-if-exists=../../apps/web/.env.local scripts/ai-spend.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.119",
+    "@ai-sdk/openai-compatible": "3.0.103",
+    "@ai-sdk/provider": "4.0.40",
+    "@anthropic-ai/sdk": "1.19.0",
+    "@pylab/contracts": "workspace:*",
+    "ai": "7.1.4",
+    "zod": "4.6.7"
+  }
+}

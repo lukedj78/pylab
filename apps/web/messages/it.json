@@ -1,0 +1,14 @@
+{
+  "Metadata": {
+    "description": "Impara Python un passo alla volta: una breve sessione al giorno, codice verificato da test veri, un tutor che guida senza dare la soluzione."
+  },
+  "Home": {
+    "title": "PyLab",
+    "tagline": "Python, un passo alla volta.",
+    "soon": "Beta privata, su invito. Le prime schermate stanno arrivando."
+  },
+  "NotFound": {
+    "title": "Pagina non trovata",
+    "back": "Torna alla home"
+  }
+}

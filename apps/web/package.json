@@ -1,0 +1,36 @@
+{
+  "name": "@pylab/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "e2e:coverage": "node scripts/e2e-coverage.mjs"
+  },
+  "dependencies": {
+    "@pylab/agent-kit": "workspace:*",
+    "@pylab/auth": "workspace:*",
+    "@pylab/config": "workspace:*",
+    "@pylab/contracts": "workspace:*",
+    "@pylab/db": "workspace:*",
+    "@pylab/email-templates": "workspace:*",
+    "@pylab/services": "workspace:*",
+    "better-auth": "1.7.30",
+    "next": "16.5.1",
+    "next-intl": "4.17.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "6.43.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

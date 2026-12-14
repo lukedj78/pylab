@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import {
+  readAccessMode,
+  readAdminEnv,
+  readAuthEnv,
+  readBillingEnv,
+  readEnv,
+  readPaymentsProvider,
+  readServerEnv,
+} from "../src/index.ts";
+
+const secret = "x".repeat(32);
+
+describe("environment", () => {
+  it("defaults NODE_ENV and requires DATABASE_URL on the server", () => {
+    expect(readEnv({}).NODE_ENV).toBe("development");
+    expect(() => readServerEnv({})).toThrow(/DATABASE_URL/);
+    expect(readServerEnv({ DATABASE_URL: "postgres://x" }).DATABASE_URL).toBe("postgres://x");
+  });
+
+  it("requires the auth secret, and Resend only in production", () => {
+    expect(() => readAuthEnv({ BETTER_AUTH_SECRET: "short" })).toThrow(/32 characters/);
+    expect(readAuthEnv({ BETTER_AUTH_SECRET: secret }).RESEND_API_KEY).toBeUndefined();
+    expect(() => readAuthEnv({ NODE_ENV: "production", BETTER_AUTH_SECRET: secret })).toThrow(/RESEND_API_KEY/);
+    expect(() => readAuthEnv({ NODE_ENV: "production", BETTER_AUTH_SECRET: secret, RESEND_API_KEY: "re_1" })).toThrow(
+      /EMAIL_FROM/,
+    );
+  });
+
+  it("accepts only Stripe test keys", () => {
+    expect(() => readBillingEnv({ STRIPE_SECRET_KEY: "sk_live_1", STRIPE_WEBHOOK_SECRET: "whsec_1" })).toThrow(
+      /test key/,
+    );
+    expect(readBillingEnv({ STRIPE_SECRET_KEY: "sk_test_1", STRIPE_WEBHOOK_SECRET: "whsec_1" })).toBeTruthy();
+  });
+
+  it("keeps payments off and access in beta unless told otherwise", () => {
+    expect(readPaymentsProvider({})).toBe("none");
+    expect(readPaymentsProvider({ PAYMENTS_PROVIDER: " " })).toBe("none");
+    expect(readPaymentsProvider({ PAYMENTS_PROVIDER: "mock" })).toBe("mock");
+    expect(readAccessMode({})).toBe("beta");
+    expect(readAccessMode({ ACCESS_MODE: "anything" })).toBe("beta");
+    expect(readAccessMode({ ACCESS_MODE: " Subscription " })).toBe("subscription");
+  });
+
+  it("is invite-only by default and reads the root admins without case", () => {
+    expect(readAdminEnv({})).toMatchObject({ SIGNUP_MODE: "invite", ADMIN_EMAILS: [] });
+    expect(readAdminEnv({ SIGNUP_MODE: "OPEN", ADMIN_EMAILS: " Luca@Example.com, ,b@c.it" })).toMatchObject({
+      SIGNUP_MODE: "open",
+      ADMIN_EMAILS: ["luca@example.com", "b@c.it"],
+    });
+  });
+});

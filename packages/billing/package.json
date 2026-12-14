@@ -1,0 +1,20 @@
+{
+  "name": "@pylab/billing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "plans, trial, entitlement (free beta access while billing is hidden) and per-plan caps; the Stripe gateway behind a port (test mode only)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "stripe:setup": "node --experimental-strip-types scripts/create-test-prices.ts"
+  },
+  "dependencies": {
+    "@pylab/config": "workspace:*",
+    "@pylab/contracts": "workspace:*",
+    "stripe": "23.3.0"
+  }
+}

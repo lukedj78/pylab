@@ -1,0 +1,21 @@
+{
+  "Brand": {
+    "name": "PyLab",
+    "tagline": "PyLab · Python, one step at a time"
+  },
+  "Email": {
+    "common": {
+      "greeting": "Hi {name},",
+      "greetingAnonymous": "Hi,"
+    },
+    "code": {
+      "subject": "{code} is your PyLab code",
+      "preview": "Your sign-in code. It works for 10 minutes.",
+      "heading": "Your sign-in code",
+      "intro": "Type it on the PyLab sign-in page. It works once.",
+      "validity": "Works for 10 minutes",
+      "ignore": "If you did not ask to sign in, ignore this email: without the code nobody gets into your account.",
+      "footer": "You received this email because a PyLab sign-in code was requested for {email}."
+    }
+  }
+}

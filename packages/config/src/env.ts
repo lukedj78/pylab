@@ -1,0 +1,142 @@
+import { z } from "zod";
+
+/** Environment variables shared by every app and package. Parse once at startup; never read process.env elsewhere. */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function readEnv(source: Record<string, string | undefined> = process.env): Env {
+  return envSchema.parse(source);
+}
+
+/**
+ * What the server needs at runtime. Read lazily (on the first request or script run), never at import or build time:
+ * `next build` must not need a database.
+ */
+export const serverEnvSchema = envSchema.extend({
+  /** Postgres connection string (pooled). May be the owner: withUser switches to app_rls, so RLS applies. */
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is not set"),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+export function readServerEnv(source: Record<string, string | undefined> = process.env): ServerEnv {
+  return serverEnvSchema.parse(source);
+}
+
+/**
+ * What sign-in needs (Better Auth + Resend), read lazily like the server env. Outside production a missing Resend key
+ * is allowed: emails are then printed to the server console (or redirected to RESEND_DEV_TO when it is set).
+ */
+export const authEnvSchema = envSchema
+  .extend({
+    /** At least 32 characters: `openssl rand -base64 32`. Signs session cookies and verification tokens. */
+    BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+    /** The app's public URL. Unset on Vercel previews: the deployment URL (VERCEL_URL) is used instead. */
+    BETTER_AUTH_URL: z.url().optional(),
+    VERCEL_URL: z.string().optional(),
+    RESEND_API_KEY: z.string().optional(),
+    /** Sender, e.g. "PyLab <noreply@example.com>", on a domain verified in Resend (EU region). */
+    EMAIL_FROM: z.string().optional(),
+    /** Outside production every email goes to this address instead of the real recipient; empty = console. */
+    RESEND_DEV_TO: z.string().optional(),
+    /**
+     * End-to-end tests only (apps/web/playwright.config.ts): outside production, each email printed to the console is
+     * also appended to this file as one JSON line, so a test can read the sign-in code. Ignored in production.
+     */
+    EMAIL_OUTBOX_FILE: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "production") return;
+    if (!env.RESEND_API_KEY)
+      ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required in production" });
+    if (!env.EMAIL_FROM) ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "required in production" });
+  });
+
+export type AuthEnv = z.infer<typeof authEnvSchema>;
+
+export function readAuthEnv(source: Record<string, string | undefined> = process.env): AuthEnv {
+  return authEnvSchema.parse(source);
+}
+
+/**
+ * What payments need (Stripe, test mode only: founder-playbook D11), read lazily on the first billing action. A live
+ * key is refused here and again by the gateway. Get the keys at https://dashboard.stripe.com/test/apikeys; the
+ * webhook secret comes from `stripe listen` locally, or from the endpoint created in the dashboard.
+ */
+export const billingEnvSchema = envSchema.extend({
+  STRIPE_SECRET_KEY: z
+    .string({ error: "STRIPE_SECRET_KEY is not set" })
+    .regex(/^(sk|rk)_test_/, "STRIPE_SECRET_KEY must be a test key (sk_test_… or rk_test_…)"),
+  STRIPE_WEBHOOK_SECRET: z.string({ error: "STRIPE_WEBHOOK_SECRET is not set" }).startsWith("whsec_"),
+});
+
+export type BillingEnv = z.infer<typeof billingEnvSchema>;
+
+export function readBillingEnv(source: Record<string, string | undefined> = process.env): BillingEnv {
+  return billingEnvSchema.parse(source);
+}
+
+/**
+ * Which payment provider the app uses (one port, the provider chosen by configuration).
+ *   PAYMENTS_PROVIDER  none   payments off (the default, also when unset): the invite-only beta sells nothing
+ *                      mock   no money moves: a test checkout page in the app, signed webhooks (@pylab/payments-mock)
+ *                      stripe Stripe in test mode (needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)
+ *   PAYMENTS_MOCK_SECRET  signs the mock's checkouts and webhooks; unset, it is derived from BETTER_AUTH_SECRET.
+ */
+export const paymentsEnvSchema = envSchema.extend({
+  PAYMENTS_PROVIDER: z.enum(["mock", "stripe", "none"]).optional(),
+  PAYMENTS_MOCK_SECRET: z.string().min(16, "PAYMENTS_MOCK_SECRET must be at least 16 characters").optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+});
+
+export type PaymentsProvider = "mock" | "stripe" | "none";
+
+export function readPaymentsProvider(source: Record<string, string | undefined> = process.env): PaymentsProvider {
+  const env = paymentsEnvSchema.parse({ ...source, PAYMENTS_PROVIDER: source.PAYMENTS_PROVIDER?.trim() || undefined });
+  return env.PAYMENTS_PROVIDER ?? "none";
+}
+
+/**
+ * How access is decided (PRD Decisions, 3).
+ *   ACCESS_MODE  beta          (the default, also when unset or unknown) every invited account is entitled for free,
+ *                              and no price, plan or checkout is shown anywhere
+ *                subscription  access follows the stored subscription; for when PyLab opens to the public
+ */
+export function readAccessMode(source: Record<string, string | undefined> = process.env): "beta" | "subscription" {
+  return source.ACCESS_MODE?.trim().toLowerCase() === "subscription" ? "subscription" : "beta";
+}
+
+/**
+ * The root admins: a comma-separated list of email addresses, compared without case with the verified session's email
+ * (sign-in requires a verified address). They get the admin role on sign-in and the app cannot take it from them or
+ * suspend them (packages/auth); every other role lives in the database (Better Auth's admin plugin). Empty or unset:
+ * only the roles already stored.
+ */
+export const adminEnvSchema = envSchema.extend({
+  /**
+   * Who may open a new account. "invite" (the default, also when unset): only the addresses in ADMIN_EMAILS, the ones
+   * the admins listed and whoever holds an invite. "open": anyone, as before; for local development and the e2e tests.
+   */
+  SIGNUP_MODE: z
+    .string()
+    .optional()
+    .transform((raw) => (raw?.trim().toLowerCase() === "open" ? ("open" as const) : ("invite" as const))),
+  ADMIN_EMAILS: z
+    .string()
+    .optional()
+    .transform((raw) =>
+      (raw ?? "")
+        .split(",")
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+});
+
+export type AdminEnv = z.infer<typeof adminEnvSchema>;
+
+export function readAdminEnv(source: Record<string, string | undefined> = process.env): AdminEnv {
+  return adminEnvSchema.parse(source);
+}

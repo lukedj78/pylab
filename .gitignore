@@ -1,0 +1,22 @@
+node_modules/
+.next/
+.turbo/
+.env
+.env*.local
+.vercel/
+*.log
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo
+dist/
+coverage/
+.eve/
+.output/
+.workflow-data/
+
+# Per-thread git worktrees (one branch per issue) on the local machine
+.worktrees/
+
+# Playwright (apps/web/e2e)
+test-results/
+playwright-report/
