@@ -1,0 +1,45 @@
+name: Deploy
+
+# Production deploys in batches, at most one an hour. Vercel deploys only the `production` branch
+# (apps/web/vercel.json); this job moves it forward to the newest commit on main whose full CI suite passed, and does
+# nothing when production already has it (apps/web/scripts/promote-production.mjs). Every merge to main used to deploy
+# on its own, and on 14 December 2026 the Hobby plan's 100 deployments a day ran out.
+#
+# To deploy now: Actions → Deploy → Run workflow. "head" takes main's newest commit even before its full suite has
+# passed (a hotfix). `vercel deploy --prod` from a clean checkout of main still works too (docs/deploy-runbook.md §6).
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      head:
+        description: "Deploy main's newest commit now, without waiting for its full CI suite"
+        type: boolean
+        default: false
+
+# One promotion at a time; a queued one waits rather than being dropped.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write # push the production branch
+  actions: read # read the CI runs on main
+
+jobs:
+  promote:
+    # The same runner as CI (repository variable CI_RUNS_ON): a few seconds of work, no paid minutes.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0 # the branch only moves forward along main: the history is needed to check that
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node apps/web/scripts/promote-production.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HEAD: ${{ inputs.head && 'true' || 'false' }}
