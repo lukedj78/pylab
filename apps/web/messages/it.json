@@ -431,7 +431,8 @@
     "account": "Account",
     "signOut": "Esci",
     "bandEarned": "{band}",
-    "review": "Ripasso"
+    "review": "Ripasso",
+    "path": "Percorso"
   },
   "Today": {
     "title": "Oggi",
@@ -497,6 +498,48 @@
     "milestonesNext": "Prossimo:",
     "milestonesAll": "Vedi tutti i traguardi",
     "milestonesFirst": "Il tuo primo traguardo è a una esecuzione di distanza."
+  },
+  "Path": {
+    "title": "Percorso",
+    "eyebrow": "Il tuo percorso",
+    "bandName": "{band} · {name}",
+    "lead": "{topics} Puoi tornare su qualsiasi lezione già fatta.",
+    "topics": {
+      "P1": "Variabili, tipi, condizioni e cicli.",
+      "P2": "Funzioni, liste, dizionari, stringhe e file.",
+      "P3": "Comprehension, eccezioni, classi e test.",
+      "P4": "Generatori, decoratori e typing.",
+      "P5": "Concorrenza, packaging e prestazioni."
+    },
+    "modulesLabel": "Moduli del percorso",
+    "moduleDone": "{total}/{total} lezioni · progetto fatto",
+    "moduleProgress": "{done}/{total} lezioni",
+    "moduleLessons": "{count, plural, one {# lezione} other {# lezioni}}",
+    "status": {
+      "done": "fatto",
+      "current": "in corso"
+    },
+    "stepStatus": {
+      "done": "fatta",
+      "current": "oggi",
+      "upcoming": "prossima"
+    },
+    "todayTag": "oggi",
+    "exam": "Esame {band}",
+    "examLocked": "{count, plural, one {Si apre quando hai finito il modulo} other {Si apre quando hai finito i # moduli}}",
+    "examReady": "Hai finito tutti i moduli: l'esame è aperto.",
+    "examOpen": "Vai all'esame",
+    "emptyTitle": "Ancora nessun percorso",
+    "emptyHeading": "Il percorso nasce dal test d'ingresso",
+    "emptyText": "Dopo il test ti mostriamo qui i moduli del tuo livello, le lezioni fatte e quando potrai fare l'esame.",
+    "change": "Cambia percorso",
+    "changeTitle": "Cambia percorso",
+    "changeText": "I progressi restano salvati: puoi tornare indietro quando vuoi.",
+    "currentPath": "Il tuo percorso attuale",
+    "soon": "Lezioni in scrittura",
+    "cancel": "Annulla",
+    "confirm": "Conferma",
+    "changeFailed": "Non è stato possibile cambiare percorso. Riprova."
   },
   "Lesson": {
     "finish": "Concludi la lezione",

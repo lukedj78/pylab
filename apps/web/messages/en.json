@@ -431,7 +431,8 @@
     "account": "Account",
     "signOut": "Sign out",
     "bandEarned": "{band}",
-    "review": "Review"
+    "review": "Review",
+    "path": "Path"
   },
   "Today": {
     "title": "Today",
@@ -497,6 +498,48 @@
     "milestonesNext": "Next:",
     "milestonesAll": "See all milestones",
     "milestonesFirst": "Your first milestone is one run away."
+  },
+  "Path": {
+    "title": "Path",
+    "eyebrow": "Your path",
+    "bandName": "{band} · {name}",
+    "lead": "{topics} You can go back to any lesson you have done.",
+    "topics": {
+      "P1": "Variables, types, conditions and loops.",
+      "P2": "Functions, lists, dictionaries, strings and files.",
+      "P3": "Comprehensions, exceptions, classes and tests.",
+      "P4": "Generators, decorators and typing.",
+      "P5": "Concurrency, packaging and performance."
+    },
+    "modulesLabel": "Modules of the path",
+    "moduleDone": "{total}/{total} lessons · project done",
+    "moduleProgress": "{done}/{total} lessons",
+    "moduleLessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "status": {
+      "done": "done",
+      "current": "in progress"
+    },
+    "stepStatus": {
+      "done": "done",
+      "current": "today",
+      "upcoming": "next"
+    },
+    "todayTag": "today",
+    "exam": "Exam {band}",
+    "examLocked": "{count, plural, one {Opens when you have finished the module} other {Opens when you have finished the # modules}}",
+    "examReady": "Every module is done: the exam is open.",
+    "examOpen": "Go to the exam",
+    "emptyTitle": "No path yet",
+    "emptyHeading": "Your path starts with the placement test",
+    "emptyText": "After the test we show here the modules of your level, the lessons you have done and when you can take the exam.",
+    "change": "Change path",
+    "changeTitle": "Change path",
+    "changeText": "Your progress stays saved: you can come back whenever you like.",
+    "currentPath": "Your current path",
+    "soon": "Lessons being written",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "changeFailed": "The path could not be changed. Try again."
   },
   "Lesson": {
     "finish": "Finish the lesson",

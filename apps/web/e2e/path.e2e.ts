@@ -1,0 +1,123 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import pg from "pg";
+import { databaseUrl } from "../playwright.config";
+import { expect, test } from "./coverage";
+import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
+
+/**
+ * The Path page (#21, boards D1, D1-empty, D2) on the desktop: before any path the empty state offers the test and
+ * "Start from P1"; on P1→P2 with the first lesson done the page shows the modules, the current one open on today's
+ * lesson and the exam locked; "Change path" asks first (D2), Cancel changes nothing, Confirm moves to P2→P3, and the
+ * lesson done is still done on the way back. Axe on D1-empty, D1 and D2.
+ */
+const lang: Lang = "en";
+
+async function sql<T>(query: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    return (await client.query(query, values)).rows as T[];
+  } finally {
+    await client.end();
+  }
+}
+
+/** Lessons marked done for this learner, as finishing them would (as the learner, for RLS). */
+async function finishLessons(email: string, lessonIds: readonly string[]) {
+  const [user] = await sql<{ id: string }>(`select id from "user" where email = $1`, [email]);
+  if (!user) throw new Error("no user");
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query("begin");
+    await client.query("select set_config('app.user', $1, true)", [user.id]);
+    for (const id of lessonIds) {
+      await client.query(
+        `insert into lesson_progress (user_id, lesson_id, step, completed_at) values ($1, $2, 1, now())
+         on conflict (user_id, lesson_id) do update set completed_at = now()`,
+        [user.id, id],
+      );
+    }
+    await client.query("commit");
+  } finally {
+    await client.end();
+  }
+}
+
+async function axe(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(
+    results.violations.map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => `${node.html} ${node.any.map((check) => check.message).join(";")}`).join(" | ")}`,
+    ),
+  ).toEqual([]);
+}
+
+test("the Path page shows the level, and changing path asks first and keeps the progress", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = freshEmail("path");
+  await signUpWithInvite(page, lang, email);
+
+  // D1-empty: no path before the test.
+  await page.getByRole("link", { name: say(lang, "App.path") }).click();
+  await page.waitForURL(/\/en\/app\/path$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(say(lang, "Path.emptyTitle"));
+  await expect(page.getByTestId("path-empty")).toBeVisible();
+  await expect(page.getByTestId("take-placement")).toBeVisible();
+  await axe(page);
+  await page.getByRole("button", { name: say(lang, "Today.startP1") }).click();
+  await page.waitForURL(/\/en\/app$/);
+  await finishLessons(email, ["p1-m1-l1"]);
+
+  // D1: the modules of P1, the first one in progress and open on its second lesson, the exam locked.
+  await page.goto("/en/app/path");
+  await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
+  await expect(page.getByRole("link", { name: say(lang, "App.path") })).toHaveAttribute("aria-current", "page");
+  const modules = page.getByTestId("path-module");
+  await expect(modules.first()).toHaveAttribute("data-status", "current");
+  await expect(modules.first()).toContainText("1/5 lessons");
+  await expect(modules.nth(1)).toHaveAttribute("data-status", "upcoming");
+  const current = page.locator("[data-testid=path-step][aria-current=step]");
+  await expect(current).toContainText(say(lang, "Path.todayTag"));
+  await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
+  await axe(page);
+
+  // D2: Cancel changes nothing.
+  await page.getByTestId("change-path").click();
+  const dialog = page.getByTestId("change-path-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId("path-choice-P1_P2").getByRole("radio")).toBeChecked();
+  await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeDisabled();
+  await axe(page);
+  await page.getByTestId("path-choice-P2_P3").click();
+  await page.getByRole("button", { name: say(lang, "Path.cancel") }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
+
+  // Confirm: the P2 path, with nothing of it done.
+  await page.getByTestId("change-path").click();
+  await page.getByTestId("path-choice-P2_P3").click();
+  await page.getByTestId("change-path-confirm").click();
+  await expect(page.getByTestId("change-path-dialog")).toBeHidden();
+  await expect(page.getByTestId("path-title")).toHaveText("P2 · Basics");
+  await expect(modules.first()).toContainText("0/5 lessons");
+
+  // Back to P1: the lesson done is still done.
+  await page.getByTestId("change-path").click();
+  await page.getByTestId("path-choice-P1_P2").click();
+  await page.getByTestId("change-path-confirm").click();
+  await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
+  await expect(modules.first()).toContainText("1/5 lessons");
+  await expect(page.getByTestId("path-step").first()).toContainText(say(lang, "Path.stepStatus.done"));
+});

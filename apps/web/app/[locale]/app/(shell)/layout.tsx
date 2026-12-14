@@ -21,7 +21,7 @@ async function offerPasskey(userId: string): Promise<boolean> {
 }
 
 /**
- * The learner's pages with the app header (Today, Review, Account; the Path page joins it with its issue), and the
+ * The learner's pages with the app header (Today, Path, Review, Account), and the
  * passkey offer (A5) after a sign-in by code.
  */
 export default async function ShellLayout({ children }: { children: ReactNode }) {

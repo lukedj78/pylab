@@ -8,6 +8,7 @@ export * from "./item-bank.ts";
 export * from "./learner.ts";
 export * from "./milestones.ts";
 export * from "./module-done.ts";
+export * from "./path.ts";
 export * from "./placement.ts";
 export * from "./practice.ts";
 export * from "./review.ts";
