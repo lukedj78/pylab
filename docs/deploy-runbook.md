@@ -84,7 +84,9 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 ## 6. Deploy
 
 1. Collega il repository (`vercel git connect`, branch di produzione `main`); ogni merge su `main` va in produzione,
-   ogni PR ha la sua preview.
+   gli altri branch non fanno deploy (`git.deploymentEnabled` in `apps/web/vercel.json`: `"**": false`,
+   `"main": true`). Il piano gratuito permette 100 deploy al giorno e la CI copre già le PR; per una preview a mano:
+   `vercel deploy`.
 2. Smoke test:
    ```bash
    node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…
