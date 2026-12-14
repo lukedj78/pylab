@@ -5,6 +5,9 @@ import { setRequestLocale } from "next-intl/server";
 import { LessonFlow } from "@/components/lesson/lesson-flow";
 import { requireLearner } from "@/lib/session";
 
+// Server Actions on this page can wait for a Vercel Sandbox (microVM start, 5 s of run, stop): give them room.
+export const maxDuration = 120;
+
 type Props = { params: Promise<{ locale: string; id: string }> };
 
 async function load(id: string) {

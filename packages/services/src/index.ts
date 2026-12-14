@@ -6,6 +6,7 @@ export * from "./invites.ts";
 export * from "./learner.ts";
 export * from "./practice.ts";
 export * from "./sandbox.ts";
+export * from "./sandbox-check.ts";
 export * from "./session.ts";
 export * from "./tutor.ts";
 export * from "./usage-limits.ts";

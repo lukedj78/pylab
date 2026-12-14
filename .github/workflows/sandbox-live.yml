@@ -1,0 +1,68 @@
+name: Sandbox live
+
+# The security suite against the real Vercel Sandbox (fra1, deny-all network): `pnpm --filter @pylab/sandbox test:live`.
+# CI's items:eval uses the local python3 and cannot show that the production isolation holds, so this job does, every
+# night and on demand. Needs three repository secrets (a Vercel access token and the team and project ids); without
+# them the job fails with a message saying so. The result and the measured limits are in the job summary.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox-live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SANDBOX_LIVE: "1"
+    # The credentials go to the two steps that need them, never to dependency install scripts.
+    steps:
+      - name: Credentials are set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          missing=""
+          for name in VERCEL_TOKEN VERCEL_TEAM_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Live suite
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: pnpm --filter @pylab/sandbox exec vitest run test/vercel.live.test.ts --reporter=default --reporter=json --outputFile.json=live-report.json | tee live.log
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "## Vercel Sandbox live suite (fra1, deny-all)"
+            echo
+            node -e '
+              const r = JSON.parse(require("fs").readFileSync("packages/sandbox/live-report.json", "utf8"));
+              console.log(`${r.numPassedTests} passed, ${r.numFailedTests} failed, ${r.numPendingTests} skipped of ${r.numTotalTests}`);
+            ' 2>/dev/null || echo "no report (the suite did not run)"
+            echo
+            grep -h "LIVE-LIMITS" live.log 2>/dev/null | sed 's/^.*LIVE-LIMITS /Measured limits: /' | head -1 || true
+          } >> "$GITHUB_STEP_SUMMARY"

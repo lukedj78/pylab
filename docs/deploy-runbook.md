@@ -86,8 +86,9 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
    node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…
    node scripts/smoke.mjs https://<dominio>
    ```
-   Controlli in sola lettura: health del database come `app_rls`, landing, header di sicurezza, redirect al login,
-   API di auth, cron che rifiuta senza segreto. Uscita 0 se passano tutti.
+   Controlli: health del database come `app_rls`, landing, header di sicurezza, redirect al login,
+   API di auth, cron che rifiuta senza segreto e, con `CRON_SECRET=…`, la sandbox vera (`/api/health/sandbox`: test nascosti,
+   limiti di tempo e memoria, rifiuto dei socket; avvia sandbox reali, qualche secondo). Uscita 0 se passano tutti.
 3. Cron: in Vercel → Settings → Cron Jobs deve comparire `/api/cron/daily` alle 03:00 UTC.
 
 ## 7. Dominio e passkey [Luca]

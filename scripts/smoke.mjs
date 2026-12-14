@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Post-deploy smoke test: `node scripts/smoke.mjs https://<deployment>` (or SMOKE_URL=…). Read-only: GET requests,
-// no account, no secret, no model call, nothing written.
+// Post-deploy smoke test: `node scripts/smoke.mjs https://<deployment>` (or SMOKE_URL=…). GET requests only, no
+// account, no model call, nothing written; the sandbox check needs CRON_SECRET (below).
 // For a protected Vercel preview, pass the bypass token: VERCEL_AUTOMATION_BYPASS_SECRET=… node scripts/smoke.mjs <url>.
+// The sandbox check boots real Vercel sandboxes (a few seconds, a little cost), so it is the one that needs a secret:
+// CRON_SECRET=… node scripts/smoke.mjs <url>. Without it the check fails, loudly; SMOKE_SKIP_SANDBOX=1 leaves it out.
 // Exit code 0 when every check passes, 1 otherwise.
 
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: a local script, not a turbo task
@@ -12,6 +14,10 @@ if (!/^https?:\/\//.test(base)) {
 }
 const https = base.startsWith("https://");
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: a local script, not a turbo task
+const cronSecret = process.env.CRON_SECRET;
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: a local script, not a turbo task
+const skipSandbox = process.env.SMOKE_SKIP_SANDBOX === "1";
 
 async function hit(path, init = {}) {
   const headers = { "user-agent": "pylab-smoke/1", ...(init.headers ?? {}) };
@@ -21,11 +27,14 @@ async function hit(path, init = {}) {
     redirect: "manual",
     ...init,
     headers,
-    signal: AbortSignal.timeout(20_000),
+    signal: init.signal ?? AbortSignal.timeout(20_000),
   });
   const body = await response.text();
   return { status: response.status, headers: response.headers, body, ms: Date.now() - started };
 }
+
+/** Extra lines printed under the check that produced them (timings). */
+const notes = [];
 
 /** Each check returns null when it passes, or the reason it failed. */
 const checks = [
@@ -82,6 +91,40 @@ const checks = [
       return r.status === 401 ? null : `status ${r.status} (expected 401)`;
     },
   ],
+  [
+    "sandbox check refuses a call without the secret",
+    async () => {
+      const r = await hit("/api/health/sandbox");
+      return r.status === 401 ? null : `status ${r.status} (expected 401)`;
+    },
+  ],
+  ...(skipSandbox
+    ? []
+    : [
+        [
+          "sandbox: hidden tests, limits and harness socket refusal on the real runner (Vercel Sandbox)",
+          async () => {
+            if (!cronSecret) return "CRON_SECRET not set (or SMOKE_SKIP_SANDBOX=1 to leave this check out)";
+            const r = await hit("/api/health/sandbox", {
+              headers: { authorization: `Bearer ${cronSecret}` },
+              signal: AbortSignal.timeout(130_000),
+            });
+            let report;
+            try {
+              report = JSON.parse(r.body);
+            } catch {
+              return `status ${r.status}, not JSON`;
+            }
+            if (r.status !== 200 && !report.checks) return `status ${r.status}: ${report.error ?? "no report"}`;
+            if (report.runner !== "vercel") return `runner is ${report.runner ?? "unknown"}, expected vercel`;
+            const failed = (report.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name} (${c.detail ?? "failed"})`);
+            if (r.status !== 200 || failed.length > 0)
+              return `status ${r.status}; failed: ${failed.join("; ") || report.error}`;
+            notes.push(...report.checks.map((c) => `${c.name}: ${c.ms} ms`));
+            return null;
+          },
+        ],
+      ]),
 ];
 
 let failures = 0;
@@ -95,6 +138,7 @@ for (const [name, run] of checks) {
   }
   if (reason) failures += 1;
   console.log(`${reason ? "✗" : "✓"} ${name}${reason ? ` — ${reason}` : ""}`);
+  for (const note of notes.splice(0)) console.log(`    ${note}`);
 }
 console.log(`\n${checks.length - failures}/${checks.length} passed`);
 process.exit(failures === 0 ? 0 : 1);

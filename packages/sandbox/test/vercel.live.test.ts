@@ -38,4 +38,25 @@ describe.skipIf(!live)("Vercel Sandbox (live)", () => {
       await sandbox.stop();
     }
   }, 120_000);
+
+  // The effective limits, measured on the real microVM (printed so the CI job summary can show them).
+  it("enforces the documented limits: about 5 s of time and 128 MB of memory", async () => {
+    const runner = createServerRunner({ client });
+    const [loop, small, big] = await Promise.all([
+      runner.run({ code: "while True:\n    pass" }),
+      runner.run({ code: "data = bytearray(64 * 1024 * 1024)\nprint('allocated 64 MB')" }),
+      runner.run({ code: "data = bytearray(200 * 1024 * 1024)" }),
+    ]);
+    expect(loop.status).toBe("timeout");
+    expect(small.status).toBe("ok");
+    expect(small.stdout).toBe("allocated 64 MB\n");
+    expect(big.status).toBe("memory");
+    console.log(
+      `LIVE-LIMITS timeout=${DEFAULT_LIMITS.timeoutMs}ms (loop stopped after ${Math.round(loop.durationMs)} ms including the microVM), ` +
+        `memory=${DEFAULT_LIMITS.memoryMb}MB (64 MB allocation ok, 200 MB stopped as "memory")`,
+    );
+    // Wall time = microVM start + writeFiles + the 5 s run (three sandboxes start together); much longer means the limit is not applied.
+    expect(loop.durationMs).toBeGreaterThanOrEqual(DEFAULT_LIMITS.timeoutMs - 500);
+    expect(loop.durationMs).toBeLessThan(DEFAULT_LIMITS.timeoutMs + 20_000);
+  }, 120_000);
 });
