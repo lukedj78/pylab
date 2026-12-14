@@ -95,6 +95,21 @@ describe("sign-in with a code by email", () => {
     expect(again.response.user.name).toBe("Luca");
   });
 
+  it("sends the welcome once, when the account is made, in the language of the request", async () => {
+    const email = "welcome@pylab.test";
+    await requestCode(email, "it");
+    await auth.api.signInEmailOTP({
+      body: { email, otp: codeOf(outbox.at(-1)), name: "Ada" },
+      headers: new Headers({ [LOCALE_HEADER]: "it" }),
+    });
+    const welcomes = outbox.filter((m) => m.to === email && m.subject === "Benvenuto in PyLab");
+    expect(welcomes).toHaveLength(1);
+    expect(welcomes[0]?.text).toContain("Ciao Ada,");
+    expect(welcomes[0]?.text).toContain(`${BASE}/it/app/placement`);
+    await signInWithCode(email);
+    expect(outbox.filter((m) => m.to === email && m.subject === "Benvenuto in PyLab")).toHaveLength(1);
+  });
+
   it("refuses a wrong code, and the right one after three wrong tries", async () => {
     await requestCode();
     const code = codeOf(outbox[0]);

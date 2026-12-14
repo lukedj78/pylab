@@ -12,7 +12,7 @@ import { type CreateInviteState, createInviteAction } from "../actions";
 
 const idle: CreateInviteState = { status: "idle" };
 
-/** The link just made, with Copy: the admin sends it by hand (the beta mails nobody but the person signing in). */
+/** The link just made, with Copy: shown for every invite, so the admin can always pass it on by hand. */
 function CreatedLink({ link }: { link: string }) {
   const t = useTranslations("AdminInvites");
   const [copied, setCopied] = useState(false);
@@ -89,7 +89,19 @@ export function InviteCreator({ empty }: { empty: boolean }) {
           </div>
           <FieldError>{badEmail ? t("new.emailInvalid") : null}</FieldError>
         </Field>
-        {state.status === "created" && <CreatedLink link={state.link} />}
+        {state.status === "created" && (
+          <>
+            <CreatedLink link={state.link} />
+            {state.emailed !== null && (
+              <p
+                role="status"
+                className={`text-caption ${state.emailed ? "text-muted-foreground" : "text-destructive"}`}
+              >
+                {state.emailed ? t("new.sent") : t("new.notSent")}
+              </p>
+            )}
+          </>
+        )}
         {state.status === "error" && state.reason === "generic" && (
           <p role="alert" className="text-sm text-destructive">
             {t("new.failed")}

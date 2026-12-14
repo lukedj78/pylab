@@ -292,11 +292,13 @@
     "title": "Inviti",
     "new": {
       "eyebrow": "Nuovo invito",
-      "email": "Email (facoltativa)",
+      "email": "Email (facoltativa, gli mandiamo l'invito)",
       "placeholder": "collega@esempio.it",
       "submit": "Crea invito",
       "emailInvalid": "Non sembra un indirizzo email.",
-      "failed": "L'invito non è stato creato. Riprova."
+      "failed": "L'invito non è stato creato. Riprova.",
+      "sent": "Invito inviato anche per email.",
+      "notSent": "L'email non è partita: manda il link a mano."
     },
     "rule": "Il link vale per una sola registrazione e scade tra 14 giorni.",
     "copy": "Copia",

@@ -1,9 +1,9 @@
 /**
- * The one email sign-in sends: the six-digit access code, in English or Italian. The template (React Email +
+ * The emails sign-in sends: the six-digit access code and, once per account, the welcome, in English or Italian. The template (React Email +
  * Tailwind) and its copy live in @pylab/email-templates.
  */
 
-import { type EmailLocale, renderAccessCodeEmail } from "@pylab/email-templates";
+import { type EmailLocale, renderAccessCodeEmail, renderWelcomeEmail } from "@pylab/email-templates";
 import { isSafeDisplayName } from "./display-name.ts";
 
 export type AuthEmailLocale = EmailLocale;
@@ -48,4 +48,14 @@ export function accessCodeEmail(
 ): Promise<AuthEmail> {
   const name = to.name && isSafeDisplayName(to.name) ? to.name.trim() : null;
   return renderAccessCodeEmail(locale, { email: to.email, name }, code);
+}
+
+/** The welcome email of a new account, with a link to the placement test on this app's origin. */
+export function welcomeEmail(
+  to: { email: string; name: string | null | undefined },
+  origin: string,
+  locale: AuthEmailLocale,
+): Promise<AuthEmail> {
+  const name = to.name && isSafeDisplayName(to.name) ? to.name.trim() : null;
+  return renderWelcomeEmail(locale, { email: to.email, name }, `${origin.replace(/\/$/, "")}/${locale}/app/placement`);
 }

@@ -9,7 +9,7 @@ import { admin, emailOTP } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { ac, DEFAULT_ROLE, isRootAdminEmail, roleCan, roles } from "./access.ts";
 import { DISPLAY_NAME_MAX_LENGTH, isSafeDisplayName } from "./display-name.ts";
-import { accessCodeEmail, localeOfRequest, type SendAuthEmail } from "./emails.ts";
+import { accessCodeEmail, localeOfRequest, type SendAuthEmail, welcomeEmail } from "./emails.ts";
 
 export type CreateAuthOptions = {
   /** The application database (DATABASE_URL). The auth tables have no row-level security: see db/schema/auth.ts. */
@@ -267,6 +267,21 @@ export function createAuth({
         create: {
           async before(newUser) {
             if (!(await mayJoin(newUser.email))) throw inviteOnly();
+          },
+          // The welcome goes once, when the account is made. A failed send never undoes the sign-up.
+          async after(user, ctx) {
+            try {
+              const origin = new URL(ctx?.context.baseURL ?? baseURL ?? "").origin;
+              await sendEmail(
+                await welcomeEmail(
+                  { email: user.email, name: user.name },
+                  origin,
+                  localeOfRequest(ctx?.request?.headers ?? ctx?.headers),
+                ),
+              );
+            } catch (error) {
+              console.error("[auth] welcome email not sent", error instanceof Error ? error.message : error);
+            }
           },
         },
       },

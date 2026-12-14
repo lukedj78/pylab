@@ -84,7 +84,8 @@ describe("sign-up on invitation", () => {
     await signIn(GUEST);
     open = false;
     await expect(requestCode(GUEST)).resolves.toBeDefined();
-    expect(outbox).toHaveLength(2);
+    // code, welcome (the account is made), code
+    expect(outbox).toHaveLength(3);
   });
 
   it("stays open with SIGNUP_MODE=open", async () => {

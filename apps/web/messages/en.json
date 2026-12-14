@@ -292,11 +292,13 @@
     "title": "Invites",
     "new": {
       "eyebrow": "New invite",
-      "email": "Email (optional)",
+      "email": "Email (optional, we send the invite to it)",
       "placeholder": "colleague@example.com",
       "submit": "Create invite",
       "emailInvalid": "This does not look like an email address.",
-      "failed": "The invite was not created. Try again."
+      "failed": "The invite was not created. Try again.",
+      "sent": "Invite also sent by email.",
+      "notSent": "The email was not sent: pass the link on by hand."
     },
     "rule": "The link works for one sign-up and expires in 14 days.",
     "copy": "Copy",

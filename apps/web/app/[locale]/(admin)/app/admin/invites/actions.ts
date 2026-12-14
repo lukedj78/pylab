@@ -1,15 +1,18 @@
 "use server";
 
-import { createInvite, revokeInvite } from "@pylab/services";
+import { readAuthEnv } from "@pylab/config";
+import { renderBetaInviteEmail } from "@pylab/email-templates";
+import { cleanEmail, createInvite, INVITE_DAYS, revokeInvite } from "@pylab/services";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { requirePermission } from "@/lib/access";
+import { createEmailSender } from "@/lib/email";
 
 export type CreateInviteState =
   | { status: "idle" }
-  | { status: "created"; link: string }
+  | { status: "created"; link: string; emailed: boolean | null }
   | { status: "error"; reason: "email" | "generic" };
 
 function localeOf(formData: FormData) {
@@ -27,7 +30,21 @@ async function origin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/** I2: makes a one-time invite (14 days) and hands back its link. The email is optional, a note for the admins. */
+/**
+ * Sends the invite to the address the admin typed, in the admin's language. Best effort: the invite is already made, so a
+ * failed send (Resend down, no key) only tells the admin to pass the link on by hand.
+ */
+async function mailInvite(email: string, link: string, locale: "en" | "it"): Promise<boolean> {
+  try {
+    await createEmailSender(readAuthEnv())(await renderBetaInviteEmail(locale, { email }, link, INVITE_DAYS));
+    return true;
+  } catch (error) {
+    console.error("[invites] invite email not sent", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+/** I2: makes a one-time invite (14 days) and hands back its link. With an email, the invite is also mailed to it. */
 export async function createInviteAction(_previous: CreateInviteState, formData: FormData): Promise<CreateInviteState> {
   const locale = localeOf(formData);
   const actor = await requirePermission(locale, { invite: ["manage"] }, "/app/admin/invites");
@@ -36,7 +53,12 @@ export async function createInviteAction(_previous: CreateInviteState, formData:
   try {
     const invite = await createInvite(actor, { email });
     revalidatePath(`/${locale}/app/admin/invites`);
-    return { status: "created", link: `${await origin()}/${locale}/invite/${invite.code}` };
+    const link = `${await origin()}/${locale}/invite/${invite.code}`;
+    return {
+      status: "created",
+      link,
+      emailed: cleanEmail(email) ? await mailInvite(cleanEmail(email) as string, link, locale) : null,
+    };
   } catch {
     return { status: "error", reason: "generic" };
   }
