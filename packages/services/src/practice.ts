@@ -45,7 +45,8 @@ const DAYS_OF_HISTORY = 7 * 12;
 export class PracticeError extends Error {
   override name = "PracticeError";
   constructor(
-    readonly code: "not_found" | "not_reachable" | "bad_request",
+    /** `conflict`: an answer to an item the page no longer shows (an old tab, a double click). */
+    readonly code: "not_found" | "not_reachable" | "bad_request" | "conflict",
     message: string,
   ) {
     super(message);
@@ -524,7 +525,8 @@ export async function checkPracticeCode(
   return outcome;
 }
 
-function statusError(status: RunResult["status"]): string {
+/** A run that did not finish, as `code_submissions.error_kind` names it. */
+export function statusError(status: RunResult["status"]): string {
   return status === "timeout" ? "TimeoutError" : status === "memory" ? "MemoryError" : "RunnerError";
 }
 

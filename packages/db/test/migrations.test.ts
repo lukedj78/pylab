@@ -7,6 +7,8 @@ const USER_OWNED = [
   "daily_usage",
   "item_answers",
   "lesson_progress",
+  "placement_attempts",
+  "placement_responses",
   "subscriptions",
   "user_profiles",
 ];

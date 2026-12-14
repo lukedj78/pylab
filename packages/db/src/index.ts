@@ -17,6 +17,14 @@ export {
 } from "./repositories/ai-usage.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
 export {
+  type NewPlacementResponse,
+  type PlacementAttemptRow,
+  PlacementConflictError,
+  type PlacementResponseRow,
+  type PlacementSkill,
+  placementRepository,
+} from "./repositories/placement.ts";
+export {
   hintRepository,
   type ItemAnswerRow,
   type ItemOutcome,

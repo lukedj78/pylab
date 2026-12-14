@@ -5,6 +5,7 @@ import { P1_OBJECTIVES } from "./p1/objectives.ts";
 import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
 
 export * from "./define.ts";
+export { getPlacementItem, PLACEMENT_ITEMS } from "./placement/index.ts";
 export type * from "./types.ts";
 export * from "./vocabulary.ts";
 export { P1_ITEMS, P1_MISTAKES, P1_MODULES, P1_OBJECTIVES };

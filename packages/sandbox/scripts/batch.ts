@@ -17,6 +17,11 @@ export const batchSchema = z
         .array(z.object({ name: z.string().min(1), stdin: z.string().optional(), stdout: z.string() }))
         .min(1)
         .max(50),
+      /**
+       * Graded on the server sandbox only (the placement and exam banks): not run in Pyodide, which has no threads and
+       * runs its own event loop. Practice items run on both.
+       */
+      serverOnly: z.boolean().optional(),
     }),
   )
   .min(1);
@@ -78,7 +83,8 @@ export async function runBatch(
   const durationMs: Record<string, number> = {};
   for (const runner of runners) {
     const started = performance.now();
-    await pool(batch, options.concurrency ?? 4, async (entry) => {
+    const entries = runner.kind === "pyodide" ? batch.filter((entry) => !entry.serverOnly) : batch;
+    await pool(entries, options.concurrency ?? 4, async (entry) => {
       try {
         const result = await runner.run({ code: entry.code, cases: entry.cases });
         const failure = failureOf(entry, runner.kind, result);

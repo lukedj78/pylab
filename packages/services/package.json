@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@pylab/agent-kit": "workspace:*",
+    "@pylab/assessment": "workspace:*",
     "@pylab/auth": "workspace:*",
     "@pylab/billing": "workspace:*",
     "@pylab/config": "workspace:*",

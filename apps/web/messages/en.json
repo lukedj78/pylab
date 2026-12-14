@@ -370,9 +370,10 @@
       "upcoming": "next"
     },
     "todayTag": "Today",
-    "emptyTitle": "Let's start from the first lines of code",
-    "emptyText": "P1 is for anyone who has never programmed: short lessons, exercises you run here, a tutor when you get stuck.",
-    "startP1": "Start from P1"
+    "emptyTitle": "Let's find where to start",
+    "emptyText": "A test of about 20 minutes estimates your level and gives you a path. If you have never programmed, you can start from P1 right away.",
+    "startP1": "Start from P1",
+    "takeTest": "Take the placement test"
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -507,5 +508,47 @@
     "confirmText": "The exercise will not count as solved.",
     "cancel": "Keep trying",
     "confirm": "Show it"
+  },
+  "Placement": {
+    "eyebrow": "Placement test",
+    "title": "Let's find where to start",
+    "lead": "About 20 minutes. The questions adapt to your answers: get one wrong and the next is easier. It is not an exam: the result is an estimate and you can take it again whenever you like.",
+    "skills": {
+      "read_code": {
+        "title": "Reading code",
+        "text": "What does this code print?"
+      },
+      "write_code": {
+        "title": "Writing code",
+        "text": "Small programs with tests"
+      },
+      "debug": {
+        "title": "Debugging",
+        "text": "Find and fix the bug"
+      },
+      "concepts": {
+        "title": "Concepts",
+        "text": "Multiple-choice questions"
+      }
+    },
+    "start": "Start the test",
+    "resume": "Resume the test",
+    "resumeNote": "You are at question {answered} of about {total}. Your answers are saved.",
+    "fromP1": "I have never programmed: start from P1",
+    "headerSection": "Placement test · {skill}",
+    "question": "Question {number}",
+    "questionSkill": "Question {number} · {skill}",
+    "pause": "Pause",
+    "progress": "Placement test progress",
+    "dontKnow": "I don't know",
+    "confirm": "Confirm",
+    "noTutor": "There is no tutor in the test. You can run your code as many times as you like before handing it in.",
+    "example": "Example",
+    "hiddenTests": "The tests are hidden",
+    "run": "Run",
+    "submit": "Hand in",
+    "failed": "That did not go through. Try again.",
+    "stale": "This question was already answered in another tab: here is the next one.",
+    "limit": "You reached today's limit of runs on the server. You can go on tomorrow: your answers are saved."
   }
 }

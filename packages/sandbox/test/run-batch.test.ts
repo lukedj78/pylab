@@ -85,6 +85,24 @@ describe("run-batch", () => {
     expect(formatReport(outcome)).not.toContain(SECRET);
   });
 
+  it("runs a server-only entry on the server runners, never in Pyodide", async () => {
+    const seen: string[] = [];
+    const watching = (kind: "local" | "pyodide"): SandboxRunner => ({
+      ...passing(kind),
+      run: async (request) => {
+        seen.push(kind);
+        return passing(kind).run(request);
+      },
+    });
+    const outcome = await runBatch(
+      [{ ...batch[0], serverOnly: true } as Batch[number]],
+      [watching("pyodide"), watching("local")],
+    );
+    expect(seen).toEqual(["local"]);
+    expect(outcome.failures).toEqual([]);
+    expect(outcome.groups).toEqual([{ group: "m1", entries: 1, passed: 1 }]);
+  });
+
   it("reports a clean batch with no failure table", async () => {
     const report = formatReport(await runBatch(batch, [passing("pyodide"), passing("local")]));
     expect(report).toContain("4/4 pass on pyodide + local");

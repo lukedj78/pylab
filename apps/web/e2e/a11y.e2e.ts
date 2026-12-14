@@ -17,6 +17,8 @@ const SIGNED_IN = [
   "/it/app/admin/users",
   "/it/app/admin/invites",
   "/it/app/admin",
+  "/it/app/placement",
+  "/en/app/placement",
 ];
 
 /** Every page's violations, so one run lists them all. */
@@ -54,6 +56,14 @@ for (const scheme of ["light", "dark"] as const) {
     test("Today, a lesson and the admin area", async ({ page }) => {
       await signInWithCode(page, ADMIN_EMAIL);
       expect(await violationsOn(page, SIGNED_IN)).toEqual({});
+    });
+
+    test("the placement test under way", async ({ page }) => {
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/it/app/placement");
+      await page.getByTestId("placement-start").click();
+      await page.waitForURL(/\/it\/app\/placement\/run$/);
+      expect(await violationsOn(page, ["/it/app/placement/run", "/en/app/placement/run"])).toEqual({});
     });
   });
 }

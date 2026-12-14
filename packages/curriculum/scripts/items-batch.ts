@@ -3,7 +3,7 @@
 // into a log: the eval prints ids and numbers only.
 //
 // Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
-import { fillTemplate, ITEMS, type Item, MODULES } from "../src/index.ts";
+import { fillTemplate, ITEMS, type Item, MODULES, PLACEMENT_ITEMS } from "../src/index.ts";
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
@@ -21,7 +21,7 @@ for (const module of MODULES) {
   moduleOf.set(module.project.item, module.id);
 }
 
-const batch = ITEMS.filter(isCodeItem).map((item) => ({
+const practice = ITEMS.filter(isCodeItem).map((item) => ({
   id: item.id,
   // An item no lesson uses yet is still checked, under its band.
   group: moduleOf.get(item.id) ?? `${item.band} (not in a module)`,
@@ -29,4 +29,13 @@ const batch = ITEMS.filter(isCodeItem).map((item) => ({
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
 }));
 
-process.stdout.write(JSON.stringify(batch));
+// The placement bank: graded on the server sandbox only, so it is checked there, hidden tests included.
+const placement = PLACEMENT_ITEMS.filter(isCodeItem).map((item) => ({
+  id: item.id,
+  group: `placement ${item.band}`,
+  serverOnly: true,
+  code: referenceProgram(item),
+  cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+}));
+
+process.stdout.write(JSON.stringify([...practice, ...placement]));

@@ -594,6 +594,9 @@ importers:
       '@pylab/agent-kit':
         specifier: workspace:*
         version: link:../agent-kit
+      '@pylab/assessment':
+        specifier: workspace:*
+        version: link:../assessment
       '@pylab/auth':
         specifier: workspace:*
         version: link:../auth

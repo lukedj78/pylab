@@ -370,9 +370,10 @@
       "upcoming": "prossimo"
     },
     "todayTag": "Oggi",
-    "emptyTitle": "Partiamo dalle prime righe di codice",
-    "emptyText": "P1 è per chi non ha mai programmato: lezioni brevi, esercizi che esegui qui, un tutor quando ti blocchi.",
-    "startP1": "Parto da P1"
+    "emptyTitle": "Scopriamo da dove partire",
+    "emptyText": "Un test di circa 20 minuti stima il tuo livello e ti assegna un percorso. Se non hai mai programmato, puoi partire subito da P1.",
+    "startP1": "Parto da P1",
+    "takeTest": "Fai il test d'ingresso"
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -507,5 +508,47 @@
     "confirmText": "L'esercizio non conterà come risolto.",
     "cancel": "Continuo a provare",
     "confirm": "Mostrala"
+  },
+  "Placement": {
+    "eyebrow": "Test d'ingresso",
+    "title": "Scopriamo da dove partire",
+    "lead": "Circa 20 minuti. Le domande si adattano alle tue risposte: se sbagli, la successiva è più facile. Non è un esame: il risultato è una stima e puoi rifarlo quando vuoi.",
+    "skills": {
+      "read_code": {
+        "title": "Leggere codice",
+        "text": "Cosa stampa questo codice?"
+      },
+      "write_code": {
+        "title": "Scrivere codice",
+        "text": "Piccoli programmi con i test"
+      },
+      "debug": {
+        "title": "Debug",
+        "text": "Trova e correggi l'errore"
+      },
+      "concepts": {
+        "title": "Concetti",
+        "text": "Domande a scelta multipla"
+      }
+    },
+    "start": "Inizia il test",
+    "resume": "Riprendi il test",
+    "resumeNote": "Sei alla domanda {answered} di circa {total}. Le tue risposte sono salvate.",
+    "fromP1": "Non ho mai programmato: parto da P1",
+    "headerSection": "Test d'ingresso · {skill}",
+    "question": "Domanda {number}",
+    "questionSkill": "Domanda {number} · {skill}",
+    "pause": "Pausa",
+    "progress": "Avanzamento del test d'ingresso",
+    "dontKnow": "Non lo so",
+    "confirm": "Conferma",
+    "noTutor": "Nel test non c'è il tutor. Puoi eseguire il codice quante volte vuoi prima di consegnare.",
+    "example": "Esempio",
+    "hiddenTests": "I test sono nascosti",
+    "run": "Esegui",
+    "submit": "Consegna",
+    "failed": "Non è andata a buon fine. Riprova.",
+    "stale": "Questa domanda ha già una risposta in un'altra scheda: ecco la successiva.",
+    "limit": "Hai raggiunto il limite di oggi per le esecuzioni sul server. Puoi continuare domani: le risposte sono salvate."
   }
 }

@@ -70,6 +70,7 @@
       "may_depend_on": [
         "contracts",
         "curriculum",
+        "assessment",
         "paths",
         "learner-model",
         "progress-policy",

@@ -37,15 +37,23 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/learner.e2e.ts" },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["**/learner.e2e.ts", "**/placement.e2e.ts"],
+    },
     // The lesson flow on a phone (390 px, touch) and in Italian (#54). Chromium with an iPhone's screen: WebKit is not
     // installed on CI.
     {
       name: "phone",
       use: { ...devices["iPhone 14"], browserName: "chromium", defaultBrowserType: "chromium" },
-      testMatch: "**/learner.e2e.ts",
+      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts"],
     },
-    { name: "italian", use: { ...devices["Desktop Chrome"], locale: "it-IT" }, testMatch: "**/learner.e2e.ts" },
+    {
+      name: "italian",
+      use: { ...devices["Desktop Chrome"], locale: "it-IT" },
+      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts"],
+    },
   ],
   webServer: [
     {
