@@ -175,7 +175,16 @@ export const sandboxEnvSchema = envSchema
         path: ["VERCEL_TOKEN"],
         message: "set VERCEL_TEAM_ID, VERCEL_PROJECT_ID and VERCEL_TOKEN together",
       });
-    if (env.SANDBOX_PROVIDER === "vercel" && !explicit && !env.VERCEL_OIDC_TOKEN && env.NODE_ENV === "production")
+    // On Vercel the OIDC token is not an environment variable: the platform passes it to each request in the
+    // x-vercel-oidc-token header, and @vercel/oidc reads it from there. So VERCEL_OIDC_TOKEN is only required where the
+    // app does not run on Vercel (VERCEL unset), for example `next start` in production mode on another machine.
+    if (
+      env.SANDBOX_PROVIDER === "vercel" &&
+      !explicit &&
+      !env.VERCEL_OIDC_TOKEN &&
+      env.NODE_ENV === "production" &&
+      !env.VERCEL
+    )
       ctx.addIssue({
         code: "custom",
         path: ["VERCEL_OIDC_TOKEN"],

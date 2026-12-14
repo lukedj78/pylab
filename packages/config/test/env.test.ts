@@ -89,6 +89,13 @@ describe("readSandboxEnv", () => {
     expect(() => readSandboxEnv({ ...production, VERCEL_TOKEN: "t", VERCEL_PROJECT_ID: "prj_1" })).toThrow("together");
   });
 
+  it("on Vercel the OIDC token comes with each request, not from the environment", () => {
+    expect(readSandboxEnv({ NODE_ENV: "production", VERCEL: "1" })).toMatchObject({ SANDBOX_PROVIDER: "vercel" });
+    expect(readSandboxEnv({ NODE_ENV: "production", VERCEL: "1", VERCEL_PROJECT_ID: "prj_1" })).toBeTruthy();
+    // Off Vercel there is no header: the variable or explicit credentials are needed.
+    expect(() => readSandboxEnv({ NODE_ENV: "production" })).toThrow("VERCEL_OIDC_TOKEN");
+  });
+
   it("refuses limits outside the sandbox's own caps", () => {
     expect(() => readSandboxEnv({ SANDBOX_TIMEOUT_MS: "60000" })).toThrow();
   });
