@@ -1,7 +1,11 @@
+import { withEve } from "eve/next";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
+
+// next start (local production build, self-hosting): the agent runs beside Next on this port (eve default 4274).
+const AGENT_ORIGIN = `http://127.0.0.1:${process.env.EVE_NEXT_PRODUCTION_PORT ?? "4274"}`;
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -37,6 +41,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    // withEve() forwards /eve/* only. Off Vercel, workflow callbacks (approvals, queued steps) must reach the agent
+    // too, or a session stalls at its first durable wait, such as an ask-first approval. WORKFLOW_LOCAL_BASE_URL must
+    // be the public origin when self-hosting.
+    if (process.env.VERCEL) return [];
+    return [{ source: "/.well-known/workflow/:path*", destination: `${AGENT_ORIGIN}/.well-known/workflow/:path*` }];
+  },
 };
 
-export default withNextIntl(nextConfig);
+// eve's Next.js integration (eve/next): the agent in ./agent runs as its own service, mounted same-origin at /eve/v1/*,
+// so the browser sends the app's session cookie and no CORS or agent host appears in client code.
+export default withEve(withNextIntl(nextConfig));

@@ -19,3 +19,7 @@ permissions:
     skills: false
   monocart-coverage-reports:
     skills: false
+
+ignoredOptionalDependencies:
+  - "@mongodb-js/zstd"
+  - "node-liblzma"

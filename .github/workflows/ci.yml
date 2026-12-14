@@ -39,6 +39,9 @@ jobs:
       - run: pnpm lint
       - run: python3 scripts/check_boundaries.py --self-test
       - run: pnpm typecheck
+      # The agent on a mock OpenAI-compatible model (apps/web/evals): no default tools, no tool for a never action, and
+      # a call to one runs nothing. No provider, no key, no network.
+      - run: pnpm --filter @pylab/web eval
       # Runs every package's tests once, measures coverage, writes the per-package table to the job summary and fails
       # if the level logic drops below its floor (vitest.config.ts).
       - run: pnpm test:coverage

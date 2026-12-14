@@ -85,11 +85,32 @@ export type AllowedAction = Exclude<AgentAction, NeverAction>;
 export type AgentToolSpec = { role: AgentRole; action: AllowedAction };
 
 /**
- * Every tool the agent has (apps/web/agent/tools/<name>.ts, one file per tool), with the role it serves and the action
- * it takes. A tool for a "never" action cannot be written here: `action` only accepts allowed actions. Empty until the
- * agent is built; each tool adds its row here first.
+ * The registry's door: every tool row goes through it. The type already refuses a "never" action; this refuses it at
+ * run time too (a cast, a JSON import, a hand-edited table), so the module that lists such a tool fails to load and
+ * the agent cannot start with it.
  */
-export const agentTools = {} as const satisfies Record<string, AgentToolSpec>;
+export function defineAgentTools<const T extends Record<string, AgentToolSpec>>(tools: T): T {
+  for (const [name, spec] of Object.entries(tools)) {
+    const rule: AgentAuthorityRule | undefined = agentAuthority[spec.action as AgentAction];
+    if (!rule) throw new Error(`Tool "${name}" names an action the authority table does not have: "${spec.action}".`);
+    if (rule.authority === "never") {
+      throw new Error(`Tool "${name}" cannot be registered: "${spec.action}" is a never action. ${rule.why}`);
+    }
+    if (!agentRoleSchema.safeParse(spec.role).success) {
+      throw new Error(`Tool "${name}" names a role PyLab does not have: "${spec.role}".`);
+    }
+  }
+  return tools;
+}
+
+/**
+ * Every tool the agent has (apps/web/agent/tools/<name>.ts, one file per tool), with the role it serves and the action
+ * it takes. A tool for a "never" action cannot be written here: `action` only accepts allowed actions, and
+ * `defineAgentTools` throws if one gets in anyway. Each new tool adds its row here first; the agent's tests check that
+ * the rows and the files in tools/ match one to one. The first tools arrive with the traceback explanation (#24), the
+ * graded hints (#25) and the exercise drafts (#34).
+ */
+export const agentTools = defineAgentTools({});
 export type AgentToolName = keyof typeof agentTools;
 
 export function isAgentToolName(name: string): name is AgentToolName {
@@ -101,7 +122,12 @@ export function isAgentToolName(name: string): name is AgentToolName {
  * tool added without a row here (or a default tool switched back on) is refused rather than let through.
  */
 export function toolAuthority(name: string): AgentAuthorityRule {
-  if (!isAgentToolName(name)) return { authority: "never", why: `"${name}" is not a registered PyLab tool.` };
+  if (!isAgentToolName(name)) {
+    // A call named after a never action gets the table's reason, so the model reads why, not just "unknown".
+    const action = agentActionSchema.safeParse(name);
+    if (action.success && agentAuthority[action.data].authority === "never") return agentAuthority[action.data];
+    return { authority: "never", why: `"${name}" is not a registered PyLab tool.` };
+  }
   const spec: AgentToolSpec = agentTools[name];
   return agentAuthority[spec.action];
 }

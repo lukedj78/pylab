@@ -62,6 +62,9 @@ export default defineConfig({
         BETTER_AUTH_URL: baseURL,
         EMAIL_OUTBOX_FILE: emailOutbox,
         NEXT_PUBLIC_APP_URL: baseURL,
+        // The eve agent is not started: these tests never call it, and they need no model. An origin here keeps
+        // withEve() from looking for the agent's own production build (.output/).
+        EVE_NEXT_PRODUCTION_ORIGIN: "http://127.0.0.1:9",
         ADMIN_EMAILS: ADMIN_EMAIL,
         // Invite-only, as in production: the tests prove that a stranger cannot open an account.
         SIGNUP_MODE: "invite",

@@ -1,0 +1,20 @@
+import { eveModelSelection } from "@pylab/agent-kit";
+import { defineAgent, defineDynamic } from "eve";
+
+/**
+ * The assessor (PRD §Agenti): a declared subagent that reviews only the open part of a P4–P5 final project, its
+ * readability and structure, and returns a structured draft. Whether the code works is never its call: the tests in
+ * the sandbox decide it, before the assessor is asked anything. It never talks to the learner.
+ *
+ * - `tool: false`: the root model cannot call it. Only a workflow tool reaches it, through `ctx.agent("assessor")`
+ *   with the draft schema as `outputSchema`, and then checks the draft in code (the final project review, a later issue).
+ * - Model: the ModelRouter's `assess` task (AI_MODEL_ASSESS, else AI_MODEL_DEFAULT, else Claude Sonnet 5.5), at the
+ *   effort of `code_review` in AI_CALLS. The only Sonnet call in PyLab.
+ * - No tools at all: it reads the message and answers. It never sees hidden tests or exam items.
+ */
+export default defineAgent({
+  description: "Assessor: reviews the readability and structure of one final project. Never its correctness.",
+  model: defineDynamic(() => eveModelSelection("code_review")),
+  defaultTools: false,
+  tool: false,
+});
