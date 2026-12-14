@@ -57,4 +57,5 @@ export {
   type SpendTask,
   setSpendLedger,
   type TokenUsage,
+  userRefOf,
 } from "./spend.ts";

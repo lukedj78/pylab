@@ -32,10 +32,16 @@ import { consumeTutorMessage, DailyLimitError, type QuotaOptions } from "./usage
 export type Lang = "en" | "it";
 
 /** One model call: the system rules and the prompt in, the text out. Replaced in tests and evals. */
-export type TutorModel = (input: { purpose: AiPurpose; system: string; prompt: string }) => Promise<string>;
+export type TutorModel = (input: {
+  purpose: AiPurpose;
+  system: string;
+  prompt: string;
+  /** Who asked: the spend ledger keeps an irreversible reference, never the id. */
+  userId?: string;
+}) => Promise<string>;
 
-export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt }) => {
-  const call = aiCall(purpose);
+export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt, userId }) => {
+  const call = aiCall(purpose, userId ? { userId } : {});
   const { text } = await generateText({
     model: call.model,
     maxOutputTokens: call.maxOutputTokens,
@@ -334,6 +340,7 @@ export async function giveHint(
       purpose: level >= MAX_HINTS ? "hint_escalated" : "hint",
       system: HINT_RULES(level, input.lang),
       prompt,
+      userId: learner.userId,
     });
     if (!text || revealsSolution(text, item.solution))
       return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
@@ -391,6 +398,7 @@ export async function explainError(
     const text = await (options.model ?? defaultTutorModel)({
       purpose: hintsUsed >= ESCALATE_AFTER_HINTS ? "traceback_explain_escalated" : "traceback_explain",
       system: EXPLAIN_RULES(input.lang),
+      userId: learner.userId,
       prompt: [
         `Error: ${input.error.type}: ${input.error.message}${input.error.line ? ` (line ${input.error.line})` : ""}`,
         `Traceback:\n${input.error.traceback.slice(0, 3_000)}`,

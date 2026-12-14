@@ -187,6 +187,28 @@ describe("AI spend page", () => {
     expect(page.budget).toMatchObject({ limitUsd: 10, anthropicUsd: 8, state: "warn" });
   });
 
+  it("details the page by kind of call and counts the people from the ledger when it has references", async () => {
+    const db = await database();
+    const now = new Date("2026-12-14T10:00:00Z");
+    const ledger = createDatabaseSpendLedger({ db: () => db, log: quiet, now: () => now });
+    await ledger.record(entry({ usd: 1, purpose: "hint", userRef: "aaaaaaaaaaaaaaaa" }));
+    await ledger.record(entry({ usd: 1, purpose: "hint", userRef: "aaaaaaaaaaaaaaaa" }));
+    await ledger.record(entry({ usd: 2, purpose: "traceback_explain", userRef: "bbbbbbbbbbbbbbbb" }));
+    await ledger.record(entry({ usd: 4 }));
+    const page = await aiSpendDashboard({ role: "admin" }, { db, budget: { warnAt: 0.8 }, now });
+    expect(page.functions[0]).toMatchObject({ purpose: null, calls: 1, usd: 4 });
+    expect(page.functions.map((f) => [f.purpose, f.calls, f.usd]).sort()).toEqual(
+      [
+        [null, 1, 4],
+        ["traceback_explain", 1, 2],
+        ["hint", 2, 2],
+      ].sort(),
+    );
+    expect(page.activeUsers).toBe(2);
+    expect(page.perActiveUserUsd).toBeCloseTo(4);
+    expect(JSON.stringify(page)).not.toContain("aaaaaaaaaaaaaaaa");
+  });
+
   it("shows the spend page to admins only, and an empty month without dividing by nobody", async () => {
     const db = await database();
     const deps = { db, budget: { warnAt: 0.8 }, now: new Date("2026-12-14T10:00:00Z") };

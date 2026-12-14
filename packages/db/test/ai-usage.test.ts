@@ -101,4 +101,28 @@ describe("AI spend ledger", () => {
     expect(days.map((d) => d.usd)).toEqual([1, 0, 0.75, 0, 0, 0, 2]);
     expect(days.map((d) => d.calls)).toEqual([1, 0, 2, 0, 0, 0, 1]);
   });
+
+  it("keeps the kind of call and counts distinct people by their reference, not by id", async () => {
+    const { db } = await testDatabase();
+    await aiUsageRepository.record(db, call("2026-12-02T00:00:00Z", { purpose: "hint", userRef: "aaaaaaaaaaaaaaaa" }));
+    await aiUsageRepository.record(db, call("2026-12-03T00:00:00Z", { purpose: "hint", userRef: "aaaaaaaaaaaaaaaa" }));
+    await aiUsageRepository.record(
+      db,
+      call("2026-12-04T00:00:00Z", { purpose: "traceback_explain", userRef: "bbbbbbbbbbbbbbbb" }),
+    );
+    await aiUsageRepository.record(db, call("2026-12-05T00:00:00Z"));
+    await aiUsageRepository.record(db, call("2026-11-05T00:00:00Z", { userRef: "cccccccccccccccc" }));
+
+    const at = new Date("2026-12-15T00:00:00Z");
+    const groups = await aiUsageRepository.monthBreakdown(db, at);
+    expect(groups.map((g) => [g.purpose, g.calls]).sort()).toEqual(
+      [
+        ["hint", 2],
+        ["traceback_explain", 1],
+        [null, 1],
+      ].sort(),
+    );
+    expect(await aiUsageRepository.distinctUsersInMonth(db, at)).toBe(2);
+    expect(await aiUsageRepository.distinctUsersInMonth(db, new Date("2026-10-01T00:00:00Z"))).toBe(0);
+  });
 });

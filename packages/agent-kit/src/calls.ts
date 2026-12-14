@@ -1,6 +1,7 @@
 import type { SystemModelMessage } from "ai";
 import { isClaude, ModelConfigError, type ModelRef, type ModelTask } from "./config.ts";
 import { getModelRouter, type ModelHandle, type ModelRouter } from "./router.ts";
+import { userRefOf } from "./spend.ts";
 
 /**
  * Every kind of model call PyLab makes, with the task whose model serves it and how hard the model thinks (PRD §Costi
@@ -69,12 +70,17 @@ export type AiCallSettings = {
   model: ModelHandle;
   maxOutputTokens: number;
   /** `providerOptions.anthropic.effort`; empty for a model that is not Claude. Gateway forwards it to Anthropic. */
-  providerOptions: { anthropic?: { effort: Effort } };
+  providerOptions: { anthropic?: { effort: Effort }; pylab?: { purpose: AiPurpose; userRef?: string } };
   /** The system prompt as a message, marked for the prompt cache when the purpose asks for it and the model is Claude. */
   system: (content: string) => SystemModelMessage;
 };
 
-export type AiCallOptions = { router?: ModelRouter; env?: Record<string, string | undefined> };
+export type AiCallOptions = {
+  router?: ModelRouter;
+  env?: Record<string, string | undefined>;
+  /** Who the call is for: the spend ledger records an irreversible reference to them, never the id. */
+  userId?: string;
+};
 
 /**
  * The model and settings for one call, for `generateText`, e.g.
@@ -88,11 +94,19 @@ export function aiCall(purpose: AiPurpose, options: AiCallOptions = {}): AiCallS
   const { ref, handle } = (options.router ?? getModelRouter()).resolve(profile.task);
   const claude = isClaude(ref);
   const cache = claude && profile.cacheSystem;
+  const userRef = options.userId ? userRefOf(options.userId, options.env) : undefined;
+  const spendTag = { purpose, ...(userRef ? { userRef } : {}) };
   return {
     ref,
     model: handle,
     maxOutputTokens: profile.maxOutputTokens,
-    providerOptions: claude ? { anthropic: { effort: effortOf(purpose, options.env) } } : {},
+    // `pylab` is read by the metered model (the spend ledger), which strips it before the provider sees it. Only an
+    // Anthropic handle is metered: for any other the key would reach the provider (the AI Gateway forwards every
+    // option), so it is left out and such calls are recorded without a purpose.
+    providerOptions: {
+      ...(claude ? { anthropic: { effort: effortOf(purpose, options.env) } } : {}),
+      ...(ref.provider === "anthropic" ? { pylab: spendTag } : {}),
+    },
     system: (content) => ({ role: "system", content, ...(cache ? { providerOptions: EPHEMERAL } : {}) }),
   };
 }

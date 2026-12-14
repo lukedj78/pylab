@@ -3,7 +3,7 @@ import { generateText, simulateReadableStream, streamText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { meteredModel, shouldFallBack } from "../src/metered.ts";
-import { MemorySpendLedger } from "../src/spend.ts";
+import { MemorySpendLedger, type SpendEntry } from "../src/spend.ts";
 
 const usage = (input: number, output: number) => ({
   inputTokens: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
@@ -38,6 +38,40 @@ function setup(primaryGenerate: MockLanguageModelV4["doGenerate"], anthropicMont
 }
 
 describe("metered model", () => {
+  it("records the kind of call and the reference to who asked, from the call's options", async () => {
+    const entries: SpendEntry[] = [];
+    const ledger = Object.assign(new MemorySpendLedger(), {
+      record: (entry: SpendEntry) => void entries.push(entry),
+    });
+    const inner = new MockLanguageModelV4({ modelId: "claude-haiku-5-5", doGenerate: result("x") });
+    const model = meteredModel({
+      task: "chat",
+      primary: {
+        model: inner,
+        provider: "anthropic",
+        modelId: "claude-haiku-5-5",
+      },
+      ledger: () => ledger,
+      budget: { warnAt: 0.8 },
+      log: quiet,
+    });
+    await generateText({
+      model,
+      prompt: "hi",
+      maxRetries: 0,
+      providerOptions: { pylab: { purpose: "hint", userRef: "0123456789abcdef" } },
+    });
+    await generateText({ model, prompt: "hi", maxRetries: 0 });
+    // The provider never sees the ledger's own options.
+    expect(JSON.stringify(inner.doGenerateCalls.map((c) => c.providerOptions))).not.toContain("pylab");
+    expect(entries[0]).toMatchObject({ task: "chat", purpose: "hint", userRef: "0123456789abcdef" });
+    expect(entries[1]?.purpose).toBeUndefined();
+    expect(entries[1]?.userRef).toBeUndefined();
+    // The log line names the purpose and never the reference.
+    expect(quiet.info.mock.calls.flat().join("\n")).toContain('"purpose":"hint"');
+    expect(quiet.info.mock.calls.flat().join("\n")).not.toContain("0123456789abcdef");
+  });
+
   it("records each Anthropic call with its estimated cost and task", async () => {
     const { ledger, model } = setup(async () => result("direct"));
     const { text } = await generateText({ model, prompt: "hi", maxRetries: 0 });

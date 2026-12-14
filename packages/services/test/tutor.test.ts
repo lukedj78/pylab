@@ -68,6 +68,8 @@ describe("graded hints", () => {
     expect(levels).toEqual([1, 2, 3, 3]);
     // Hints 1 and 2 at low effort; the third, when the learner is still stuck, escalates (#55).
     expect(model.calls.map((call) => call.purpose)).toEqual(["hint", "hint", "hint_escalated", "hint_escalated"]);
+    // The spend ledger is told who asked, so it can count people (it keeps an irreversible reference, not the id).
+    expect(model.calls.every((call) => (call as { userId?: string }).userId === anna.userId)).toBe(true);
     expect(model.calls[0]?.system).toContain("hint 1 of 3");
     expect(model.calls[2]?.system).toContain("hint 3 of 3");
     expect(model.calls[0]?.system).toContain("Italian");

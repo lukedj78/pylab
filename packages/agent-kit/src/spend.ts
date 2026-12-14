@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { ModelTask } from "./config.ts";
 
 /**
@@ -78,7 +79,23 @@ export type SpendEntry = {
   usd?: number;
   /** True when the call went to the fallback route instead of Anthropic. */
   fallback: boolean;
+  /** The kind of call (a key of AI_CALLS, e.g. `hint`), when the caller said; null for calls that do not. */
+  purpose?: string;
+  /** Who asked, as an irreversible reference (`userRefOf`), never a user id. */
+  userRef?: string;
 };
+
+/**
+ * A reference to a person for the spend ledger: the HMAC of their user id under the server secret, cut to 16 hex
+ * characters. It lets the ledger count distinct people in a month, and nothing else: it holds no id, cannot be turned
+ * back into one without the secret, and no page shows it. Undefined without a secret (tests, a bare script): the call is
+ * then recorded without a person.
+ */
+export function userRefOf(userId: string, env: Record<string, string | undefined> = process.env): string | undefined {
+  const secret = env.BETTER_AUTH_SECRET;
+  if (!secret) return undefined;
+  return createHmac("sha256", `${secret}:ai-spend`).update(userId).digest("hex").slice(0, 16);
+}
 
 /** `2026-12` for any instant in December 2026, UTC. */
 export const monthKey = (at: Date) => at.toISOString().slice(0, 7);

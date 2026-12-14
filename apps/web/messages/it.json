@@ -411,6 +411,16 @@
     "empty": {
       "title": "Ancora nessuna chiamata AI questo mese",
       "body": "Il costo di aiuti e spiegazioni compare qui dalla prima chiamata."
+    },
+    "purposes": {
+      "chat_turn": "Chat con il tutor",
+      "hint": "Aiuto",
+      "hint_escalated": "Aiuto (il terzo, più approfondito)",
+      "traceback_explain": "Spiegazione dell'errore",
+      "traceback_explain_escalated": "Spiegazione dell'errore (più approfondita)",
+      "exercise_draft": "Bozza di esercizio",
+      "code_review": "Revisione del progetto",
+      "code_review_final": "Revisione del progetto finale"
     }
   },
   "App": {

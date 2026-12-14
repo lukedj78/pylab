@@ -71,6 +71,8 @@ export function createDatabaseSpendLedger(options: DatabaseSpendLedgerOptions): 
           outputTokens: entry.usage.outputTokens,
           costUsd: entry.usd ?? null,
           fallback: entry.fallback,
+          purpose: entry.purpose ?? null,
+          userRef: entry.userRef ?? null,
         });
         answered();
       } catch (error) {
@@ -351,7 +353,10 @@ export type AiSpendDashboard = {
   monthCalls: number;
   todayUsd: number;
   todayCalls: number;
-  /** People who used the app in the month (a session used in it). */
+  /**
+   * People active in the month: the larger of the people the ledger knows made a call (its irreversible references,
+   * kept for the tutor's calls only so far) and the people who used a session in it.
+   */
   activeUsers: number;
   /** The month's total over the active users; null while nobody was active. */
   perActiveUserUsd: number | null;
@@ -360,8 +365,8 @@ export type AiSpendDashboard = {
   budget: AiSpendOverview["budget"];
   /** The last 7 UTC days, oldest first, today last. */
   days: { day: string; usd: number; calls: number }[];
-  /** By task and model, most expensive first. */
-  functions: { task: string; model: string; calls: number; usd: number }[];
+  /** By kind of call (`purpose`, null for rows that do not say) and model, most expensive first. */
+  functions: { purpose: string | null; task: string; model: string; calls: number; usd: number }[];
 };
 
 /**
@@ -375,18 +380,20 @@ export async function aiSpendDashboard(
   if (!roleCan(actor.role, { aiSpend: ["read"] })) throw new NotAdminError("only admins can see AI spend");
   const now = deps.now ?? new Date();
   const { from, to } = monthBounds(now);
-  const [groups, days, activeUsers] = await Promise.all([
+  const [groups, days, spenders, signedIn] = await Promise.all([
     aiUsageRepository.monthBreakdown(deps.db, now),
     aiUsageRepository.dailyTotals(deps.db, { days: 7, at: now }),
+    aiUsageRepository.distinctUsersInMonth(deps.db, now),
     adminUsersRepository.activeCount(deps.db, { from, to }),
   ]);
+  const activeUsers = Math.max(spenders, signedIn);
   const monthUsd = groups.reduce((t, r) => t + r.usd, 0);
   const anthropicUsd = groups.filter((r) => r.provider === "anthropic").reduce((t, r) => t + r.usd, 0);
   const limit = deps.budget.anthropicMonthlyUsd;
-  const merged = new Map<string, { task: string; model: string; calls: number; usd: number }>();
+  const merged = new Map<string, AiSpendDashboard["functions"][number]>();
   for (const r of groups) {
-    const key = `${r.task}\u0000${r.model}`;
-    const row = merged.get(key) ?? { task: r.task, model: r.model, calls: 0, usd: 0 };
+    const key = `${r.purpose ?? ""}\u0000${r.task}\u0000${r.model}`;
+    const row = merged.get(key) ?? { purpose: r.purpose, task: r.task, model: r.model, calls: 0, usd: 0 };
     row.calls += r.calls;
     row.usd += r.usd;
     merged.set(key, row);

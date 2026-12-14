@@ -16,6 +16,8 @@ export type NewAiUsageRow = typeof aiUsage.$inferInsert;
 /** One month's spend for one task, provider and model. */
 export type AiUsageGroup = {
   task: string;
+  /** The kind of call (a key of AI_CALLS); null for rows that do not say. */
+  purpose: string | null;
   provider: string;
   model: string;
   usd: number;
@@ -67,6 +69,7 @@ export const aiUsageRepository = {
     return db
       .select({
         task: aiUsage.task,
+        purpose: aiUsage.purpose,
         provider: aiUsage.provider,
         model: aiUsage.model,
         usd,
@@ -78,8 +81,8 @@ export const aiUsageRepository = {
       })
       .from(aiUsage)
       .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
-      .groupBy(aiUsage.task, aiUsage.provider, aiUsage.model)
-      .orderBy(desc(usd), aiUsage.task, aiUsage.model);
+      .groupBy(aiUsage.task, aiUsage.purpose, aiUsage.provider, aiUsage.model)
+      .orderBy(desc(usd), aiUsage.task, aiUsage.purpose, aiUsage.model);
   },
 
   /**
@@ -119,5 +122,15 @@ export const aiUsageRepository = {
       const key = new Date(from.getTime() + i * 86_400_000).toISOString().slice(0, 10);
       return { day: key, usd: byDay.get(key)?.usd ?? 0, calls: byDay.get(key)?.calls ?? 0 };
     });
+  },
+
+  /** How many distinct people (by their irreversible reference) made a call in the UTC month of `at`. */
+  distinctUsersInMonth: async (db: Db, at: Date = new Date()): Promise<number> => {
+    const { from, to } = monthBounds(at);
+    const [row] = await db
+      .select({ n: sql<number>`count(distinct ${aiUsage.userRef})::int` })
+      .from(aiUsage)
+      .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)));
+    return row?.n ?? 0;
   },
 };

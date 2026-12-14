@@ -1,4 +1,4 @@
-import { readBudgetConfig } from "@pylab/agent-kit";
+import { aiPurposes, readBudgetConfig } from "@pylab/agent-kit";
 import { getDb } from "@pylab/db";
 import { aiSpendDashboard } from "@pylab/services";
 import type { Metadata } from "next";
@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("title") };
 }
 
+const PURPOSES: string[] = aiPurposes;
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
 /**
@@ -48,7 +49,13 @@ export default async function AdminSpendPage({ params }: Props) {
   const weekday = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: "UTC" });
 
   const { budget } = spend;
-  const task = (name: string) => (["chat", "generate", "assess", "review"].includes(name) ? t(`tasks.${name}`) : name);
+  const known = (key: string, names: string[]) => names.includes(key);
+  const functionName = (row: { purpose: string | null; task: string }) =>
+    row.purpose && known(row.purpose, PURPOSES)
+      ? t(`purposes.${row.purpose}`)
+      : known(row.task, ["chat", "generate", "assess", "review"])
+        ? t(`tasks.${row.task}`)
+        : row.task;
   const empty = spend.monthCalls === 0;
 
   return (
@@ -129,8 +136,8 @@ export default async function AdminSpendPage({ params }: Props) {
               </TableHeader>
               <TableBody>
                 {spend.functions.map((row) => (
-                  <TableRow key={`${row.task}:${row.model}`} data-testid="spend-function-row">
-                    <TableCell className="text-foreground">{task(row.task)}</TableCell>
+                  <TableRow key={`${row.purpose ?? ""}:${row.task}:${row.model}`} data-testid="spend-function-row">
+                    <TableCell className="text-foreground">{functionName(row)}</TableCell>
                     <TableCell className="font-mono">{row.model}</TableCell>
                     <TableCell>{number.format(row.calls)}</TableCell>
                     <TableCell>{money(row.usd)}</TableCell>

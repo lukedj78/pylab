@@ -411,6 +411,16 @@
     "empty": {
       "title": "No AI calls yet this month",
       "body": "The cost of hints and explanations appears here with the first call."
+    },
+    "purposes": {
+      "chat_turn": "Tutor chat",
+      "hint": "Hint",
+      "hint_escalated": "Hint (third, deeper)",
+      "traceback_explain": "Error explanation",
+      "traceback_explain_escalated": "Error explanation (deeper)",
+      "exercise_draft": "Exercise draft",
+      "code_review": "Project review",
+      "code_review_final": "Final-project review"
     }
   },
   "App": {

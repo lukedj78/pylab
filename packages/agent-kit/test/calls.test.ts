@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AI_CALLS, aiCall, aiPurposes, effortOf, eveModelSelection } from "../src/calls.ts";
 import { ModelConfigError, readModelConfig } from "../src/config.ts";
 import { createModelRouter } from "../src/router.ts";
+import { userRefOf } from "../src/spend.ts";
 
 const anthropic = () => createModelRouter(readModelConfig({ ANTHROPIC_API_KEY: "sk-ant-test" }));
 
@@ -29,7 +30,7 @@ describe("AI calls", () => {
   it("passes the effort to Claude and caches the system prompt only where it asks for it", () => {
     const router = anthropic();
     const review = aiCall("code_review", { router });
-    expect(review.providerOptions).toEqual({ anthropic: { effort: "medium" } });
+    expect(review.providerOptions).toEqual({ anthropic: { effort: "medium" }, pylab: { purpose: "code_review" } });
     expect(review.maxOutputTokens).toBe(AI_CALLS.code_review.maxOutputTokens);
     expect(review.system("rules")).toEqual({
       role: "system",
@@ -43,6 +44,7 @@ describe("AI calls", () => {
     const router = createModelRouter(readModelConfig({}));
     const call = aiCall("code_review", { router });
     expect(call.ref).toEqual({ provider: "gateway", modelId: "anthropic/claude-sonnet-5.5" });
+    // Not metered, so nothing of ours goes to the Gateway, which forwards every option.
     expect(call.providerOptions).toEqual({ anthropic: { effort: "medium" } });
     expect(call.system("rules").providerOptions).toBeDefined();
   });
@@ -69,6 +71,7 @@ describe("AI calls", () => {
     const router = anthropic();
     expect(aiCall("hint", { router, env: { AI_EFFORT_HINT: "high" } }).providerOptions).toEqual({
       anthropic: { effort: "high" },
+      pylab: { purpose: "hint" },
     });
   });
 
@@ -77,5 +80,18 @@ describe("AI calls", () => {
     expect(eveModelSelection("code_review", { router }).reasoning).toBe("medium");
     expect(eveModelSelection("code_review_final", { router }).reasoning).toBe("high");
     expect(eveModelSelection("chat_turn", { router, env: { AI_EFFORT_CHAT_TURN: "max" } }).reasoning).toBe("xhigh");
+  });
+
+  it("tells the spend ledger who asked as a reference, never as an id, and only with a secret", () => {
+    const router = anthropic();
+    const env = { BETTER_AUTH_SECRET: "a-secret-for-the-test" };
+    const call = aiCall("hint", { router, userId: "user-42", env });
+    const ref = call.providerOptions.pylab.userRef;
+    expect(ref).toMatch(/^[0-9a-f]{16}$/);
+    expect(JSON.stringify(call.providerOptions)).not.toContain("user-42");
+    expect(userRefOf("user-42", env)).toBe(ref);
+    expect(userRefOf("user-43", env)).not.toBe(ref);
+    expect(userRefOf("user-42", { BETTER_AUTH_SECRET: "another" })).not.toBe(ref);
+    expect(aiCall("hint", { router, userId: "user-42", env: {} }).providerOptions.pylab).toEqual({ purpose: "hint" });
   });
 });
