@@ -11,7 +11,8 @@
       "!apps/web/lib/cn.ts",
       "!apps/web/lib/render.tsx",
       "!apps/web/lib/ui-agent-fonts.ts",
-      "!apps/web/app/globals.css"
+      "!apps/web/app/globals.css",
+      "!apps/web/app/pylab-fonts.css"
     ]
   }
 }

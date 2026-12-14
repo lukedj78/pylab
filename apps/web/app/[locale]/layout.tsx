@@ -5,7 +5,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
 import "@/lib/ui-agent-fonts";
-import "@/lib/pylab-fonts";
+// The design system's fonts under the theme's family names (scripts/font-aliases.mjs, issue #49).
+import "../pylab-fonts.css";
 import "../globals.css";
 
 type Props = {
