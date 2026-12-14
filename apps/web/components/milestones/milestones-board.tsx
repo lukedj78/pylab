@@ -130,7 +130,7 @@ async function Stamp({ entry, lang }: { entry: MilestoneView; lang: Lang }) {
             <Progress
               value={(entry.progress.done / entry.progress.total) * 100}
               aria-label={t(`names.${id}` as "names.first-run", values)}
-              className="flex-1 [--progress-thickness:6px]"
+              className="flex-1 [--progress-thickness:6px] [--tint-fill:var(--muted-foreground)]"
             />
             <span className="font-mono text-caption text-muted-foreground">
               {entry.progress.done}/{entry.progress.total}
@@ -151,7 +151,7 @@ async function Weeks({ board, lang }: { board: MilestoneBoard; lang: Lang }) {
   });
   const legend = [
     { state: "met", swatch: "bg-success" },
-    { state: "partial", swatch: "border border-success bg-(--success-soft)" },
+    { state: "partial", swatch: "bg-success/30" },
     { state: "none", swatch: "bg-track" },
     { state: "current", swatch: "border-2 border-brand bg-background" },
   ] as const;
@@ -177,9 +177,9 @@ async function Weeks({ board, lang }: { board: MilestoneBoard; lang: Lang }) {
           <li key={week.start} className="inline-flex">
             <span
               className={cn(
-                "size-5 rounded-(--radius-day,4px) max-md:size-4",
+                "size-5 rounded-(--radius-check) max-md:size-4",
                 week.state === "met" && "bg-success",
-                week.state === "partial" && "border border-success bg-(--success-soft)",
+                week.state === "partial" && "bg-success/30",
                 week.state === "none" && "bg-track",
                 week.state === "current" && "border-2 border-brand bg-background",
               )}
@@ -196,7 +196,7 @@ async function Weeks({ board, lang }: { board: MilestoneBoard; lang: Lang }) {
       <ul aria-hidden className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm text-muted-foreground">
         {legend.map((item) => (
           <li key={item.state} className="flex items-center gap-2">
-            <span className={cn("size-3 rounded-(--radius-day,3px)", item.swatch)} />
+            <span className={cn("size-3 rounded-(--radius-check)", item.swatch)} />
             {t(`weeks.${item.state}`)}
           </li>
         ))}

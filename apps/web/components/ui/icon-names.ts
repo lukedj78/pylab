@@ -96,6 +96,7 @@ import {
   FolderOpenIcon as HuFolderOpen,
   Megaphone01Icon as HuMegaphone01,
   FolderInputIcon as HuFolderInput,
+  Flag01Icon as HuFlag,
   FormIcon as HuForm,
   FunnelIcon as HuFunnel,
   GitCommitHorizontalIcon as HuGitCommitHorizontal,
@@ -348,6 +349,7 @@ import {
   FolderIcon as PhFolder,
   MegaphoneIcon as PhMegaphone,
   FolderOpenIcon as PhFolderOpen,
+  FlagIcon as PhFlag,
   FunnelIcon as PhFunnel,
   FunnelSimpleIcon as PhFunnelSimple,
   GearIcon as PhGear,
@@ -576,6 +578,7 @@ import {
   FolderOpenIcon as LuFolderOpen,
   MegaphoneIcon as LuMegaphone,
   FolderInputIcon as LuFolderInput,
+  FlagIcon as LuFlag,
   FunnelIcon as LuFunnel,
   GitCommitHorizontalIcon as LuGitCommitHorizontal,
   GlobeIcon as LuGlobe,
@@ -825,6 +828,7 @@ const iconNames = {
   'flip-horizontal': { lucide: LuCaretsToAxisDashedVertical, hugeicons: HuFlipHorizontal, phosphor: PhFlipHorizontal },
   folder: { lucide: LuFolder, hugeicons: HuFolder, phosphor: PhFolder },
   'folder-input': { lucide: LuFolderInput, hugeicons: HuFolderInput, phosphor: PhFolderOpen }, // Phosphor has no folder with an arrow in: FolderOpen
+  flag: { lucide: LuFlag, hugeicons: HuFlag, phosphor: PhFlag },
   'folder-open': { lucide: LuFolderOpen, hugeicons: HuFolderOpen, phosphor: PhFolderOpen },
   'form-input': { lucide: LuRectangleEllipsis, hugeicons: HuForm, phosphor: PhTextbox }, // today two stacked fields; each library has a single field
   funnel: { lucide: LuFunnel, hugeicons: HuFunnel, phosphor: PhFunnel },

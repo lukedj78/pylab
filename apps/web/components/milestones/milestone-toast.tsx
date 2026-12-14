@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Link } from "@/i18n/navigation";
+import { MILESTONE_ICON } from "./milestone-icon";
 import { milestoneParts } from "./milestone-text";
 
 const SHOW_AFTER_MS = 600;
@@ -65,6 +66,12 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
       : count > 1
         ? t("toast.many", { count })
         : t(`names.${first.id}` as "names.first-run", { band: first.band ?? "" });
+  const nameOf = (key: string) => {
+    const parts = milestoneParts(key);
+    return t(`names.${parts.id}` as "names.first-run", { band: parts.band ?? "" });
+  };
+  // One toast for several: the count, then every name (board G5).
+  const names = keys.map(nameOf).join(" · ");
   return (
     // The live region is always there, empty: a region added together with its text is not reliably announced.
     <div
@@ -95,13 +102,13 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
           className="milestone-toast pointer-events-auto flex min-w-0 max-w-[min(400px,100%)] items-center gap-3 rounded-surface border border-halo bg-popover px-4 py-3 text-sm text-foreground shadow-popup"
         >
           <span className="inline-flex shrink-0 text-(--success) [&_svg]:size-[18px] [&_svg]:[--icon-size:18px]">
-            <Icon name="check" />
+            <Icon name={MILESTONE_ICON[first.id] ?? "check"} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-label">{title}</span>
-            {count === 1 ? (
-              <span className="block truncate text-caption text-muted-foreground">{t("toast.one")}</span>
-            ) : null}
+            <span className="block truncate text-caption text-muted-foreground">
+              {count === 1 ? t("toast.one") : names}
+            </span>
           </span>
           <Link
             href="/app/milestones"

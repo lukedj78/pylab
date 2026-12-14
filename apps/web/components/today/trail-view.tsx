@@ -45,7 +45,7 @@ export function TrailView({
           <li key={entry.id} className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="flex items-center">
               <TrailNode status={entry.status} />
-              <span aria-hidden className="mx-2 h-0.5 flex-1 overflow-hidden rounded-pill bg-track">
+              <span aria-hidden className="mx-2 h-1 flex-1 overflow-hidden rounded-pill bg-track">
                 <span
                   className={cn("block h-full", entry.status === "done" ? "bg-success" : "bg-brand")}
                   style={{ width: `${entry.fill}%` }}
@@ -82,7 +82,7 @@ export function TrailView({
             )}
             data-done={examDone ? "" : undefined}
           >
-            <Icon name={examDone ? "check" : "graduation-cap"} />
+            <Icon name={examDone ? "check" : "flag"} />
           </span>
           <span aria-hidden className="text-sm text-muted-foreground max-md:hidden">
             {labels.exam}

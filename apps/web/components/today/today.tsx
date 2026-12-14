@@ -216,9 +216,9 @@ export async function WeekCard({
             <li key={entry.start} className="inline-flex">
               <span
                 className={cn(
-                  "size-3.5 rounded-(--radius-day,4px)",
+                  "size-4 rounded-(--radius-check)",
                   entry.state === "met" && "bg-success",
-                  entry.state === "partial" && "border border-success bg-(--success-soft)",
+                  entry.state === "partial" && "bg-success/30",
                   entry.state === "none" && "bg-track",
                   entry.state === "current" && "border-2 border-brand bg-background",
                 )}
@@ -296,7 +296,7 @@ export async function MilestonesCard({ milestones, lang }: { milestones: readonl
           <Progress
             value={(next.progress.done / next.progress.total) * 100}
             aria-label={name(next.key)}
-            className="[--progress-thickness:6px]"
+            className="[--progress-thickness:6px] [--tint-fill:var(--muted-foreground)]"
           />
         </div>
       ) : null}
