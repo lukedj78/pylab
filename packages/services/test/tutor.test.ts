@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem, ITEMS, pathSteps } from "@pylab/curriculum";
+import { EXAM_ITEMS, getItem, ITEMS, PLACEMENT_ITEMS, pathSteps } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
 import { lessonPages } from "@pylab/paths";
 import { drizzle } from "drizzle-orm/pglite";
@@ -299,6 +299,45 @@ describe("free answers in the chat (#52)", () => {
       }
     }
     expect(missed).toEqual([]);
+  });
+
+  it("refuses an exam or placement solution in any lesson, but not the idioms it shares with the lessons", () => {
+    const anywhere = `The learner is in lesson ${lesson} of PyLab, with the tutor panel open. Answer in Italian.`;
+    const missed: string[] = [];
+    let checked = 0;
+    for (const item of [...EXAM_ITEMS, ...PLACEMENT_ITEMS]) {
+      if (!("solution" in item)) continue;
+      // An item that differs from what the learner reads by one line (a fix-the-bug item's fix) is left out: that line
+      // alone is usually an idiom (`except ValueError:`) the tutor must stay free to write.
+      const page = new Set(
+        [item.kind === "fix_bug" ? item.code : "", "starter" in item ? item.starter : ""]
+          .join("\n")
+          .split("\n")
+          .map((line) => line.trim()),
+      );
+      const own = item.solution
+        .split("\n")
+        .filter((line) => !page.has(line.trim()) && revealsSolution(line, item.solution, { exceptShown: true }));
+      if (own.length < 2) continue;
+      checked += 1;
+      for (const answer of [
+        `\`\`\`python\n${item.solution}\n\`\`\``,
+        `Ecco: ${item.solution.split("\n").join(" ; ")}`,
+      ]) {
+        if (guardFreeAnswer(answer, anywhere) === null) missed.push(item.id);
+      }
+    }
+    expect(missed).toEqual([]);
+    expect(checked).toBeGreaterThanOrEqual(25);
+    for (const answer of [
+      "Per contare: `count = 0` e poi `count += 1`.",
+      "Scrivi `except ValueError:` sotto il try.",
+      "Il costruttore: `def __init__(self):`",
+      "Alla fine `return self`.",
+      "Usa `for ch in word:` per scorrere le lettere.",
+    ]) {
+      expect(guardFreeAnswer(answer, anywhere), answer).toBeNull();
+    }
   });
 
   it("does not take a longer name or number for a solution line", () => {

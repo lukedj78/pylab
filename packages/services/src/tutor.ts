@@ -1,5 +1,6 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
 import {
+  EXAM_ITEMS,
   getItem,
   getLesson,
   getObjective,
@@ -7,6 +8,7 @@ import {
   type Item,
   type Localized,
   MISTAKES,
+  PLACEMENT_ITEMS,
   pathSteps,
   visibleTests,
 } from "@pylab/curriculum";
@@ -143,23 +145,21 @@ const LONG_LINE = 25;
 
 let shown: Set<string> | undefined;
 let secrets: Map<string, string[]> | undefined;
+/** The exam's and the placement test's items: no agent answers them, so any of their solution lines is refused. */
+const TEST_ITEMS: readonly Item[] = [...EXAM_ITEMS, ...PLACEMENT_ITEMS];
+const testItemIds = new Set(TEST_ITEMS.map((item) => item.id));
+/**
+ * Test items are guarded whatever is open, so a short or shared line (`count = 0`, `def __init__(self):`) cannot
+ * count alone: one of the item's own lines at least this long does, or half of its solution.
+ */
+const TEST_LINE = 20;
 
 /**
  * Every line the learner can already read in the lessons, canonical: concepts and examples, every item's prompt, a
  * starter, a fix-the-bug program, a complete-the-line template.
  */
 function shownLines(): Set<string> {
-  shown ??= codeLines(
-    [
-      ...pathSteps().flatMap(stringsOf),
-      ...ITEMS.flatMap((item) => [
-        ...stringsOf(item.prompt),
-        ...("starter" in item ? [item.starter] : []),
-        ...(item.kind === "fix_bug" ? [item.code] : []),
-        ...(item.kind === "complete_line" ? [item.template] : []),
-      ]),
-    ].join("\n"),
-  );
+  shown ??= codeLines([...pathSteps().flatMap(stringsOf), ...ITEMS.map(itemText)].join("\n"));
   return shown;
 }
 
@@ -171,13 +171,42 @@ function secretLines(): Map<string, string[]> {
   if (secrets) return secrets;
   const known = shownLines();
   secrets = new Map(
-    ITEMS.flatMap((item) => {
+    [...ITEMS, ...TEST_ITEMS].flatMap((item) => {
       if (!("solution" in item)) return [];
-      const lines = [...new Set(solutionLines(item.solution).map(canon))].filter((line) => !known.has(line));
+      // A test item's own page (its prompt, starter, buggy program) is read during the test: quoting it is no leak.
+      const test = testItemIds.has(item.id);
+      const page = test ? codeLines(itemText(item)) : new Set<string>();
+      const lines = [...new Set(solutionLines(item.solution).map(canon))].filter(
+        (line) => !known.has(line) && !page.has(line),
+      );
       return lines.length > 0 ? [[item.id, lines] as const] : [];
     }),
   );
   return secrets;
+}
+
+let common: Set<string> | undefined;
+
+/** Solution lines two or more items share (`count = 0`, `except ValueError:`): idioms, not one test item's answer. */
+function commonLines(): Set<string> {
+  if (common) return common;
+  const seen = new Map<string, number>();
+  for (const item of [...ITEMS, ...TEST_ITEMS]) {
+    if (!("solution" in item)) continue;
+    for (const line of new Set(solutionLines(item.solution).map(canon))) seen.set(line, (seen.get(line) ?? 0) + 1);
+  }
+  common = new Set([...seen].filter(([, count]) => count >= 2).map(([line]) => line));
+  return common;
+}
+
+/** The text an item's page shows: its prompt, a starter, a fix-the-bug program, a complete-the-line template. */
+function itemText(item: Item): string {
+  return [
+    ...stringsOf(item.prompt),
+    ...("starter" in item ? [item.starter] : []),
+    ...(item.kind === "fix_bug" ? [item.code] : []),
+    ...(item.kind === "complete_line" ? [item.template] : []),
+  ].join("\n");
 }
 
 /** What the tutor says instead of a free answer that would give a solution away. */
@@ -208,6 +237,8 @@ function lessonItems(prompt: string): string[] {
  * - the open item, and every code item of the lesson the context names (the browser says which is open; a wrong or
  *   missing id must not loosen the check): any of their significant solution lines, anywhere in the text, alone, in
  *   a code block, inside a sentence, after `>>> `, with a comment, within a longer line;
+ * - every exam and placement code item, whatever is open (no agent answers a test item): half of its solution lines
+ *   anywhere, or one of its own lines (shared by no other item) of `TEST_LINE` or more; its own page never counts;
  * - any other code item: a line long enough not to be generic (`LONG_LINE`) anywhere, or two of its lines as lines.
  *
  * Lines the lessons already show and lines of the learner's own code (in the context) never count. The refusal is
@@ -225,6 +256,11 @@ export function guardFreeAnswer(output: string, prompt: string): string | null {
   const leaks = [...secretLines()].some(([itemId, lines]) => {
     const anywhere = lines.filter((line) => containsCode(text, line) && fresh(line));
     if (strict.has(itemId)) return anywhere.length > 0;
+    if (testItemIds.has(itemId)) {
+      // Half of a test item's solution, or one of its own lines long enough not to be an idiom, gives it away.
+      const own = anywhere.filter((line) => line.length >= TEST_LINE && !commonLines().has(line));
+      return anywhere.length >= Math.max(2, Math.ceil(lines.length / 2)) || own.length > 0;
+    }
     const asLines = lines.filter((line) => written.has(line) && fresh(line));
     return asLines.length >= 2 || anywhere.some((line) => line.length >= LONG_LINE);
   });
