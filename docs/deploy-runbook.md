@@ -1,0 +1,103 @@
+# Runbook del deploy
+
+Il percorso dal repository a PyLab online, adattato dal runbook di Fluently. Quello che richiede Luca (account,
+chiavi nuove, DNS) è segnato **[Luca]**; il resto sono comandi da lanciare dal Mac nella cartella del repository.
+Mai valori in questo file né in chat: i segreti vanno su stdin (`printf '%s' "$X" | vercel env add NOME <env>
+--sensitive`) o con gli script in `scripts/`.
+
+Riferimenti: `.env.example` (tutte le variabili, con cosa fanno), `.workflow/PRD.md` (regioni, beta su invito,
+sandbox).
+
+L'infrastruttura si crea nello Sprint 1, insieme allo scaffold, così la sandbox di Vercel e il database reale si
+provano da subito. Lo Sprint 3 aggiunge solo l'apertura della beta (dominio, inviti, smoke test in produzione).
+
+## 1. Vercel
+
+1. `vercel whoami` e `vercel teams ls`: stesso team di Fluently, progetto separato.
+2. `vercel project add pylab`, poi `vercel link --yes --project pylab` dalla radice del repository.
+3. Impostazioni del progetto: **Root Directory** `apps/web`, framework Next.js, Node 24, install `pnpm install
+   --frozen-lockfile`. Le funzioni vanno in **fra1**: lo dice già `apps/web/vercel.json` (`regions`).
+4. Collega il repository Git solo dopo le variabili (passo 5), così nessun deploy parte senza.
+
+## 2. Neon (Postgres UE)
+
+1. `vercel integration add neon -m region=aws-eu-central-1 -m auth=false`. La regione non si cambia dopo: controlla
+   che `PGHOST` contenga `eu-central-1`.
+2. Produzione usa il branch principale; Development e Preview usano un database separato (branch `dev`, oppure una
+   seconda risorsa `pylab-db-dev` collegata solo a quegli ambienti). Mai dati di sviluppo in produzione.
+3. `DATABASE_URL_UNPOOLED` è il proprietario e serve solo alle migrazioni.
+
+## 3. Migrazioni e ruolo app_rls
+
+`DATABASE_URL` si collega come proprietario: va bene così. Ogni query sui dati degli utenti passa da `withUser`, che
+fa `SET LOCAL ROLE app_rls` (NOSUPERUSER NOBYPASSRLS), quindi la sicurezza a livello di riga vale sempre.
+
+```bash
+vercel env pull .env.production.local --environment=production
+set -a; . ./.env.production.local; set +a
+pnpm --filter @pylab/db db:migrate    # come proprietario; la 0000 crea app_rls
+pnpm --filter @pylab/db db:status     # deve dire "0 pending" e il controllo app_rls ok
+rm .env.production.local
+```
+
+Lo stesso con `--environment=development` per il database di sviluppo. Le migrazioni vanno applicate **prima** di
+promuovere il codice che le usa; sono solo additive. `db:seed` non va mai lanciato in produzione.
+
+## 4. Email: Resend nella regione UE
+
+Senza dominio proprio il mittente è `PyLab <onboarding@resend.dev>`, che consegna solo all'email dell'account
+Resend: basta per Luca, non per gli invitati.
+
+**[Luca]** Prima di invitare colleghi: su resend.com aggiungi il dominio (es. `mail.<dominio>`) nella regione **EU
+(eu-west-1)**, record DNS, chiave **sending access** limitata a quel dominio, poi
+`bash scripts/setup-resend.sh --from 'PyLab <ciao@mail.<dominio>>'`.
+
+## 5. Variabili
+
+| Variabile | Ambienti | Valore |
+|---|---|---|
+| `BETTER_AUTH_SECRET` | tutti, diverso in produzione | `openssl rand -base64 32`, su stdin |
+| `BETTER_AUTH_URL` | solo Production | `https://<dominio>` (in Preview resta vuota: si usa l'URL del deploy) |
+| `NEXT_PUBLIC_APP_URL` | Production | `https://<dominio>` |
+| `CRON_SECRET` | Production, Preview | `openssl rand -base64 32`, su stdin |
+| `ADMIN_EMAILS` | tutti | l'email di Luca (admin fisso) |
+| `SIGNUP_MODE` | Production, Preview | `invite` |
+| `RESEND_API_KEY`, `EMAIL_FROM` | tutti | vedi passo 4 |
+| `DATA_RETENTION_DAYS` | Production | `180` |
+| `AI_ANTHROPIC_MONTHLY_BUDGET_USD`, `AI_BUDGET_WARN_AT` | Production | `50`, `0.8` |
+| `ACCESS_MODE`, `PAYMENTS_PROVIDER` | — | non impostarle: beta gratuita, nessun pagamento |
+
+**Modelli.** Su Vercel l'AI Gateway funziona con il token OIDC del progetto: nessuna chiave serve per partire.
+**[Luca]** Facoltativo: chiave Anthropic diretta (workspace "PyLab" con limite di spesa) con `vercel env add
+ANTHROPIC_API_KEY production --sensitive`, oppure `bash scripts/setup-ai-gateway.sh` per una chiave Gateway
+anche in locale.
+
+**Sandbox di Vercel.** `vercel env pull apps/web/.env.local --environment=development` porta `VERCEL_OIDC_TOKEN`
+(scade dopo 12 ore: rilancia il pull). Poi `pnpm --filter @pylab/sandbox test:live` prova la sandbox vera.
+
+Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
+
+## 6. Deploy
+
+1. Collega il repository (`vercel git connect`, branch di produzione `main`); ogni merge su `main` va in produzione,
+   ogni PR ha la sua preview.
+2. Smoke test:
+   ```bash
+   node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…
+   node scripts/smoke.mjs https://<dominio>
+   ```
+   Controlli in sola lettura: health del database come `app_rls`, landing, header di sicurezza, redirect al login,
+   API di auth, cron che rifiuta senza segreto. Uscita 0 se passano tutti.
+3. Cron: in Vercel → Settings → Cron Jobs deve comparire `/api/cron/daily` alle 03:00 UTC.
+
+## 7. Dominio e passkey [Luca]
+
+Finché non c'è un dominio proprio si usa `https://pylab-dev.vercel.app` (dominio di produzione del progetto, scelto da Luca il 14 dicembre 2026). `vercel domains add <dominio>`, record DNS, poi
+aggiorna `BETTER_AUTH_URL` e `NEXT_PUBLIC_APP_URL` e rideploya. Le passkey create su un dominio funzionano solo lì:
+si attivano (task "Add passkey enrolment and management") dopo aver fissato il dominio definitivo. Fino ad allora
+l'accesso è con il codice via email.
+
+## 8. Tornare indietro
+
+- Codice: Vercel → Deployments → il deploy precedente → "Promote to Production".
+- Database: migrazioni solo additive; Neon tiene la storia per il point-in-time restore.

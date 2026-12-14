@@ -28,7 +28,9 @@ export function vercelSandboxClient(credentials?: VercelCredentials): SandboxCli
         signal,
       });
       const handle: SandboxHandle = {
-        workdir: "/vercel/sandbox",
+        // The session's own working directory: the image decides it (not always /vercel/sandbox), and writeFiles puts
+        // relative paths there, so files and cwd always agree.
+        workdir: sandbox.cwd || "/vercel/sandbox",
         async writeFiles(files) {
           await sandbox.writeFiles(files.map((f) => ({ path: f.path, content: f.content })));
         },

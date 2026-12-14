@@ -253,10 +253,15 @@
   - Files likely touched: `apps/web/app/[locale]/not-found.tsx`, `apps/web/app/[locale]/error.tsx`, `apps/web/app/maintenance/`
   - Estimated: 4h
   - Priority: P2
-- [ ] **Deploy the beta on Vercel fra1 with runbook and smoke test** — production env, Neon EU branch, cron, smoke test after deploy. *(addressed by `vercel-deploy`)*
-  - Acceptance: smoke green on the production URL; runbook in `docs/`; invite-only enforced.
-  - Files likely touched: `apps/web/vercel.json`, `docs/runbook.md`
-  - Estimated: 1d
+- [ ] **Provision Vercel, Neon EU and the app environment** — moved up to Sprint 1 (scaffold work): Vercel project with root `apps/web` in fra1, Neon aws-eu-central-1 with a separate dev database, migrations, Better Auth, email and cron variables, Git connected, first deploy. *(#43)*
+  - Acceptance: `db:status` clean on both databases; `test:live` green with the project's OIDC token; smoke green on the first deploy.
+  - Files likely touched: `docs/deploy-runbook.md`
+  - Estimated: 4h
+  - Priority: P1
+- [ ] **Open the beta: domain, invite-only check and production smoke test** — final domain if any, Resend sender on a verified EU domain, smoke after deploy. *(#40, addressed by `vercel-deploy`)*
+  - Acceptance: smoke green on the production URL; invite-only enforced.
+  - Files likely touched: `docs/deploy-runbook.md`
+  - Estimated: 2h
   - Priority: P1
 
 ## Non-goals (do NOT do)

@@ -16,7 +16,13 @@ const credentials: VercelCredentials | undefined =
 describe.skipIf(!live)("Vercel Sandbox (live)", () => {
   const client = vercelSandboxClient(credentials);
   const runner = createServerRunner({ client });
-  securitySuite("vercel", () => runner, { server: true, timeoutMs: DEFAULT_LIMITS.timeoutMs });
+  securitySuite("vercel", () => runner, {
+    server: true,
+    timeoutMs: DEFAULT_LIMITS.timeoutMs,
+    // The wall clock includes creating the microVM, which alone takes a few seconds; the run itself is still killed
+    // at timeoutMs (the test checks status "timeout").
+    overheadMs: 10_000,
+  });
 
   it("has no network below Python either (deny-all policy)", async () => {
     const sandbox = await client.create(sandboxCreateParams(DEFAULT_LIMITS));

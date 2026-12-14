@@ -10,6 +10,11 @@ interface SuiteOptions {
    */
   memoryCap?: boolean;
   timeoutMs: number;
+  /**
+   * Time allowed on top of timeoutMs for everything that is not the run: process start locally, creating and stopping
+   * a microVM on Vercel Sandbox (a few seconds from fra1). Default 4000.
+   */
+  overheadMs?: number;
 }
 
 function blocked(result: RunResult, type: string, fragment: string) {
@@ -197,7 +202,7 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
       const result = await run("while True:\n    pass");
       expect(result.status).toBe("timeout");
       expect(result.allPassed).toBe(false);
-      expect(Date.now() - started).toBeLessThan(options.timeoutMs + 4_000);
+      expect(Date.now() - started).toBeLessThan(options.timeoutMs + (options.overheadMs ?? 4_000));
     });
 
     it("stops an infinite loop inside a test", async () => {

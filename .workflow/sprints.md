@@ -4,9 +4,9 @@ Cadenza 2 settimane, capacità 40 punti (scelta di Luca, 14 dicembre 2026). Mile
 
 ## Sprint 1 — Fondamenta
 
-2026-12-14 → 2026-12-25 · 38/40 punti
+2026-12-14 → 2026-12-25 · 40/40 punti
 
-Il monorepo, la sandbox, il curriculum P1, il tema, l'editor e l'agente sono pronti: si può costruire qualunque schermata.
+Il monorepo, la sandbox, il curriculum P1, il tema, l'editor e l'agente sono pronti, e l'infrastruttura (Vercel in fra1, Neon UE, Better Auth) è online: si può costruire qualunque schermata e provarla su una preview.
 
 - #5 Scaffold the monorepo from the Fluently template (8)
 - #6 Add the sandbox package with Pyodide and Vercel Sandbox runners (8)
@@ -15,6 +15,7 @@ Il monorepo, la sandbox, il curriculum P1, il tema, l'editor e l'agente sono pro
 - #9 Add the /dev design-system showcase route (3)
 - #10 Build the code-editor kit components (5)
 - #11 Bootstrap the eve agent with the authority table (3)
+- #43 Provision Vercel, Neon EU and the app environment (2) — anticipata dallo Sprint 3 (scelta di Luca, 14 dicembre 2026)
 
 ## Sprint 2 — Accesso e lezione
 
@@ -34,16 +35,16 @@ Un collega invitato entra con il codice via email e fa una lezione completa con 
 
 ## Sprint 3 — Test d'ingresso, esame e beta online
 
-2027-01-11 → 2027-01-22 · 24/40 punti
+2027-01-11 → 2027-01-22 · 22/40 punti
 
-La beta è online: test d'ingresso adattivo, esame di livello con regole fisse, deploy in fra1 con smoke test.
+La beta si apre agli invitati: test d'ingresso adattivo, esame di livello con regole fisse, smoke test in produzione.
 
 - #15 Port the IRT engine into an assessment package (5)
 - #16 Build the placement run with closed and code items (5)
 - #17 Build the placement result and path assignment (3)
 - #29 Implement the exam rules as pure functions (3)
 - #30 Build the exam run and results (5)
-- #40 Deploy the beta on Vercel fra1 with runbook and smoke test (3)
+- #40 Open the beta: domain, invite-only check and production smoke test (1)
 
 ## Sprint 4 — Beta completa
 
