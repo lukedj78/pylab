@@ -9,7 +9,7 @@ Drawn state boards: skeletons (`-loading`) for C1, C2, C6, D1, B4 and the admin 
 | ID | Screen | Route | Roles | Stories | States |
 |---|---|---|---|---|---|
 | A1 | Beta landing (what PyLab is, "you need an invite", sign in) | `/` | visitor | US-1 | — |
-| A2 | Sign in (email for a code, passkey button) | `/sign-in` | visitor | US-1, US-2 | L, Er |
+| A2 | Sign in (photo on the left, email for a code and passkey button on the right) | `/sign-in` | visitor | US-1, US-2 | L, Er |
 | A3 | Six-digit code | `/sign-in/code` | visitor | US-1 | L, Er |
 | A4 | Invite landing (valid, expired, already used) | `/invite/[token]` | visitor | US-1, US-3 | Er, S |
 | A5 | Add a passkey after first sign-in | `dialog` | user | US-2 | S |

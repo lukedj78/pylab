@@ -181,6 +181,11 @@
       "PASSKEY_FAILED": "The passkey did not work. Try again, or get a code by email.",
       "TOO_MANY_REQUESTS": "Too many attempts in a short time. Wait a minute and try again.",
       "GENERIC": "Something went wrong. Try again in a moment."
+    },
+    "panel": {
+      "headline": "Python is learned by writing code, one step at a time.",
+      "lead": "Short lessons, real exercises and a tutor that explains your errors in plain words.",
+      "credit": "Photo by <author>Arnold Francisca</author> on <site>Unsplash</site>"
     }
   },
   "Invite": {

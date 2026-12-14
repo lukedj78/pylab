@@ -181,6 +181,11 @@
       "PASSKEY_FAILED": "La passkey non ha funzionato. Riprova, o ricevi un codice via email.",
       "TOO_MANY_REQUESTS": "Troppi tentativi in poco tempo. Aspetta un minuto e riprova.",
       "GENERIC": "Qualcosa non ha funzionato. Riprova tra un momento."
+    },
+    "panel": {
+      "headline": "Python si impara scrivendo codice, un passo alla volta.",
+      "lead": "Lezioni brevi, esercizi veri e un tutor che ti spiega gli errori in parole semplici.",
+      "credit": "Foto di <author>Arnold Francisca</author> su <site>Unsplash</site>"
     }
   },
   "Invite": {
