@@ -73,7 +73,7 @@ ANTHROPIC_API_KEY production --sensitive`, oppure `bash scripts/setup-ai-gateway
 anche in locale.
 
 **Sandbox di Vercel.** `vercel env pull apps/web/.env.local --environment=development` porta `VERCEL_OIDC_TOKEN`
-(scade dopo 12 ore: rilancia il pull). Poi `pnpm --filter @pylab/sandbox test:live` prova la sandbox vera.
+(scade dopo 12 ore: rilancia il pull). Poi `pnpm --filter @pylab/sandbox test:live` prova la sandbox vera (35+ test di sicurezza, in `LIVE-LIMITS` i limiti misurati). Si lancia in locale sul Mac prima di ogni release che tocca la sandbox, come le eval: nessun secret Vercel su GitHub. Dopo il deploy, `CRON_SECRET=… node scripts/smoke.mjs <url>` prova la sandbox dall'app online.
 
 Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 
