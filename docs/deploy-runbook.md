@@ -106,3 +106,12 @@ l'accesso è con il codice via email.
 
 - Codice: Vercel → Deployments → il deploy precedente → "Promote to Production".
 - Database: migrazioni solo additive; Neon tiene la storia per il point-in-time restore.
+
+## 9. CI: due livelli sul runner unico
+
+La CI gira su un solo runner (il Mac di Luca), quindi i job si mettono in coda. Per tenere la coda corta il workflow `ci.yml` ha due livelli, con lo stesso job `verify`:
+
+- **Pull request** (veloce): lint, controllo dei confini, agente su modello finto, e `turbo typecheck test --affected`, cioè typecheck e test unitari solo dei pacchetti toccati dalla PR e di quelli che ne dipendono. Una nuova push alla PR annulla il run precedente.
+- **Push su `main`** (un merge): la suite completa, cioè typecheck di tutto, `items:eval` (le soluzioni di riferimento su Pyodide e sul server), coverage con soglie, e2e con coverage unita. I run su `main` non si annullano a vicenda, così un `main` rosso non viene nascosto dal merge successivo.
+
+Regola: se `main` diventa rosso, si sistema subito, prima di unire altro. Per ridurre i run completi si raggruppano più PR e si unisce a ondate.
