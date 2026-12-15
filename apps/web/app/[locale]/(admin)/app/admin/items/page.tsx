@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Link } from "@/i18n/navigation";
 import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
+import { RecordCard, RecordCards } from "../_components/record-cards";
 import { TestConsole } from "./_components/test-console";
 
 type Props = {
@@ -69,50 +70,94 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
           </Empty>
         </Card>
       ) : (
-        <Card className="mb-4 gap-0 overflow-x-auto p-0">
-          <Table appearance="plain" data-testid="admin-items">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.id")}</TableHead>
-                <TableHead>{t("columns.title")}</TableHead>
-                <TableHead>{t("columns.level")}</TableHead>
-                <TableHead className="max-sm:hidden">{t("columns.kind")}</TableHead>
-                <TableHead>{t("columns.tests")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.slice(0, PAGE).map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-testid="admin-item-row"
-                  data-selected={row.id === selected?.id || undefined}
-                  className="[&>td]:align-middle data-selected:bg-brand-soft"
-                >
-                  <TableCell className="font-mono text-foreground">
-                    {canRun && row.runnable ? (
-                      <Link
-                        href={{ pathname: "/app/admin/items", query: { ...(query ? { q: query } : {}), item: row.id } }}
-                        className="text-link underline underline-offset-[0.25em]"
-                      >
-                        {row.id}
-                      </Link>
-                    ) : (
-                      row.id
-                    )}
-                  </TableCell>
-                  <TableCell className="text-foreground">{row.title[lang]}</TableCell>
-                  <TableCell>
-                    <Badge variant="info" shape="square" className="font-mono">
-                      {row.band}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-sm:hidden">{t(`kinds.${row.kind}`)}</TableCell>
-                  <TableCell>{row.runnable ? t("testCount", { count: row.tests }) : "—"}</TableCell>
+        <>
+          <Card className="mb-4 gap-0 overflow-x-auto p-0 max-md:hidden">
+            <Table appearance="plain" data-testid="admin-items">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("columns.id")}</TableHead>
+                  <TableHead>{t("columns.title")}</TableHead>
+                  <TableHead>{t("columns.level")}</TableHead>
+                  <TableHead className="max-sm:hidden">{t("columns.kind")}</TableHead>
+                  <TableHead>{t("columns.tests")}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+              </TableHeader>
+              <TableBody>
+                {rows.slice(0, PAGE).map((row) => (
+                  <TableRow
+                    key={row.id}
+                    data-testid="admin-item-row"
+                    data-selected={row.id === selected?.id || undefined}
+                    className="[&>td]:align-middle data-selected:bg-brand-soft"
+                  >
+                    <TableCell className="font-mono text-foreground">
+                      {canRun && row.runnable ? (
+                        <Link
+                          href={{
+                            pathname: "/app/admin/items",
+                            query: { ...(query ? { q: query } : {}), item: row.id },
+                          }}
+                          className="text-link underline underline-offset-[0.25em]"
+                        >
+                          {row.id}
+                        </Link>
+                      ) : (
+                        row.id
+                      )}
+                    </TableCell>
+                    <TableCell className="text-foreground">{row.title[lang]}</TableCell>
+                    <TableCell>
+                      <Badge variant="info" shape="square" className="font-mono">
+                        {row.band}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-sm:hidden">{t(`kinds.${row.kind}`)}</TableCell>
+                    <TableCell>{row.runnable ? t("testCount", { count: row.tests }) : "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+          <RecordCards data-testid="admin-items-cards">
+            {rows.slice(0, PAGE).map((row) => (
+              <RecordCard
+                key={row.id}
+                data-testid="admin-item-card"
+                lines={[
+                  {
+                    label: t("columns.id"),
+                    mono: true,
+                    value:
+                      canRun && row.runnable ? (
+                        <Link
+                          href={{
+                            pathname: "/app/admin/items",
+                            query: { ...(query ? { q: query } : {}), item: row.id },
+                          }}
+                          className="text-link underline underline-offset-[0.25em]"
+                        >
+                          {row.id}
+                        </Link>
+                      ) : (
+                        row.id
+                      ),
+                  },
+                  { label: t("columns.title"), value: row.title[lang] },
+                  {
+                    label: t("columns.level"),
+                    value: (
+                      <Badge variant="info" shape="square" className="font-mono">
+                        {row.band}
+                      </Badge>
+                    ),
+                  },
+                  { label: t("columns.kind"), value: t(`kinds.${row.kind}`) },
+                  { label: t("columns.tests"), value: row.runnable ? t("testCount", { count: row.tests }) : "—" },
+                ]}
+              />
+            ))}
+          </RecordCards>
+        </>
       )}
       {rows.length > PAGE && (
         <p className="mt-0 mb-4 text-sm text-muted-foreground">{t("truncated", { shown: PAGE, count: matching })}</p>

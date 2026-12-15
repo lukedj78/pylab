@@ -421,6 +421,13 @@
       "exercise_draft": "Bozza di esercizio",
       "code_review": "Revisione del progetto",
       "code_review_final": "Revisione del progetto finale"
+    },
+    "efforts": {
+      "low": "basso",
+      "medium": "medio",
+      "high": "alto",
+      "xhigh": "molto alto",
+      "max": "massimo"
     }
   },
   "App": {

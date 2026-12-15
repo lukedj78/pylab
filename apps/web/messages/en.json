@@ -421,6 +421,13 @@
       "exercise_draft": "Exercise draft",
       "code_review": "Project review",
       "code_review_final": "Final-project review"
+    },
+    "efforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "extra high",
+      "max": "max"
     }
   },
   "App": {

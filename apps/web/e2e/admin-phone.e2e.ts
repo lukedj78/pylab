@@ -1,0 +1,31 @@
+import { ADMIN_EMAIL } from "../playwright.config";
+import { expect, test } from "./coverage";
+import { signInWithCode } from "./outbox";
+
+/** I3 and I4 on a phone (390 px): the rows are cards with a label and a value per line (boards I3-phone, I4-phone). */
+test("the item bank lists its rows as cards on a phone", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/items?q=ex-p1-01");
+  const card = page.getByTestId("admin-item-card").first();
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId("admin-items")).toBeHidden();
+  await expect(card).toContainText("Id");
+  await expect(card).toContainText("Level");
+  // The id stays on one line.
+  const id = card.locator("dd").first();
+  const box = await id.boundingBox();
+  const lineHeight = await id.evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight));
+  expect(box?.height).toBeLessThanOrEqual(lineHeight + 1);
+});
+
+test("the AI spend page lists the functions as cards on a phone", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/spend");
+  await expect(page.getByTestId("spend-empty").or(page.getByTestId("spend-month"))).toBeVisible();
+  if (await page.getByTestId("spend-month").isVisible()) {
+    await expect(page.getByTestId("spend-functions")).toBeHidden();
+    const card = page.getByTestId("spend-function-card").first();
+    await expect(card).toContainText("Model");
+    await expect(card).toContainText(/(Haiku|Sonnet|Opus|Fable)/);
+  }
+});

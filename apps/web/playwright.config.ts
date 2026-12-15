@@ -58,7 +58,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: ["**/learner.e2e.ts", "**/placement.e2e.ts"],
+      testIgnore: ["**/learner.e2e.ts", "**/placement.e2e.ts", "**/admin-phone.e2e.ts"],
     },
     // The lesson flow on a phone (390 px, touch) and in Italian (#54). Chromium with an iPhone's screen: WebKit is not
     // installed on CI.
@@ -71,6 +71,7 @@ export default defineConfig({
         "**/placement.e2e.ts",
         "**/account.e2e.ts",
         "**/passkey.e2e.ts",
+        "**/admin-phone.e2e.ts",
         "**/tab-bar.e2e.ts",
       ],
     },

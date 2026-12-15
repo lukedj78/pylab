@@ -1,4 +1,4 @@
-import { aiPurposes, readBudgetConfig } from "@pylab/agent-kit";
+import { AI_CALLS, type AiPurpose, aiPurposes, effortOf, readBudgetConfig } from "@pylab/agent-kit";
 import { getDb } from "@pylab/db";
 import { aiSpendDashboard } from "@pylab/services";
 import type { Metadata } from "next";
@@ -9,6 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
+import { RecordCard, RecordCards } from "../_components/record-cards";
 import { SpendChart } from "./_components/spend-chart";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -56,6 +57,22 @@ export default async function AdminSpendPage({ params }: Props) {
       : known(row.task, ["chat", "generate", "assess", "review"])
         ? t(`tasks.${row.task}`)
         : row.task;
+  // A bad AI_EFFORT_* value must not take the page down: fall back to the table's effort.
+  const safeEffort = (purpose: AiPurpose) => {
+    try {
+      return effortOf(purpose);
+    } catch {
+      return AI_CALLS[purpose].effort;
+    }
+  };
+  // "Haiku · basso": the family of the model id and the effort the call's purpose runs at (AI_CALLS).
+  const modelName = (row: { purpose: string | null; model: string }) => {
+    const family = /(haiku|sonnet|opus|fable)/i.exec(row.model)?.[1];
+    const name = family ? family.charAt(0).toUpperCase() + family.slice(1).toLowerCase() : row.model;
+    return row.purpose && known(row.purpose, PURPOSES)
+      ? `${name} · ${t(`efforts.${safeEffort(row.purpose as AiPurpose)}`)}`
+      : name;
+  };
   const empty = spend.monthCalls === 0;
 
   return (
@@ -124,7 +141,7 @@ export default async function AdminSpendPage({ params }: Props) {
             />
           </Card>
 
-          <Card className="gap-0 overflow-x-auto p-0">
+          <Card className="gap-0 overflow-x-auto p-0 max-md:hidden">
             <Table appearance="plain" data-testid="spend-functions">
               <TableHeader>
                 <TableRow>
@@ -138,7 +155,7 @@ export default async function AdminSpendPage({ params }: Props) {
                 {spend.functions.map((row) => (
                   <TableRow key={`${row.purpose ?? ""}:${row.task}:${row.model}`} data-testid="spend-function-row">
                     <TableCell className="text-foreground">{functionName(row)}</TableCell>
-                    <TableCell className="font-mono">{row.model}</TableCell>
+                    <TableCell title={row.model}>{modelName(row)}</TableCell>
                     <TableCell>{number.format(row.calls)}</TableCell>
                     <TableCell>{money(row.usd)}</TableCell>
                   </TableRow>
@@ -146,6 +163,20 @@ export default async function AdminSpendPage({ params }: Props) {
               </TableBody>
             </Table>
           </Card>
+          <RecordCards data-testid="spend-functions-cards">
+            {spend.functions.map((row) => (
+              <RecordCard
+                key={`${row.purpose ?? ""}:${row.task}:${row.model}`}
+                data-testid="spend-function-card"
+                lines={[
+                  { label: t("columns.function"), value: functionName(row) },
+                  { label: t("columns.model"), value: modelName(row) },
+                  { label: t("columns.calls"), value: number.format(row.calls) },
+                  { label: t("columns.cost"), value: money(row.usd) },
+                ]}
+              />
+            ))}
+          </RecordCards>
           {spend.unpricedCalls > 0 && (
             <p className="m-0 text-sm text-muted-foreground">{t("unpriced", { count: spend.unpricedCalls })}</p>
           )}
