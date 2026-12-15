@@ -229,3 +229,24 @@ test("an editor cannot open the Measures page", async ({ browser }) => {
   await expect(page.getByTestId("metrics-funnel")).toHaveCount(0);
   await context.close();
 });
+
+test("the admin opens the developer showcase from the admin header; a learner gets a 404", async ({
+  page,
+  browser,
+}) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin");
+  await page.getByRole("link", { name: "Dev tools" }).click();
+  await expect(page).toHaveURL(/\/en\/dev$/);
+  await expect(page.getByRole("heading", { name: "Strumenti dev" })).toBeVisible();
+  const showcase = await page.goto("/en/dev/showcase");
+  expect(showcase?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Showcase", level: 1 })).toBeVisible();
+  expect((await page.goto("/en/dev/emails"))?.status()).toBe(200);
+
+  const learner = await (await browser.newContext()).newPage();
+  await signUpWithInvite(learner, "en", freshEmail("dev-learner"));
+  for (const path of ["/en/dev", "/en/dev/showcase", "/en/dev/emails"]) {
+    expect((await learner.goto(path))?.status(), path).toBe(404);
+  }
+});

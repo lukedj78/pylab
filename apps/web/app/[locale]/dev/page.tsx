@@ -21,14 +21,16 @@ type Props = { params: Promise<{ locale: string }> };
 
 export default async function DevPage({ params }: Props) {
   // The layout guards too, but layout and page render in parallel: this keeps a build from doing any of the work.
-  requireDevTools();
+  await requireDevTools();
   const { locale } = await params;
   setRequestLocale(locale);
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-12 sm:px-8">
       <header className="grid gap-2">
         <h1 className="text-3xl">Strumenti dev</h1>
-        <p className="text-muted-foreground">Solo in next dev: in produzione queste pagine rispondono 404.</p>
+        <p className="text-muted-foreground">
+          In next dev per tutti; in produzione solo per gli admin, 404 per chiunque altro.
+        </p>
       </header>
       {TOOLS.map((tool) => (
         <Card key={tool.href}>

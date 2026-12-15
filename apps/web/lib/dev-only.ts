@@ -1,14 +1,20 @@
 import { notFound } from "next/navigation";
+import { canOpenAdmin } from "./admin-link";
 
 /**
- * The developer pages under /[locale]/dev (the showcase, the email previews) exist only in a local `next dev`: on every
- * build, production and preview deployments included, NODE_ENV is "production" and they answer 404.
+ * Who may open the developer pages under /[locale]/dev (the showcase, the email previews): everyone in a local
+ * `next dev`; on a build (production and preview, NODE_ENV "production") only an admin, verified on the server with the
+ * admin area's own check (lib/access.ts `adminAreas`). Anyone else, signed in or not, gets a 404, as if the pages did
+ * not exist.
  */
-export function devToolsEnabled(env: string | undefined = process.env.NODE_ENV): boolean {
-  return env === "development";
+export function devToolsAllowed(env: string | undefined, isAdmin: boolean): boolean {
+  return env === "development" || isAdmin;
 }
 
-/** Called by the /dev layout before anything renders: a 404 anywhere but `next dev`. */
-export function requireDevTools(env?: string): void {
-  if (!devToolsEnabled(env)) notFound();
+/** Called by the /dev layout and by each /dev page before anything renders. */
+export async function requireDevTools(env: string | undefined = process.env.NODE_ENV): Promise<void> {
+  if (env === "development") return;
+  // Imported here, so a `next dev` never reads a session and the unit test needs no database.
+  const { adminAreas } = await import("./access");
+  if (!devToolsAllowed(env, canOpenAdmin(await adminAreas()))) notFound();
 }

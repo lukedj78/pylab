@@ -1,5 +1,5 @@
 // Every transactional email through the real renderer and copy (@pylab/email-templates `emailPreviews`), in the page's
-// language: the HTML in a frame at a phone's and a computer's width, and the plain text beside it. Local `next dev` only.
+// language: the HTML in a frame at a phone's and a computer's width, and the plain text beside it. In `next dev`, or to an admin on a build.
 import { EMAIL_LOCALES, type EmailLocale, emailPreviews } from "@pylab/email-templates";
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
@@ -12,7 +12,7 @@ type Props = { params: Promise<{ locale: string }> };
 
 export default async function EmailsPage({ params }: Props) {
   // The layout guards too, but layout and page render in parallel: this keeps a build from doing any of the work.
-  requireDevTools();
+  await requireDevTools();
   const { locale } = await params;
   setRequestLocale(locale);
   const emails = (EMAIL_LOCALES as readonly string[]).includes(locale)
