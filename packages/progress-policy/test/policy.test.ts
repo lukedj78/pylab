@@ -38,7 +38,7 @@ describe("the next lesson", () => {
 
   it("never resumes past the last step", () => {
     const next = nextStep("P1_P2", [{ lessonId: "p1-m1-l1", step: 99, completedAt: null }]);
-    expect(next.kind === "lesson" && next.resumeStep).toBe(4);
+    expect(next.kind === "lesson" && next.resumeStep).toBe(5);
   });
 
   it("at a module's end: the project, then the next module", () => {

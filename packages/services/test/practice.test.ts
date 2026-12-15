@@ -123,13 +123,22 @@ describe("today", () => {
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
     const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
-    expect(await advanceLesson(anna, "p1-m1-l1", 5, { db, now })).toMatchObject({ step: 4, completed: true });
+    await advanceLesson(anna, "p1-m1-l1", 5, { db, now });
+    // The last check has a hidden test: the server grades it (#181).
+    const receipt = getItem("ex-p1-14");
+    if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-14", code: receipt.solution, browser: null },
+      { db, runner: spyRunner(), log: quiet },
+    );
+    expect(await advanceLesson(anna, "p1-m1-l1", 6, { db, now })).toMatchObject({ step: 5, completed: true });
 
     const today = await getTodayOverview(anna, { db, now: new Date() });
     expect(today.completed).toEqual(["p1-m1-l1"]);
     expect(today.next?.kind === "lesson" && today.next.place.step.id).toBe("p1-m1-l2");
     expect(today.week.practisedDays).toBeGreaterThanOrEqual(1);
-    expect(today.lastResult).toEqual({ lessonId: "p1-m1-l1", firstTry: 3, solved: 3, total: 4 });
+    expect(today.lastResult).toEqual({ lessonId: "p1-m1-l1", firstTry: 4, solved: 4, total: 5 });
     expect((await getTodayOverview(bruno, { db })).completed).toEqual([]);
   });
 });
@@ -153,7 +162,16 @@ describe("the end of a lesson", () => {
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
     const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
-    return advanceLesson(anna, "p1-m1-l1", 5, { db, now });
+    await advanceLesson(anna, "p1-m1-l1", 5, { db, now });
+    // The last check has a hidden test: the server grades it (#181).
+    const receipt = getItem("ex-p1-14");
+    if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-14", code: receipt.solution, browser: null },
+      { db, runner: spyRunner(), log: quiet },
+    );
+    return advanceLesson(anna, "p1-m1-l1", 6, { db, now });
   }
 
   it("fires session_completed once, as the activation when it is the first, and not again on a second visit", async () => {
@@ -161,7 +179,7 @@ describe("the end of a lesson", () => {
     // Answers are stamped with the real clock: the lesson is finished on that same day.
     const now = new Date();
     await finishFirstLesson(db, now);
-    await advanceLesson(anna, "p1-m1-l1", 5, { db, now: new Date(now.getTime() + 60_000) });
+    await advanceLesson(anna, "p1-m1-l1", 6, { db, now: new Date(now.getTime() + 60_000) });
     const sessions = events.events.filter((e) => e.event === "session_completed");
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.properties).toMatchObject({ sessionId: "p1-m1-l1", first: true });
@@ -175,7 +193,7 @@ describe("the end of a lesson", () => {
     await finishFirstLesson(db, now);
     const done = await getLessonDone(anna, "p1-m1-l1", { db, now });
     expect(done).toMatchObject({
-      exercises: { solved: 3, total: 4 },
+      exercises: { solved: 4, total: 5 },
       helpsUsed: 0,
       moduleProgress: { done: 1 },
       week: { practisedDays: 1 },
@@ -192,7 +210,7 @@ describe("the lesson flow", () => {
   it("serves the lesson with its pages and resumes where the learner was", async () => {
     const db = await database();
     const view = await getLessonView(anna, "p1-m1-l1", { db });
-    expect(view.pages.map((p) => p.kind)).toEqual(["concept", "item", "item", "item", "item"]);
+    expect(view.pages.map((p) => p.kind)).toEqual(["concept", "item", "item", "item", "item", "item"]);
     expect(view.concept.example?.code).toContain("print");
     expect(view.progress).toMatchObject({ step: 0, completed: false, resolved: [] });
     const project = await getLessonView(anna, "p1-m1-project", { db });

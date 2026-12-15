@@ -105,7 +105,7 @@ describe("lesson pages", () => {
     const pages = lessonPages(step);
     expect(pages[0]).toEqual({ kind: "concept" });
     expect(pages.slice(1, 4).map((p) => p.kind === "item" && p.phase)).toEqual(["practice", "practice", "practice"]);
-    expect(pages.at(-1)).toMatchObject({ kind: "item", phase: "check", number: 1 });
+    expect(pages[4]).toMatchObject({ kind: "item", phase: "check", number: 1 });
   });
 
   it("a project: the brief, then its exercise", () => {

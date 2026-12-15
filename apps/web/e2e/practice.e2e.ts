@@ -103,6 +103,13 @@ test.describe
       await page.getByTestId("check").click();
       await expect(page.getByTestId("verdict")).toContainText("Solved");
       await page.getByTestId("next-step").click();
+
+      // The last check has a hidden test: the server grades it (#181).
+      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+      await typeCode(page, "en", 'print("Coffee", 2)\nprint("Total:", 2 * 3)');
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("verdict")).toContainText("Solved", { timeout: 30_000 });
+      await page.getByTestId("next-step").click();
       await expect(page.getByTestId("lesson-done-title")).toContainText(": done");
       await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
       await page.getByTestId("back-to-today").click();

@@ -25,13 +25,13 @@ async function answerClosed(page: Page, id: string) {
   await page.getByTestId("next-step").click();
 }
 
-async function solveCode(page: Page, lang: Lang, id: string) {
+async function solveCode(page: Page, lang: Lang, id: string, timeout = 5_000) {
   const item = itemOf(id);
   if (!("solution" in item)) throw new Error(`${id} is not a code item`);
   await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
   await typeCode(page, lang, item.solution);
   await page.getByTestId("check").click();
-  await expect(page.getByTestId("next-step")).toBeVisible();
+  await expect(page.getByTestId("next-step")).toBeVisible({ timeout });
   await page.getByTestId("next-step").click();
 }
 
@@ -53,12 +53,14 @@ test("an invited learner does lesson 1 from start to end", async ({ page }, info
   await solveCode(page, lang, "ex-p1-01");
   await answerClosed(page, "mc-p1-01");
   await solveCode(page, lang, "bug-p1-01");
+  // The last check has a hidden test: the server grades it (#181).
+  await solveCode(page, lang, "ex-p1-14", 30_000);
 
   // The end of the lesson (C5): its own page, with the one thing to remember, the numbers, the module and the week.
   await expect(page.getByTestId("lesson-done-title")).toContainText(getLesson("p1-m1-l1")?.title[lang] ?? "");
   await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
   await expect(page.getByTestId("lesson-done-remember")).toContainText(getLesson("p1-m1-l1")?.remember[lang] ?? "");
-  await expect(page.getByTestId("lesson-done-stats")).toContainText("4/4");
+  await expect(page.getByTestId("lesson-done-stats")).toContainText("5/5");
   await expect(page.getByTestId("lesson-done-module")).toBeVisible();
   await expect(page.getByTestId("lesson-done-week")).toBeVisible();
   // Opened again, it is the same page and counts nothing twice.

@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { MODULES } from "@pylab/curriculum";
+import { getItem, MODULES } from "@pylab/curriculum";
 import { type Db, type LessonProgressRow as LessonRow, profileRepository, schema } from "@pylab/db";
+import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -36,6 +37,12 @@ beforeEach(() => setAnalyticsAdapter(memoryAnalytics()));
 afterEach(() => setAnalyticsAdapter(undefined));
 
 const L1 = "p1-m1-l1";
+const server = {
+  runner: createServerRunner({ client: localProcessClient() }),
+  log: { error: () => {}, warn: () => {} },
+};
+const receipt = getItem("ex-p1-14");
+if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
 const pass = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
 const fail = { results: [{ name: "prints_two_lines", passed: false }], errorKind: null };
 const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
@@ -103,8 +110,15 @@ describe("milestones from practice", () => {
     await answerClosedItem(anna, { lessonId: L1, itemId: "mc-p1-01", choice: 0 }, { db, now });
     await advanceLesson(anna, L1, 4, { db, now });
     await checkPracticeCode(anna, { lessonId: L1, itemId: "bug-p1-01", code: "y", browser: fix }, { db, now });
-    const done = await advanceLesson(anna, L1, 5, { db, now });
-    expect(done).toMatchObject({ step: 4, completed: true });
+    await advanceLesson(anna, L1, 5, { db, now });
+    // The last check has a hidden test: the server grades it.
+    await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "ex-p1-14", code: receipt.solution, browser: null },
+      { db, now, ...server },
+    );
+    const done = await advanceLesson(anna, L1, 6, { db, now });
+    expect(done).toMatchObject({ step: 5, completed: true });
     expect([...done.newMilestones].sort()).toEqual(["first-lesson", "no-hints"]);
     const views = await getMilestones(anna, { db, now });
     expect(stateOf(views, "first-run")).toBe("earned");

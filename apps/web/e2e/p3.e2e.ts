@@ -94,7 +94,8 @@ test("a P3 lesson: the path, the example, closed answers, and an exercise that r
   await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
   await typeCode(page, lang, bug.solution);
   await page.getByTestId("check").click();
-  await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "passed");
+  // It has a hidden test: the server grades it (#181).
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "passed", { timeout: 30_000 });
   await page.getByTestId("next-step").click();
   await expect(page.getByText("Lesson done")).toBeVisible();
   await page.getByTestId("back-to-today").click();

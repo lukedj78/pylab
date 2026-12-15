@@ -159,6 +159,29 @@ describe("objectives", () => {
       }
     }
   });
+
+  // A code check is graded on the server only when its item has a hidden test; the others are graded in the browser and
+  // never count for the exam (PRD Decisions 6). So every code check can be met by server-graded items, or the exam card
+  // could never show the objective as verified (#181).
+  it("can meet every code check with server-graded items", () => {
+    const onPath = new Set([
+      ...lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check]),
+      ...MODULES.map((module) => module.project.item),
+    ]);
+    for (const objective of OBJECTIVES) {
+      const items = ITEMS.filter((item) => item.objective === objective.id && onPath.has(item.id));
+      for (const check of objective.evidence.checks) {
+        if (check.kind !== "solved_with_tests") continue;
+        const serverGraded = items.filter(
+          (item) =>
+            ITEM_KIND_SKILL[item.kind] === check.skill &&
+            "tests" in item &&
+            item.tests.some((test) => "hidden" in test && test.hidden),
+        );
+        expect(serverGraded.length, `${objective.id} ${check.skill}`).toBeGreaterThanOrEqual(check.minSolved);
+      }
+    }
+  });
 });
 
 describe("items", () => {
