@@ -624,6 +624,7 @@
     "bandEstimate": "{band} · estimate",
     "account": "Account",
     "signOut": "Sign out",
+    "admin": "Admin",
     "bandEarned": "{band}",
     "review": "Review",
     "path": "Path"

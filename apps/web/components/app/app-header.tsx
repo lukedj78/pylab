@@ -15,6 +15,7 @@ export async function AppHeader({
   estimated = true,
   name,
   avatar = null,
+  isAdmin = false,
 }: {
   band: string | null;
   /** The band earned by exam: shown as earned (Pass Wash) while no higher estimate replaces it. */
@@ -24,6 +25,7 @@ export async function AppHeader({
   name: string;
   /** The avatar the person chose (K1): null for the initials. */
   avatar?: string | null;
+  isAdmin?: boolean;
 }) {
   const t = await getTranslations("App");
   return (
@@ -43,7 +45,7 @@ export async function AppHeader({
               {estimated ? t("bandEstimate", { band }) : band}
             </Badge>
           ) : null}
-          <AccountMenu avatar={avatar} name={name} />
+          <AccountMenu avatar={avatar} name={name} isAdmin={isAdmin} />
         </div>
       </div>
     </header>

@@ -15,7 +15,16 @@ import { Icon } from "@/components/ui/icon";
 import { Link } from "@/i18n/navigation";
 
 /** The avatar's menu: who is signed in (name and avatar, K1), the account page (board F1), and sign out. */
-export function AccountMenu({ avatar, name }: { avatar: string | null; name: string }) {
+export function AccountMenu({
+  avatar,
+  name,
+  isAdmin = false,
+}: {
+  avatar: string | null;
+  name: string;
+  /** Decided on the server; the admin pages check access again. */
+  isAdmin?: boolean;
+}) {
   const t = useTranslations("App");
   const [leaving, setLeaving] = useState(false);
   const signOut = async () => {
@@ -40,6 +49,12 @@ export function AccountMenu({ avatar, name }: { avatar: string | null; name: str
             <Icon name="user" />
             {t("account")}
           </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem render={<Link href="/app/admin" />}>
+              <Icon name="shield-check" />
+              {t("admin")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={signOut} disabled={leaving}>
             <Icon name="log-out" />
             {t("signOut")}

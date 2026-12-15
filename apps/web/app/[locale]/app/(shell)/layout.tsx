@@ -7,7 +7,8 @@ import { PasskeyPrompt } from "@/components/account/passkey-prompt";
 import { AppHeader } from "@/components/app/app-header";
 import { AppTabBar } from "@/components/app/app-tab-bar";
 import { redirect } from "@/i18n/navigation";
-import { currentAccess } from "@/lib/access";
+import { adminAreas, currentAccess } from "@/lib/access";
+import { canOpenAdmin } from "@/lib/admin-link";
 import { displayName } from "@/lib/display-name";
 import { PASSKEY_LATER_COOKIE } from "@/lib/passkey-device";
 import { myPasskeys } from "@/lib/passkeys";
@@ -31,11 +32,12 @@ async function offerPasskey(userId: string): Promise<boolean> {
  */
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const caller = await requireCaller("/app");
-  const [profile, identity, access] = await Promise.all([
+  const [profile, identity, access, areas] = await Promise.all([
     getProfile({ userId: caller.userId }).catch(() => null),
     // A failed read must not lock anyone out: without it, the app opens with the initials.
     getIdentity({ userId: caller.userId }).catch(() => null),
     currentAccess(),
+    adminAreas().catch(() => null),
   ]);
   if (identity && !identity.completed && !access?.impersonatedBy) {
     return redirect({ href: "/app/profile", locale: await getLocale() });
@@ -51,6 +53,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         earned={profile?.earnedBand ?? null}
         name={identity?.name ?? displayName(caller)}
         avatar={identity?.avatar ?? null}
+        isAdmin={canOpenAdmin(areas)}
       />
       {children}
       <AppTabBar />
