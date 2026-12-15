@@ -12,6 +12,7 @@ export type AdminAuditAction =
   | "stop-impersonating"
   | "invite-create"
   | "invite-revoke"
+  | "set-ai-cost-threshold"
   /** An admin resumed the assessment of a learner's final project (#166). */
   | "exam-reassess";
 

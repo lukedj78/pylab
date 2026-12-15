@@ -8,5 +8,6 @@ export * from "./placement.ts";
 export * from "./practice.ts";
 export * from "./profiles.ts";
 export * from "./review.ts";
+export * from "./settings.ts";
 export * from "./submissions.ts";
 export * from "./usage.ts";

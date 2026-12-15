@@ -402,6 +402,17 @@
     "dayLabel": "{day}: {cost}",
     "unpriced": "{count, plural, one {# chiamata} other {# chiamate}} a un modello senza prezzo noto non sono nei totali.",
     "note": "Stime ai prezzi di listino, in dollari, dal registro delle chiamate: non la fattura. Giorni e mesi sono in UTC.",
+    "threshold": {
+      "eyebrow": "Soglia di costo AI",
+      "label": "Soglia per utente attivo, in dollari al mese",
+      "save": "Salva",
+      "invalid": "Inserisci un importo maggiore di 0 e fino a 1000 dollari.",
+      "saved": "Soglia salvata.",
+      "failed": "La soglia non è stata salvata. Riprova.",
+      "help": "Finché non ne imposti una, la soglia è 1 dollaro per utente attivo al mese. Il costo per utente attivo diventa ambra quando la raggiunge.",
+      "target": "soglia {limit} per utente",
+      "reached": "soglia {limit} raggiunta"
+    },
     "columns": {
       "function": "Funzione",
       "model": "Modello",

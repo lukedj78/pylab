@@ -69,6 +69,7 @@ export {
   type ReviewMemoryPatch,
   reviewRepository,
 } from "./repositories/review.ts";
+export { settingsRepository } from "./repositories/settings.ts";
 export {
   type ClaimResult,
   INVITE_CODE_LENGTH,

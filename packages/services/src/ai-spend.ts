@@ -11,7 +11,17 @@ import {
 } from "@pylab/agent-kit";
 import { roleCan } from "@pylab/auth/access";
 import type { Caller } from "@pylab/contracts";
-import { type AiUsageGroup, adminUsersRepository, aiUsageRepository, type Db, getDb, monthBounds } from "@pylab/db";
+import {
+  type AiUsageGroup,
+  adminAuditRepository,
+  adminUsersRepository,
+  aiUsageRepository,
+  type Db,
+  getDb,
+  monthBounds,
+  settingsRepository,
+} from "@pylab/db";
+import { type AdminActor, NotAllowedError } from "./invites.ts";
 
 export type DatabaseSpendLedgerOptions = {
   /** Lazy: the database is opened on the first call, never at import or build time. */
@@ -363,6 +373,10 @@ export type AiSpendDashboard = {
   perActiveUserUsd: number | null;
   /** Calls whose model has no known price: not in the totals. */
   unpricedCalls: number;
+  /** The AI cost target per active user per month, in US dollars (`aiCostThresholdUsd`). */
+  thresholdUsd: number;
+  /** The cost per active user has reached the threshold; false while nobody was active. */
+  overThreshold: boolean;
   budget: AiSpendOverview["budget"];
   /** The last 7 UTC days, oldest first, today last. */
   days: { day: string; usd: number; calls: number }[];
@@ -381,11 +395,12 @@ export async function aiSpendDashboard(
   if (!roleCan(actor.role, { aiSpend: ["read"] })) throw new NotAdminError("only admins can see AI spend");
   const now = deps.now ?? new Date();
   const { from, to } = monthBounds(now);
-  const [groups, days, spenders, signedIn] = await Promise.all([
+  const [groups, days, spenders, signedIn, thresholdUsd] = await Promise.all([
     aiUsageRepository.monthBreakdown(deps.db, now),
     aiUsageRepository.dailyTotals(deps.db, { days: 7, at: now }),
     aiUsageRepository.distinctUsersInMonth(deps.db, now),
     adminUsersRepository.activeCount(deps.db, { from, to }),
+    aiCostThresholdUsd(deps.db),
   ]);
   const everyCallHasAPerson = groups.length > 0 && groups.every((r) => r.anonymousCalls === 0);
   const activeUsers = everyCallHasAPerson ? spenders : Math.max(spenders, signedIn);
@@ -410,6 +425,8 @@ export async function aiSpendDashboard(
     activeUsers,
     perActiveUserUsd: activeUsers > 0 ? monthUsd / activeUsers : null,
     unpricedCalls: groups.reduce((t, r) => t + r.unpricedCalls, 0),
+    thresholdUsd,
+    overThreshold: activeUsers > 0 && monthUsd / activeUsers >= thresholdUsd,
     budget: {
       ...(limit ? { limitUsd: limit, share: anthropicUsd / limit } : {}),
       warnAt: deps.budget.warnAt,
@@ -419,4 +436,49 @@ export async function aiSpendDashboard(
     days,
     functions: [...merged.values()].sort((a, b) => b.usd - a.usd),
   };
+}
+
+/** The AI cost target per active user per month, in US dollars, until an admin sets another (US-17). */
+export const DEFAULT_AI_COST_THRESHOLD_USD = 1;
+/** The largest threshold the field accepts: a typing slip such as 1000000 is an error, not a setting. */
+export const MAX_AI_COST_THRESHOLD_USD = 1000;
+const THRESHOLD_KEY = "ai_cost_threshold_usd";
+
+/** The threshold an admin set, or 1 dollar when none is stored (or the stored value is not a positive number). */
+export async function aiCostThresholdUsd(db: Db = getDb()): Promise<number> {
+  const stored = await settingsRepository.get(db, THRESHOLD_KEY);
+  return typeof stored === "number" && Number.isFinite(stored) && stored > 0 ? stored : DEFAULT_AI_COST_THRESHOLD_USD;
+}
+
+/** A positive amount in dollars up to the maximum, or null: what the field accepts. Cents at most. */
+export function cleanAiCostThreshold(value: unknown): number | null {
+  // Plain decimals only (a comma or a point, up to two decimals): never "1,000", "1e2" or "0x10", which Number() reads otherwise.
+  if (typeof value === "string" && !/^\d+([.,]\d{1,2})?$/.test(value.trim())) return null;
+  const n = typeof value === "string" ? Number(value.trim().replace(",", ".")) : value;
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0 || n > MAX_AI_COST_THRESHOLD_USD) return null;
+  const cents = Math.round(n * 100) / 100;
+  return cents > 0 ? cents : null;
+}
+
+/**
+ * Sets the threshold and records who changed it, the value before and the value after, in `admin_audit`. Admins only
+ * (permission aiSpend:configure, checked by permission and not by role name). Returns the value saved.
+ */
+export async function setAiCostThreshold(actor: AdminActor, value: unknown, db: Db = getDb()): Promise<number> {
+  if (!roleCan(actor.role, { aiSpend: ["read", "configure"] })) throw new NotAllowedError();
+  const next = cleanAiCostThreshold(value);
+  if (next === null) throw new RangeError("the AI cost threshold must be a positive amount in dollars");
+  // One transaction: the value before, the change and its audit line stand or fall together.
+  await db.transaction(async (tx) => {
+    const trx = tx as unknown as Db;
+    const before = await aiCostThresholdUsd(trx);
+    await settingsRepository.set(trx, THRESHOLD_KEY, next, actor.userId);
+    await adminAuditRepository.record(trx, {
+      action: "set-ai-cost-threshold",
+      actorUserId: actor.userId,
+      targetUserId: null,
+      detail: { from: before, to: next },
+    });
+  });
+  return next;
 }

@@ -402,6 +402,17 @@
     "dayLabel": "{day}: {cost}",
     "unpriced": "{count, plural, one {# call} other {# calls}} to a model with no known price are not in the totals.",
     "note": "Estimates at list prices, in US dollars, from the call ledger: not the invoice. Days and months are UTC.",
+    "threshold": {
+      "eyebrow": "AI cost target",
+      "label": "Target per active user, in dollars per month",
+      "save": "Save",
+      "invalid": "Enter an amount above 0 and up to 1000 dollars.",
+      "saved": "Target saved.",
+      "failed": "The target was not saved. Try again.",
+      "help": "Until you set one, the target is 1 dollar per active user per month. The cost per active user turns amber when it reaches it.",
+      "target": "target {limit} per user",
+      "reached": "target {limit} reached"
+    },
     "columns": {
       "function": "Function",
       "model": "Model",

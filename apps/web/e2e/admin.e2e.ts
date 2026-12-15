@@ -128,3 +128,37 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByRole("heading", { name: "AI spend" })).toHaveCount(0);
   });
 });
+
+test("the admin sets the AI cost target per active user, and an invalid value shows an error", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/spend");
+  const field = page.getByLabel("Target per active user, in dollars per month");
+  await expect(field).toBeVisible();
+  await field.fill("0");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter an amount above 0 and up to 1000 dollars.")).toBeVisible();
+  await field.fill("2,5");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Target saved.")).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveValue("2.5");
+
+  await page.goto("/it/app/admin/spend");
+  await expect(page.getByLabel("Soglia per utente attivo, in dollari al mese")).toBeVisible();
+});
+
+test("an editor sees no AI cost target field and cannot open the AI spend page", async ({ browser }) => {
+  const email = freshEmail("editor-spend");
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signUpWithInvite(page, "en", email);
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  await client.query('update "user" set role = $1 where email = $2', ["editor", email]);
+  await client.end();
+  // The page streams behind its loading skeleton, so the status line is already sent: the access-denied page (X5) is the check.
+  await page.goto("/en/app/admin/spend");
+  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+  await expect(page.getByTestId("spend-threshold")).toHaveCount(0);
+  await context.close();
+});

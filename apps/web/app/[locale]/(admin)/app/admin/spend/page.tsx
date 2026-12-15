@@ -4,13 +4,15 @@ import { aiSpendDashboard } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { requirePermission } from "@/lib/access";
+import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { RecordCard, RecordCards } from "../_components/record-cards";
 import { SpendChart } from "./_components/spend-chart";
+import { ThresholdForm } from "./_components/threshold-form";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -33,7 +35,10 @@ export default async function AdminSpendPage({ params }: Props) {
   setRequestLocale(locale);
   const actor = await requirePermission(locale, { aiSpend: ["read"] }, "/app/admin/spend");
   const t = await getTranslations("AdminSpend");
-  const spend = await aiSpendDashboard(actor, { db: getDb(), budget: readBudgetConfig() });
+  const [spend, canConfigure] = await Promise.all([
+    aiSpendDashboard(actor, { db: getDb(), budget: readBudgetConfig() }),
+    callerCan({ aiSpend: ["read", "configure"] }),
+  ]);
 
   const money = (usd: number) => {
     const digits = usd > 0 && usd < 0.01 ? 4 : 2;
@@ -92,6 +97,14 @@ export default async function AdminSpendPage({ params }: Props) {
         </Alert>
       ) : null}
 
+      {canConfigure && (
+        <Card className="mb-4 gap-2 p-5" data-testid="spend-threshold">
+          <p className={eyebrow}>{t("threshold.eyebrow")}</p>
+          <ThresholdForm value={spend.thresholdUsd} />
+          <p className="m-0 text-caption text-muted-foreground">{t("threshold.help")}</p>
+        </Card>
+      )}
+
       {empty ? (
         <Card className="border-dashed" data-testid="spend-empty">
           <Empty>
@@ -125,6 +138,16 @@ export default async function AdminSpendPage({ params }: Props) {
                 {spend.perActiveUserUsd === null ? "—" : money(spend.perActiveUserUsd)}
               </p>
               <p className="m-0 text-sm text-muted-foreground">{t("users", { count: spend.activeUsers })}</p>
+              <p
+                className="m-0 flex items-center gap-2 text-sm text-muted-foreground"
+                data-testid="spend-threshold-status"
+              >
+                {spend.overThreshold ? (
+                  <Badge variant="warning">{t("threshold.reached", { limit: money(spend.thresholdUsd) })}</Badge>
+                ) : (
+                  t("threshold.target", { limit: money(spend.thresholdUsd) })
+                )}
+              </p>
             </Card>
           </div>
 

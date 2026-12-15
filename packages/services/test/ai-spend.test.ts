@@ -2,16 +2,21 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import type { SpendEntry } from "@pylab/agent-kit";
 import type { Caller } from "@pylab/contracts";
-import { aiUsageRepository, type Db, schema } from "@pylab/db";
+import { adminAuditRepository, aiUsageRepository, type Db, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it, vi } from "vitest";
 import {
+  aiCostThresholdUsd,
   aiSpendDashboard,
   budgetState,
+  cleanAiCostThreshold,
   createAiSpendService,
   createDatabaseSpendLedger,
+  DEFAULT_AI_COST_THRESHOLD_USD,
   NotAdminError,
+  NotAllowedError,
+  setAiCostThreshold,
 } from "../src/index.ts";
 
 const LUCA: Caller = { kind: "user", userId: "user-l", email: "Luca@Example.test", name: "Luca" };
@@ -244,5 +249,93 @@ describe("AI spend page", () => {
     expect(page).toMatchObject({ monthUsd: 0, monthCalls: 0, perActiveUserUsd: null });
     expect(page.budget.state).toBe("none");
     expect(page.days).toHaveLength(7);
+  });
+});
+
+describe("AI cost threshold", () => {
+  const ADMIN = { userId: "user-l", role: "admin" };
+
+  it("is 1 dollar until an admin sets one", async () => {
+    const db = await database();
+    expect(await aiCostThresholdUsd(db)).toBe(1);
+    expect(DEFAULT_AI_COST_THRESHOLD_USD).toBe(1);
+  });
+
+  it("accepts a positive amount in dollars, with a comma too, and nothing else", () => {
+    expect(cleanAiCostThreshold("2,5")).toBe(2.5);
+    expect(cleanAiCostThreshold(" 0.75 ")).toBe(0.75);
+    for (const bad of [
+      "",
+      "0",
+      "-1",
+      "abc",
+      "1001",
+      "NaN",
+      null,
+      undefined,
+      "0.001",
+      "1,000",
+      "1e2",
+      "0x10",
+      "2.555",
+    ]) {
+      expect(cleanAiCostThreshold(bad)).toBeNull();
+    }
+  });
+
+  it("saves the value and writes who changed it, the value before and the one after, to admin_audit", async () => {
+    const db = await database();
+    await db.insert(schema.user).values({ id: "user-l", name: "Luca", email: "l@a.test", emailVerified: true });
+    expect(await setAiCostThreshold(ADMIN, "2", db)).toBe(2);
+    await setAiCostThreshold(ADMIN, "1.5", db);
+    expect(await setAiCostThreshold(ADMIN, "3", db)).toBe(3);
+    expect(await aiCostThresholdUsd(db)).toBe(3);
+    const audit = (await adminAuditRepository.recent(db)).filter((r) => r.action === "set-ai-cost-threshold");
+    expect(audit.map((r) => r.detail)).toEqual([
+      { from: 1.5, to: 3 },
+      { from: 2, to: 1.5 },
+      { from: 1, to: 2 },
+    ]);
+    expect(audit[0]?.actor?.id).toBe("user-l");
+  });
+
+  it("refuses a value that is not valid, keeping the old one and writing nothing", async () => {
+    const db = await database();
+    await expect(setAiCostThreshold(ADMIN, "0", db)).rejects.toBeInstanceOf(RangeError);
+    expect(await aiCostThresholdUsd(db)).toBe(1);
+    expect(await adminAuditRepository.recent(db)).toEqual([]);
+  });
+
+  it("refuses an editor, an author and a plain user", async () => {
+    const db = await database();
+    for (const role of ["editor", "author", "user", null]) {
+      await expect(setAiCostThreshold({ userId: "x", role }, "2", db)).rejects.toBeInstanceOf(NotAllowedError);
+    }
+    expect(await aiCostThresholdUsd(db)).toBe(1);
+  });
+
+  it("is on the dashboard, and flags a cost per active user that reaches it", async () => {
+    const db = await database();
+    const now = new Date("2026-12-10T12:00:00Z");
+    await aiUsageRepository.record(db, {
+      at: now,
+      task: "chat",
+      provider: "anthropic",
+      model: "claude-haiku-5-5",
+      inputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 1,
+      costUsd: 1.2,
+      fallback: false,
+      purpose: null,
+      userRef: "ref-1",
+    });
+    const page = await aiSpendDashboard({ role: "admin" }, { db, budget: { warnAt: 0.8 }, now });
+    expect(page).toMatchObject({ thresholdUsd: 1, activeUsers: 1, overThreshold: true });
+    await db.insert(schema.user).values({ id: "user-l", name: "Luca", email: "l@a.test", emailVerified: true });
+    await setAiCostThreshold(ADMIN, "5", db);
+    const after = await aiSpendDashboard({ role: "admin" }, { db, budget: { warnAt: 0.8 }, now });
+    expect(after).toMatchObject({ thresholdUsd: 5, overThreshold: false });
   });
 });

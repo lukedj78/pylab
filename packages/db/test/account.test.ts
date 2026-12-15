@@ -49,7 +49,7 @@ describe("accountRepository", () => {
       }
     }
     for (const table of [...USER_DATA_TABLES, ...AUTH_TABLES]) expect(reached, table).toContain(table);
-    // Nothing refers to a person in a way that would block the delete. The admin record (0022) keeps its lines with
+    // Nothing refers to a person in a way that would block the delete. The admin record (0022) and the admin settings keep their lines with
     // the person's id set to null.
     expect(rows.filter((fk) => strip(fk.parent) === "user" && fk.rule !== "c" && fk.rule !== "n")).toEqual([]);
     expect(
@@ -57,7 +57,7 @@ describe("accountRepository", () => {
         .filter((fk) => fk.rule === "n")
         .map((fk) => strip(fk.child))
         .sort(),
-    ).toEqual(["admin_audit", "admin_audit", "signup_invite"]);
+    ).toEqual(["admin_audit", "admin_audit", "app_settings", "signup_invite"]);
   });
 
   it("exports the person's own data and nobody else's", async () => {

@@ -67,7 +67,7 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 | I1 | Users (role, status, sessions) | `/app/admin/users` | admin | US-3 | L, E |
 | I2 | Invites (create single-use invite, list) | `/app/admin/invites` | admin | US-3 | E, S |
 | I3 | Item bank and test console (run reference solution against tests) | `/app/admin/items` | admin, author, editor | US-16 | L, E, Er |
-| I4 | AI spend by day and function | `/app/admin/spend` | admin | US-17 | L, E |
+| I4 | AI spend by day and function, with the AI cost target per active user (field for admins, amber badge when the cost per user reaches it) | `/app/admin/spend` | admin | US-17 | L, E |
 
 ## X — Edges
 
