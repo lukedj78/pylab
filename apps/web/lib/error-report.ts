@@ -5,7 +5,7 @@
  * or Discord incoming webhook, or any endpoint that takes JSON), at most once per digest per instance and minute.
  *
  * What a report carries: the route, its kind, the method, the path without the query string, the error's name,
- * message (cut at 300 characters) and digest (the code the error page shows the person), and the top stack frames. Never
+ * message (emails, long numbers and quoted values replaced; cut at 300 characters) and digest (the code the error page shows the person), and the top stack frames. Never
  * headers, cookies, the query string or request bodies: the learner's code is personal data.
  */
 export type ServerErrorReport = {
@@ -24,6 +24,18 @@ type ErrorContext = { routePath: string; routeType: string };
 type ErrorRequest = { path: string; method: string };
 
 const MESSAGE_MAX = 300;
+
+/**
+ * A query or validation error can print what the learner sent (an email, a code, a quoted value): the message keeps
+ * its words and loses those. Emails, runs of four digits or more, and anything in quotes become placeholders.
+ */
+export function redactMessage(message: string): string {
+  return message
+    .replace(/[^\s@"'()]+@[^\s@"'()]+/g, "[email]")
+    .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "[value]")
+    .replace(/\d{4,}/g, "[number]")
+    .replace(/\([^()]*\)=\([^()]*\)/g, "[value]");
+}
 const STACK_FRAMES = 6;
 
 export function buildServerErrorReport(
@@ -42,13 +54,17 @@ export function buildServerErrorReport(
     method: request.method,
     path: request.path.split("?")[0] ?? request.path,
     name: err.name,
-    message: err.message.length > MESSAGE_MAX ? `${err.message.slice(0, MESSAGE_MAX)}…` : err.message,
+    message: cut(redactMessage(err.message)),
     stack: (err.stack ?? "")
       .split("\n")
       .slice(1, 1 + STACK_FRAMES)
       .map((line) => line.trim())
       .filter(Boolean),
   };
+}
+
+function cut(message: string): string {
+  return message.length > MESSAGE_MAX ? `${message.slice(0, MESSAGE_MAX)}…` : message;
 }
 
 const lastSent = new Map<string, number>();

@@ -31,9 +31,7 @@ test.describe("the scaffold", () => {
     await expect(page.getByRole("link", { name: "Back to Today" })).toBeVisible();
   });
 
-  test("X2: a page that fails shows the error page with a code and a retry, and the report holds no personal data", async ({
-    page,
-  }) => {
+  test("X2: a page that fails shows the error page with a code and a retry", async ({ page }) => {
     await page.goto("/en/e2e-error");
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
     await expect(page.getByText("HTTPError: 500 Internal Server Error")).toBeVisible();

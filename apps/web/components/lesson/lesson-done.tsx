@@ -37,7 +37,7 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
         {[
           { value: `${done.exercises.solved}/${done.exercises.total}`, label: t("exercises") },
           { value: String(done.helpsUsed), label: t("helps", { count: done.helpsUsed }) },
-          { value: String(done.minutes), label: t("minutes") },
+          { value: t("minutesValue", { minutes: done.minutes }), label: t("minutes") },
         ].map((stat) => (
           <div key={stat.label} className="flex flex-col gap-0.5">
             <dt className="order-2 text-sm text-muted-foreground">{stat.label}</dt>
@@ -62,10 +62,15 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
             layout="unified"
             labels={{ removed: t("removed"), added: t("added") }}
           />
+          {done.reviewInDays !== null ? (
+            <p className="m-0 text-sm text-muted-foreground" data-testid="lesson-done-review-in">
+              {t("reviewIn", { days: done.reviewInDays })}
+            </p>
+          ) : null}
         </Card>
       ) : null}
 
-      <Card size="sm" className="gap-3" data-testid="lesson-done-module">
+      <Card size="sm" className="tone-success gap-3" data-testid="lesson-done-module">
         <div className="flex items-baseline justify-between gap-4">
           <p className="m-0 font-label">{t("module", { title: done.module.title[lang] })}</p>
           <p className="m-0 font-mono text-caption text-muted-foreground">

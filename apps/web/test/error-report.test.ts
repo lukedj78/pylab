@@ -30,6 +30,17 @@ describe("buildServerErrorReport", () => {
   });
 });
 
+describe("buildServerErrorReport message", () => {
+  it("never carries an email address, a long number or a quoted value", () => {
+    const error = new Error(
+      'duplicate key for "ada@example.com": code 123456 (Key (email)=(ada@example.com)) value=\'print("secret")\'',
+    );
+    const { message } = buildServerErrorReport(error, request, context);
+    expect(message).not.toMatch(/ada@example\.com|123456|secret/);
+    expect(message).toContain("duplicate key for");
+  });
+});
+
 describe("shouldAlert", () => {
   it("sends one alert per digest per minute", () => {
     const report = buildServerErrorReport(Object.assign(new Error("a"), { digest: "d-throttle" }), request, context);

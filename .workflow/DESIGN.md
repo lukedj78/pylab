@@ -168,7 +168,7 @@ PyLab is a daylight lab bench for learning Python: a white work surface on a pal
 
 | Name | Value | Token | Role |
 |------|-------|-------|------|
-| Run Cyan | `#00bcff` | `--brand`, `--primary` | The run button and the single primary action per view. Text on it is Night Ink, never white (white fails contrast) |
+| Run Cyan | `#00bcff` | `--brand`, `--primary` | The run button and the single primary action per view. Text on it is Night Ink, never white (white fails contrast). On the phone bottom bar the current tab keeps a cyan top line and a Cyan Mist fill with Night Ink label and icon: cyan text on white fails contrast, so this deliberately differs from boards C1/C6/D1-phone |
 | Night Ink | `#0f172a` | `--brand-foreground` | Text and icons on Run Cyan; the dark canvas in dark mode |
 | Cyan Mist | `#dff4ff` | `--brand-soft` | Selected lesson, current step, focused editor gutter |
 | Graphite | `#1d293d` | `--foreground` | Primary text, headings, icons at full strength |

@@ -6,6 +6,7 @@ import { isProject, lessonPages, moduleSteps, pathOfStep, placeOf } from "@pylab
 import { dayOf, type NextStep, nextStep, type WeekProgress, weekProgress } from "@pylab/progress-policy";
 import type { Learner } from "./learner.ts";
 import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
+import { loadReviewCards } from "./review-cards.ts";
 
 /** The end of a lesson (board C5): what to remember, what went wrong, where the module stands, and what is next. */
 export interface LessonDone {
@@ -19,6 +20,8 @@ export interface LessonDone {
   readonly remember: Localized;
   /** "L'errore di oggi": the first code exercise of the lesson that failed before it passed, as it was and as it ended. */
   readonly mistake: { readonly itemId: string; readonly before: string; readonly after: string } | null;
+  /** Whole days (by the learner's calendar) until this lesson comes back in the review; null when it has no card. */
+  readonly reviewInDays: number | null;
   /** Lessons of the module finished, and the next step of the path. */
   readonly moduleProgress: { readonly done: number; readonly of: number };
   readonly next: NextStep;
@@ -81,6 +84,8 @@ export async function getLessonDone(
     MINUTES_MAX,
     Math.max(1, Math.round((row.updatedAt.getTime() - row.startedAt.getTime()) / 60_000)),
   );
+  const card = (await loadReviewCards(db, learner.userId, rows)).find((entry) => entry.lessonId === lessonId);
+  const reviewInDays = card ? daysBetween(dayOf(now, timeZone), dayOf(card.dueAt, timeZone)) : null;
   return {
     lesson: { id: lessonId, title: place.step.title, position: place.position, of: place.of },
     module: { id: place.module.id, title: place.module.title },
@@ -89,8 +94,14 @@ export async function getLessonDone(
     minutes,
     remember: place.step.remember,
     mistake,
+    reviewInDays,
     moduleProgress: { done: steps.filter((step) => finished.has(step.id)).length, of: steps.length },
     next: nextStep(path, records),
     week: weekProgress(days, dayOf(now, timeZone)),
   };
+}
+
+/** Calendar days from one `YYYY-MM-DD` to another, never below 0. */
+function daysBetween(from: string, to: string): number {
+  return Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000));
 }
