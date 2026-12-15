@@ -414,6 +414,16 @@
       "target": "soglia {limit} per utente",
       "reached": "soglia {limit} raggiunta"
     },
+    "projectCap": {
+      "eyebrow": "Tetto del progetto AI",
+      "label": "Tetto per studente e per tentativo, in euro",
+      "save": "Salva",
+      "invalid": "Inserisci un importo da 0,10 a 10,00 euro, con al massimo due decimali.",
+      "saved": "Tetto salvato.",
+      "failed": "Il tetto non è stato salvato. Riprova.",
+      "help": "Il massimo che il progetto finale di Python per l'AI di uno studente può spendere su un modello vero in un tentativo: {cap} (circa {usd} a {rate} dollari per euro). Finché non ne imposti uno, il tetto è 1 euro.",
+      "month": "{name} questo mese: {calls, plural, one {# chiamata} other {# chiamate}}, {cost} ({eur})"
+    },
     "columns": {
       "function": "Funzione",
       "model": "Modello",
@@ -443,7 +453,8 @@
       "traceback_explain_escalated": "Spiegazione dell'errore (più approfondita)",
       "exercise_draft": "Bozza di esercizio",
       "code_review": "Revisione del progetto",
-      "code_review_final": "Revisione del progetto finale"
+      "code_review_final": "Revisione del progetto finale",
+      "ai_project": "Progetto AI (Python per l'AI)"
     },
     "efforts": {
       "low": "basso",

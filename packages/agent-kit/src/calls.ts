@@ -47,6 +47,11 @@ export const AI_CALLS = {
   code_review: { task: "assess", effort: "medium", cacheSystem: true, maxOutputTokens: 16_000 },
   /** The rubric of the P4–P5 final project, the review with most at stake: a higher effort (#55). */
   code_review_final: { task: "assess", effort: "high", cacheSystem: true, maxOutputTokens: 16_000 },
+  /**
+   * The learner's own call to a real model in the final project of the AI track (#235): the only call of that track
+   * that costs, capped per student and per attempt (PRD Decisions 8; the cap is an admin setting, #236). Small on purpose.
+   */
+  ai_project: { task: "chat", effort: "low", cacheSystem: false, maxOutputTokens: 2_000 },
 } as const satisfies Record<string, AiCallProfile>;
 
 export type AiPurpose = keyof typeof AI_CALLS;

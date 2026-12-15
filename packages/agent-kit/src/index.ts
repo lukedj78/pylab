@@ -17,7 +17,9 @@ export {
   CLAUDE_CONTEXT_WINDOW,
   DEFAULT_CLAUDE_MODELS,
   DEFAULT_MODEL,
+  DEFAULT_USD_PER_EUR,
   defaultProvider,
+  eurosToUsd,
   isClaude,
   type ModelConfig,
   ModelConfigError,
@@ -29,8 +31,10 @@ export {
   parseModelRef,
   readBudgetConfig,
   readModelConfig,
+  readUsdPerEur,
   toAnthropicModelId,
   toGatewayModelId,
+  usdToEuros,
 } from "./config.ts";
 export { guardedModel, type OutputGuard, promptText } from "./guard.ts";
 export { type MeteredOptions, meteredModel, type Route, shouldFallBack } from "./metered.ts";

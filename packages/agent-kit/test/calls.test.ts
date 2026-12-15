@@ -17,6 +17,8 @@ describe("AI calls", () => {
     expect(AI_CALLS.traceback_explain_escalated.effort).toBe("medium");
     expect(AI_CALLS.code_review_final.effort).toBe("high");
     expect(AI_CALLS.code_review.effort).toBe("medium");
+    // The AI project's final call (#235) is small and cheap by default: Haiku at low effort, a short answer.
+    expect(AI_CALLS.ai_project).toMatchObject({ task: "chat", effort: "low", maxOutputTokens: 2_000 });
   });
 
   it("runs hints and drafts on Haiku and the final-project review on Sonnet by default", () => {

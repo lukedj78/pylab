@@ -1,13 +1,18 @@
 import {
+  AI_CALLS,
   type BudgetConfig,
+  DEFAULT_USD_PER_EUR,
+  eurosToUsd,
   MemorySpendLedger,
   type MonthSummary,
   monthKey,
+  readUsdPerEur,
   type SpendEntry,
   type SpendLedger,
   type SpendProvider,
   type SpendTask,
   setSpendLedger,
+  usdToEuros,
 } from "@pylab/agent-kit";
 import { roleCan } from "@pylab/auth/access";
 import type { Caller } from "@pylab/contracts";
@@ -380,7 +385,17 @@ export type AiSpendDashboard = {
   budget: AiSpendOverview["budget"];
   /** The last 7 UTC days, oldest first, today last. */
   days: { day: string; usd: number; calls: number }[];
-  /** By kind of call (`purpose`, null for rows that do not say) and model, most expensive first. */
+  /** The AI project's cap per student per attempt, in euros (`aiProjectCapEur`), and the same in dollars at `usdPerEur`. */
+  projectCapEur: number;
+  projectCapUsd: number;
+  /** The one rate between the ledger (dollars) and the cap (euros): dollars for one euro. */
+  usdPerEur: number;
+  /** The month's AI-project calls and cost, always there: zero until the final project (#235) calls a model. */
+  project: { calls: number; usd: number; eur: number };
+  /**
+   * By kind of call (`purpose`, null for rows that do not say) and model, most expensive first. The AI project's
+   * purpose is always a row of its own, at zero when nobody has used it.
+   */
   functions: { purpose: string | null; task: string; model: string; calls: number; usd: number }[];
 };
 
@@ -390,17 +405,19 @@ export type AiSpendDashboard = {
  */
 export async function aiSpendDashboard(
   actor: { role: string | null },
-  deps: { db: Db; budget: BudgetConfig; now?: Date },
+  deps: { db: Db; budget: BudgetConfig; now?: Date; usdPerEur?: number },
 ): Promise<AiSpendDashboard> {
   if (!roleCan(actor.role, { aiSpend: ["read"] })) throw new NotAdminError("only admins can see AI spend");
   const now = deps.now ?? new Date();
   const { from, to } = monthBounds(now);
-  const [groups, days, spenders, signedIn, thresholdUsd] = await Promise.all([
+  const usdPerEur = deps.usdPerEur ?? safeUsdPerEur();
+  const [groups, days, spenders, signedIn, thresholdUsd, projectCapEur] = await Promise.all([
     aiUsageRepository.monthBreakdown(deps.db, now),
     aiUsageRepository.dailyTotals(deps.db, { days: 7, at: now }),
     aiUsageRepository.distinctUsersInMonth(deps.db, now),
     adminUsersRepository.activeCount(deps.db, { from, to }),
     aiCostThresholdUsd(deps.db),
+    aiProjectCapEur(deps.db),
   ]);
   const everyCallHasAPerson = groups.length > 0 && groups.every((r) => r.anonymousCalls === 0);
   const activeUsers = everyCallHasAPerson ? spenders : Math.max(spenders, signedIn);
@@ -415,6 +432,24 @@ export async function aiSpendDashboard(
     row.usd += r.usd;
     merged.set(key, row);
   }
+  const projectRows = [...merged.values()].filter((r) => r.purpose === AI_PROJECT_PURPOSE);
+  const project = {
+    calls: projectRows.reduce((t, r) => t + r.calls, 0),
+    usd: projectRows.reduce((t, r) => t + r.usd, 0),
+    eur: usdToEuros(
+      projectRows.reduce((t, r) => t + r.usd, 0),
+      usdPerEur,
+    ),
+  };
+  if (projectRows.length === 0) {
+    merged.set(AI_PROJECT_PURPOSE, {
+      purpose: AI_PROJECT_PURPOSE,
+      task: AI_CALLS[AI_PROJECT_PURPOSE].task,
+      model: "",
+      calls: 0,
+      usd: 0,
+    });
+  }
   const today = days[days.length - 1];
   return {
     month: monthKey(now),
@@ -427,6 +462,10 @@ export async function aiSpendDashboard(
     unpricedCalls: groups.reduce((t, r) => t + r.unpricedCalls, 0),
     thresholdUsd,
     overThreshold: activeUsers > 0 && monthUsd / activeUsers >= thresholdUsd,
+    projectCapEur,
+    projectCapUsd: eurosToUsd(projectCapEur, usdPerEur),
+    usdPerEur,
+    project,
     budget: {
       ...(limit ? { limitUsd: limit, share: anthropicUsd / limit } : {}),
       warnAt: deps.budget.warnAt,
@@ -475,6 +514,76 @@ export async function setAiCostThreshold(actor: AdminActor, value: unknown, db: 
     await settingsRepository.set(trx, THRESHOLD_KEY, next, actor.userId);
     await adminAuditRepository.record(trx, {
       action: "set-ai-cost-threshold",
+      actorUserId: actor.userId,
+      targetUserId: null,
+      detail: { from: before, to: next },
+    });
+  });
+  return next;
+}
+
+/** The configured rate, or the default when AI_USD_PER_EUR is malformed: a typo there must not take the spend pages down. */
+function safeUsdPerEur(): number {
+  try {
+    return readUsdPerEur();
+  } catch (error) {
+    console.error(
+      "[ai-spend] AI_USD_PER_EUR is not valid, using the default rate",
+      error instanceof Error ? error.message : error,
+    );
+    return DEFAULT_USD_PER_EUR;
+  }
+}
+
+/** The AI project's cap per student per attempt, in euros, until an admin sets another (PRD Decisions 8, US-22). */
+export const DEFAULT_AI_PROJECT_CAP_EUR = 1;
+/** What the field accepts: from 0,10 to 10,00 euros. */
+export const MIN_AI_PROJECT_CAP_EUR = 0.1;
+export const MAX_AI_PROJECT_CAP_EUR = 10;
+const PROJECT_CAP_KEY = "ai_project_cap_eur";
+/** The purpose (`AI_CALLS`) of the call the cap limits: the AI track's final project. */
+export const AI_PROJECT_PURPOSE = "ai_project" as const;
+
+/**
+ * The cap an admin set, in euros, or 1 euro when none is stored (or the stored value is outside the allowed range).
+ * The only reader of the setting: the final project (#235) and the opening screen (#230) both call it.
+ */
+export async function aiProjectCapEur(db: Db = getDb()): Promise<number> {
+  const stored = await settingsRepository.get(db, PROJECT_CAP_KEY);
+  return typeof stored === "number" && inProjectCapRange(stored) ? stored : DEFAULT_AI_PROJECT_CAP_EUR;
+}
+
+/** The same cap in dollars, the ledger's unit, at the configured rate (AI_USD_PER_EUR). */
+export async function aiProjectCapUsd(db: Db = getDb(), usdPerEur: number = readUsdPerEur()): Promise<number> {
+  return eurosToUsd(await aiProjectCapEur(db), usdPerEur);
+}
+
+const inProjectCapRange = (n: number) =>
+  Number.isFinite(n) && n >= MIN_AI_PROJECT_CAP_EUR && n <= MAX_AI_PROJECT_CAP_EUR;
+
+/** A plain amount in euros from 0,10 to 10,00, a comma or a point, two decimals at most, or null: what the field accepts. */
+export function cleanAiProjectCap(value: unknown): number | null {
+  if (typeof value === "string" && !/^\d+([.,]\d{1,2})?$/.test(value.trim())) return null;
+  const n = typeof value === "string" ? Number(value.trim().replace(",", ".")) : value;
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const cents = Math.round(n * 100) / 100;
+  return Math.abs(cents - n) < 1e-9 && inProjectCapRange(cents) ? cents : null;
+}
+
+/**
+ * Sets the AI project cap and records who changed it, the value before and the value after, in `admin_audit`. Admins
+ * only (permission aiSpend:configure). Returns the value saved.
+ */
+export async function setAiProjectCap(actor: AdminActor, value: unknown, db: Db = getDb()): Promise<number> {
+  if (!roleCan(actor.role, { aiSpend: ["read", "configure"] })) throw new NotAllowedError();
+  const next = cleanAiProjectCap(value);
+  if (next === null) throw new RangeError("the AI project cap must be from 0.10 to 10.00 euros");
+  await db.transaction(async (tx) => {
+    const trx = tx as unknown as Db;
+    const before = await aiProjectCapEur(trx);
+    await settingsRepository.set(trx, PROJECT_CAP_KEY, next, actor.userId);
+    await adminAuditRepository.record(trx, {
+      action: "set-ai-project-cap",
       actorUserId: actor.userId,
       targetUserId: null,
       detail: { from: before, to: next },

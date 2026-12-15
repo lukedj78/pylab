@@ -414,6 +414,16 @@
       "target": "target {limit} per user",
       "reached": "target {limit} reached"
     },
+    "projectCap": {
+      "eyebrow": "AI project cap",
+      "label": "Cap per student per attempt, in euros",
+      "save": "Save",
+      "invalid": "Enter an amount from 0.10 to 10.00 euros, with at most two decimals.",
+      "saved": "Cap saved.",
+      "failed": "The cap was not saved. Try again.",
+      "help": "The most one student's final project in Python for AI may spend on a real model in one attempt: {cap} (about {usd} at {rate} dollars to the euro). Until you set one, the cap is 1 euro.",
+      "month": "{name} this month: {calls, plural, one {# call} other {# calls}}, {cost} ({eur})"
+    },
     "columns": {
       "function": "Function",
       "model": "Model",
@@ -443,7 +453,8 @@
       "traceback_explain_escalated": "Error explanation (deeper)",
       "exercise_draft": "Exercise draft",
       "code_review": "Project review",
-      "code_review_final": "Final-project review"
+      "code_review_final": "Final-project review",
+      "ai_project": "AI project (Python for AI)"
     },
     "efforts": {
       "low": "low",

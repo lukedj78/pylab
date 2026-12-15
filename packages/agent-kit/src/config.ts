@@ -22,6 +22,8 @@ import { z } from "zod";
  *   AI_ANTHROPIC_MONTHLY_BUDGET_USD  estimated Anthropic spend per calendar month (UTC) after which calls go to the
  *                                 fallback. Unset: no cap in the app (the Console's spend limit still applies).
  *   AI_BUDGET_WARN_AT             share of the budget that logs a warning once a month (default 0.8)
+ *   AI_USD_PER_EUR               the one exchange rate between the ledger (US dollars) and the AI project's cap
+ *                                 (euros, an admin setting): dollars for one euro (default 1.15). Set it to the current rate.
  *   AI_PROVIDERS_ALLOWED          optional guard, comma-separated (e.g. production "anthropic,gateway"): any other
  *                                 provider is a configuration error, so a local endpoint never serves real users
  *
@@ -192,6 +194,24 @@ export function readBudgetConfig(env: Record<string, string | undefined> = proce
   const anthropicMonthlyUsd = parseNumber("AI_ANTHROPIC_MONTHLY_BUDGET_USD", env.AI_ANTHROPIC_MONTHLY_BUDGET_USD);
   const warnAt = parseNumber("AI_BUDGET_WARN_AT", env.AI_BUDGET_WARN_AT, { max: 1 }) ?? 0.8;
   return { ...(anthropicMonthlyUsd ? { anthropicMonthlyUsd } : {}), warnAt };
+}
+
+/** Dollars for one euro when AI_USD_PER_EUR is not set: the rate between the spend ledger and the AI project's cap. */
+export const DEFAULT_USD_PER_EUR = 1.15;
+
+/** AI_USD_PER_EUR (dollars for one euro), or the default. A value that is not a number above 0 is a configuration error. */
+export function readUsdPerEur(env: Record<string, string | undefined> = process.env): number {
+  return parseNumber("AI_USD_PER_EUR", env.AI_USD_PER_EUR) ?? DEFAULT_USD_PER_EUR;
+}
+
+/** An amount in euros as dollars at the given rate (dollars for one euro), rounded to a millionth of a dollar. */
+export function eurosToUsd(eur: number, usdPerEur: number = readUsdPerEur()): number {
+  return Math.round(eur * usdPerEur * 1_000_000) / 1_000_000;
+}
+
+/** An amount in dollars (the ledger's unit) as euros at the given rate (dollars for one euro), unrounded. */
+export function usdToEuros(usd: number, usdPerEur: number = readUsdPerEur()): number {
+  return usd / usdPerEur;
 }
 
 export function readModelConfig(env: Record<string, string | undefined> = process.env): ModelConfig {

@@ -135,16 +135,45 @@ test("the admin sets the AI cost target per active user, and an invalid value sh
   const field = page.getByLabel("Target per active user, in dollars per month");
   await expect(field).toBeVisible();
   await field.fill("0");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByTestId("spend-threshold-form").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Enter an amount above 0 and up to 1000 dollars.")).toBeVisible();
   await field.fill("2,5");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByTestId("spend-threshold-form").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Target saved.")).toBeVisible();
   await page.reload();
   await expect(field).toHaveValue("2.5");
 
   await page.goto("/it/app/admin/spend");
   await expect(page.getByLabel("Soglia per utente attivo, in dollari al mese")).toBeVisible();
+});
+
+test("the admin sets the AI project cap per attempt, out-of-range values are refused, and the function shows at zero", async ({
+  page,
+}) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/spend");
+  await expect(page.getByTestId("spend-ai-project")).toContainText("AI project (Python for AI) this month: 0 calls");
+  const field = page.getByLabel("Cap per student per attempt, in euros");
+  await expect(field).toBeVisible();
+  const save = page.getByTestId("spend-project-cap-form").getByRole("button", { name: "Save" });
+  for (const bad of ["0.05", "10.01", "abc"]) {
+    await field.fill(bad);
+    await save.click();
+    await expect(save).toBeEnabled();
+    await expect(page.getByText("Enter an amount from 0.10 to 10.00 euros, with at most two decimals.")).toBeVisible();
+  }
+  await field.fill("2,5");
+  await save.click();
+  await expect(page.getByText("Cap saved.")).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveValue("2.5");
+  await expect(page.getByTestId("spend-ai-project")).toContainText("€2.50");
+
+  await page.goto("/it/app/admin/spend");
+  await expect(page.getByLabel("Tetto per studente e per tentativo, in euro")).toBeVisible();
+  await expect(page.getByTestId("spend-ai-project")).toContainText(
+    "Progetto AI (Python per l'AI) questo mese: 0 chiamate",
+  );
 });
 
 test("an editor sees no AI cost target field and cannot open the AI spend page", async ({ browser }) => {
@@ -160,6 +189,7 @@ test("an editor sees no AI cost target field and cannot open the AI spend page",
   await page.goto("/en/app/admin/spend");
   await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
   await expect(page.getByTestId("spend-threshold")).toHaveCount(0);
+  await expect(page.getByTestId("spend-ai-project")).toHaveCount(0);
   await context.close();
 });
 

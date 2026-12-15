@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { RecordCard, RecordCards } from "../_components/record-cards";
+import { ProjectCapForm } from "./_components/project-cap-form";
 import { SpendChart } from "./_components/spend-chart";
 import { ThresholdForm } from "./_components/threshold-form";
 
@@ -49,6 +50,7 @@ export default async function AdminSpendPage({ params }: Props) {
       maximumFractionDigits: digits,
     }).format(usd);
   };
+  const euro = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   const number = new Intl.NumberFormat(locale);
   const longDay = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" });
@@ -72,6 +74,7 @@ export default async function AdminSpendPage({ params }: Props) {
   };
   // "Haiku · basso": the family of the model id and the effort the call's purpose runs at (AI_CALLS).
   const modelName = (row: { purpose: string | null; model: string }) => {
+    if (!row.model) return "—"; // a function that has not been called yet has no model
     const family = /(haiku|sonnet|opus|fable)/i.exec(row.model)?.[1];
     const name = family ? family.charAt(0).toUpperCase() + family.slice(1).toLowerCase() : row.model;
     return row.purpose && known(row.purpose, PURPOSES)
@@ -104,6 +107,32 @@ export default async function AdminSpendPage({ params }: Props) {
           <p className="m-0 text-caption text-muted-foreground">{t("threshold.help")}</p>
         </Card>
       )}
+
+      <Card className="mb-4 gap-2 p-5" data-testid="spend-ai-project">
+        <p className={eyebrow}>{t("projectCap.eyebrow")}</p>
+        {canConfigure ? (
+          <ProjectCapForm value={spend.projectCapEur} />
+        ) : (
+          <p className="m-0 text-heading-sm font-bold text-foreground" data-testid="spend-project-cap-value">
+            {euro.format(spend.projectCapEur)}
+          </p>
+        )}
+        <p className="m-0 text-caption text-muted-foreground">
+          {t("projectCap.help", {
+            cap: euro.format(spend.projectCapEur),
+            usd: money(spend.projectCapUsd),
+            rate: number.format(spend.usdPerEur),
+          })}
+        </p>
+        <p className="m-0 text-sm text-foreground" data-testid="spend-ai-project-month">
+          {t("projectCap.month", {
+            name: t("purposes.ai_project"),
+            calls: spend.project.calls,
+            cost: money(spend.project.usd),
+            eur: euro.format(spend.project.eur),
+          })}
+        </p>
+      </Card>
 
       {empty ? (
         <Card className="border-dashed" data-testid="spend-empty">

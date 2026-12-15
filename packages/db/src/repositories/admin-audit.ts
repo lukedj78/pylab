@@ -13,6 +13,7 @@ export type AdminAuditAction =
   | "invite-create"
   | "invite-revoke"
   | "set-ai-cost-threshold"
+  | "set-ai-project-cap"
   /** An admin resumed the assessment of a learner's final project (#166). */
   | "exam-reassess";
 

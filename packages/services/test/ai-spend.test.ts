@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import type { SpendEntry } from "@pylab/agent-kit";
+import { DEFAULT_USD_PER_EUR, eurosToUsd, readUsdPerEur, type SpendEntry, usdToEuros } from "@pylab/agent-kit";
 import type { Caller } from "@pylab/contracts";
 import { adminAuditRepository, aiUsageRepository, type Db, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
@@ -8,15 +8,20 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it, vi } from "vitest";
 import {
   aiCostThresholdUsd,
+  aiProjectCapEur,
+  aiProjectCapUsd,
   aiSpendDashboard,
   budgetState,
   cleanAiCostThreshold,
+  cleanAiProjectCap,
   createAiSpendService,
   createDatabaseSpendLedger,
   DEFAULT_AI_COST_THRESHOLD_USD,
+  DEFAULT_AI_PROJECT_CAP_EUR,
   NotAdminError,
   NotAllowedError,
   setAiCostThreshold,
+  setAiProjectCap,
 } from "../src/index.ts";
 
 const LUCA: Caller = { kind: "user", userId: "user-l", email: "Luca@Example.test", name: "Luca" };
@@ -187,6 +192,8 @@ describe("AI spend page", () => {
       ["chat", "claude-haiku-5-5", 5],
       ["generate", "claude-haiku-5-5", 3],
       ["chat", "g", 2],
+      // The AI project is always a row of its own (#236), at zero here.
+      ["chat", "", 0],
     ]);
     // Anthropic alone counts against the budget: 8 of 10.
     expect(page.budget).toMatchObject({ limitUsd: 10, anthropicUsd: 8, state: "warn" });
@@ -207,6 +214,7 @@ describe("AI spend page", () => {
         [null, 1, 4],
         ["traceback_explain", 1, 2],
         ["hint", 2, 2],
+        ["ai_project", 0, 0],
       ].sort(),
     );
     expect(page.activeUsers).toBe(2);
@@ -234,7 +242,12 @@ describe("AI spend page", () => {
     const page = await aiSpendDashboard({ role: "admin" }, deps);
     expect(page.activeUsers).toBe(2);
     expect(page.perActiveUserUsd).toBeCloseTo(2);
-    expect(page.functions.map((f) => f.purpose).sort()).toEqual(["chat_turn", "code_review_final", "hint"]);
+    expect(page.functions.map((f) => f.purpose).sort()).toEqual([
+      "ai_project",
+      "chat_turn",
+      "code_review_final",
+      "hint",
+    ]);
     // One call without a person (a row from before) brings the sessions back as the floor.
     await ledger.record(entry({ usd: 1 }));
     expect((await aiSpendDashboard({ role: "admin" }, deps)).activeUsers).toBe(3);
@@ -337,5 +350,120 @@ describe("AI cost threshold", () => {
     await setAiCostThreshold(ADMIN, "5", db);
     const after = await aiSpendDashboard({ role: "admin" }, { db, budget: { warnAt: 0.8 }, now });
     expect(after).toMatchObject({ thresholdUsd: 5, overThreshold: false });
+  });
+});
+
+describe("AI project cap", () => {
+  const ADMIN = { userId: "user-l", role: "admin" };
+  const noBudget = { warnAt: 0.8 };
+
+  it("is 1 euro until an admin sets one, and ignores a stored value outside the range", async () => {
+    const db = await database();
+    expect(DEFAULT_AI_PROJECT_CAP_EUR).toBe(1);
+    expect(await aiProjectCapEur(db)).toBe(1);
+    await db.insert(schema.user).values({ id: "user-l", name: "Luca", email: "l@a.test", emailVerified: true });
+    await setAiProjectCap(ADMIN, "2,5", db);
+    expect(await aiProjectCapEur(db)).toBe(2.5);
+    await db.update(schema.appSettings).set({ value: 99 });
+    expect(await aiProjectCapEur(db)).toBe(1);
+  });
+
+  it("accepts 0.10 to 10.00 euros with at most two decimals, a comma too, and nothing else", () => {
+    expect(cleanAiProjectCap("0,10")).toBe(0.1);
+    expect(cleanAiProjectCap(" 10.00 ")).toBe(10);
+    expect(cleanAiProjectCap("1")).toBe(1);
+    expect(cleanAiProjectCap(2.25)).toBe(2.25);
+    for (const bad of [
+      "",
+      "0",
+      "0.09",
+      "10.01",
+      "11",
+      "-1",
+      "abc",
+      "NaN",
+      "1,000",
+      "1e1",
+      "0x2",
+      "2.555",
+      null,
+      undefined,
+      2.555,
+      0.05,
+    ]) {
+      expect(cleanAiProjectCap(bad)).toBeNull();
+    }
+  });
+
+  it("saves the value and writes who changed it, the value before and the one after, to admin_audit", async () => {
+    const db = await database();
+    await db.insert(schema.user).values({ id: "user-l", name: "Luca", email: "l@a.test", emailVerified: true });
+    expect(await setAiProjectCap(ADMIN, "2", db)).toBe(2);
+    expect(await setAiProjectCap(ADMIN, "0.5", db)).toBe(0.5);
+    const audit = (await adminAuditRepository.recent(db)).filter((r) => r.action === "set-ai-project-cap");
+    expect(audit.map((r) => r.detail)).toEqual([
+      { from: 2, to: 0.5 },
+      { from: 1, to: 2 },
+    ]);
+    expect(audit[0]?.actor?.id).toBe("user-l");
+  });
+
+  it("refuses a value outside the range, keeping the old one and writing nothing", async () => {
+    const db = await database();
+    await expect(setAiProjectCap(ADMIN, "0.05", db)).rejects.toBeInstanceOf(RangeError);
+    await expect(setAiProjectCap(ADMIN, "10.5", db)).rejects.toBeInstanceOf(RangeError);
+    expect(await aiProjectCapEur(db)).toBe(1);
+    expect(await adminAuditRepository.recent(db)).toEqual([]);
+  });
+
+  it("refuses an editor, an author and a plain user", async () => {
+    const db = await database();
+    for (const role of ["editor", "author", "user", null]) {
+      await expect(setAiProjectCap({ userId: "x", role }, "2", db)).rejects.toBeInstanceOf(NotAllowedError);
+    }
+    expect(await aiProjectCapEur(db)).toBe(1);
+  });
+
+  it("converts at one documented rate: euros to the ledger's dollars and back", async () => {
+    expect(DEFAULT_USD_PER_EUR).toBe(1.15);
+    expect(readUsdPerEur({})).toBe(1.15);
+    expect(readUsdPerEur({ AI_USD_PER_EUR: "1.2" })).toBe(1.2);
+    expect(() => readUsdPerEur({ AI_USD_PER_EUR: "0" })).toThrow(/AI_USD_PER_EUR/);
+    expect(eurosToUsd(1, 1.2)).toBe(1.2);
+    expect(eurosToUsd(2.5, 1.15)).toBe(2.875);
+    expect(usdToEuros(1.15, 1.15)).toBeCloseTo(1, 10);
+    const db = await database();
+    expect(await aiProjectCapUsd(db, 1.2)).toBe(1.2);
+  });
+
+  it("shows the AI project as a function of its own on the dashboard, at zero too", async () => {
+    const db = await database();
+    const now = new Date("2026-12-10T12:00:00Z");
+    const record = (purpose: string | null, costUsd: number) =>
+      aiUsageRepository.record(db, {
+        at: now,
+        task: "chat",
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        inputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 1,
+        costUsd,
+        fallback: false,
+        purpose,
+        userRef: "ref-1",
+      });
+    await record("hint", 0.5);
+    const zero = await aiSpendDashboard({ role: "admin" }, { db, budget: noBudget, now, usdPerEur: 1.25 });
+    expect(zero).toMatchObject({ projectCapEur: 1, projectCapUsd: 1.25, usdPerEur: 1.25 });
+    expect(zero.project).toEqual({ calls: 0, usd: 0, eur: 0 });
+    expect(zero.functions.find((f) => f.purpose === "ai_project")).toMatchObject({ calls: 0, usd: 0 });
+
+    await record("ai_project", 0.25);
+    const used = await aiSpendDashboard({ role: "admin" }, { db, budget: noBudget, now, usdPerEur: 1.25 });
+    expect(used.project).toEqual({ calls: 1, usd: 0.25, eur: 0.2 });
+    expect(used.functions.filter((f) => f.purpose === "ai_project")).toHaveLength(1);
+    expect(used.functions.find((f) => f.purpose === "ai_project")).toMatchObject({ calls: 1, usd: 0.25 });
   });
 });
