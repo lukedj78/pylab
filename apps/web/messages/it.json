@@ -325,7 +325,8 @@
       "items": "Esercizi",
       "metrics": "Misure"
     },
-    "backToApp": "Torna all'app"
+    "backToApp": "Torna all'app",
+    "devTools": "Strumenti dev"
   },
   "AdminUsers": {
     "title": "Utenti",

@@ -1,7 +1,7 @@
 // Every piece of PyLab's interface on one page, to see the design system and how each component behaves: the tokens of
 // the theme, the kit's primitives with their variants and states, the code kit, PyLab's own components and the exam
-// card in each of its states, all on mock data (no database, no model call). Local `next dev` only: the dev layout
-// answers 404 on every build.
+// card in each of its states, all on mock data (no database, no model call). Open in a local `next dev`; on a build only
+// to an admin (the dev layout and lib/dev-only.ts).
 import type { ExamCard } from "@pylab/services";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -67,7 +67,7 @@ function ShowcaseSection({
 
 export default async function ShowcasePage({ params }: Props) {
   // The layout guards too, but layout and page render in parallel: this keeps a build from doing any of the work.
-  requireDevTools();
+  await requireDevTools();
   const { locale } = await params;
   setRequestLocale(locale);
   const theme = themeOf((await cookies()).get(THEME_COOKIE)?.value);
@@ -95,7 +95,7 @@ export default async function ShowcasePage({ params }: Props) {
           <div className="grid gap-2">
             <h1 className="m-0 text-heading-lg">Showcase</h1>
             <p className="m-0 max-w-2xl text-muted-foreground">
-              Token, componenti e stati di PyLab su dati finti: solo in sviluppo (next dev), 404 in produzione.
+              Token, componenti e stati di PyLab su dati finti: in next dev per tutti, in produzione solo per gli admin.
             </p>
           </div>
           <LinkButton href="/dev" variant="outline">

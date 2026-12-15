@@ -81,7 +81,7 @@ test.describe("the scaffold", () => {
     await expect(page.getByRole("button", { name: "Ricarica la pagina" })).toBeVisible();
   });
 
-  test("does not serve the developer pages in production", async ({ page }) => {
+  test("does not serve the developer pages to a visitor in production", async ({ page }) => {
     for (const path of ["/en/dev", "/it/dev/showcase", "/it/dev/emails"]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
