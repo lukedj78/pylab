@@ -13,6 +13,7 @@ import {
 } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
+  type Db,
   type ExamAttemptRow,
   ExamConflictError,
   type ExamResponseRow,
@@ -38,6 +39,7 @@ import { pathForBand, pathHasContent } from "@pylab/paths";
 import {
   type ExamReadiness,
   examReadiness,
+  examReady,
   missedObjectives,
   type TrainingSession,
   trainingPlan,
@@ -50,6 +52,7 @@ import {
   type CheckOptions,
   type ClientItem,
   clientItem,
+  getExamEvidence,
   PracticeError,
   type PracticeOptions,
   statusError,
@@ -400,7 +403,7 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   const intro = introOf(band, target, formOrThrow(band, 1), carried, rules);
   const lessons = await lessonProgressRepository.list(db, learner.userId);
   const records = lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
-  if (!examReadiness(path, records).ready) return { kind: "not_ready", band, intro };
+  if (!examReady(path, records)) return { kind: "not_ready", band, intro };
   if (!retake.open) {
     return { kind: "retake_closed", band, intro, opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing };
   }
@@ -409,19 +412,42 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
 
 /**
  * The exam card at the end of the path (D1) and on Today once the path is finished (C1), US-13. Its three states are
- * locked (with the readiness: objectives covered, modules finished), ready (or under way), and the date a new attempt
- * opens after a failed one. A band whose exam is not written yet, or already earned, says so.
+ * locked (with the readiness: objectives backed by verified results, modules finished), ready (or under way), and the
+ * date a new attempt opens after a failed one. A band whose exam is not written yet, or already earned, says so.
  */
 export type ExamCard =
   /** No path yet. */
   | { readonly kind: "none" }
   | { readonly kind: "locked"; readonly band: Band; readonly readiness: ExamReadiness }
-  | { readonly kind: "ready"; readonly band: Band; readonly retake: boolean }
+  | {
+      readonly kind: "ready";
+      readonly band: Band;
+      readonly retake: boolean;
+      /** The path's objectives backed by server-verified results, as on the locked card. */
+      readonly objectives: ExamReadiness["objectives"];
+    }
   | { readonly kind: "in_progress"; readonly band: Band }
   | { readonly kind: "retry"; readonly band: Band; readonly opensOn: Date; readonly sessionsMissing: number }
   | { readonly kind: "passed"; readonly band: Band; readonly earned: Band }
   /** Every module finished, but this band's exam is not written yet. */
   | { readonly kind: "soon"; readonly band: Band };
+
+/**
+ * How ready the learner is: the modules finished open the exam (#28), and only objectives whose evidence the server
+ * graded count (PRD Decisions 6, `getExamEvidence`): browser-graded checks and items whose solution was shown stay out.
+ */
+async function readinessOf(learner: Learner, path: LearningPath, options: ExamOptions & { db: Db }) {
+  const [lessons, evidence] = await Promise.all([
+    lessonProgressRepository.list(options.db, learner.userId),
+    getExamEvidence(learner, options),
+  ]);
+  const verified = new Set(evidence.flatMap((record) => (record.state === "evidenced" ? [record.objective.id] : [])));
+  return examReadiness(
+    path,
+    lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt })),
+    verified,
+  );
+}
 
 export async function getExamCard(learner: Learner, options: ExamOptions = {}): Promise<ExamCard> {
   const db = options.db ?? getDb();
@@ -429,20 +455,15 @@ export async function getExamCard(learner: Learner, options: ExamOptions = {}): 
   if (status.kind === "no_path") return { kind: "none" };
   if (status.kind === "passed") return { kind: "passed", band: status.band, earned: status.earned };
   if (status.kind === "in_progress") return { kind: "in_progress", band: status.band };
-  if (status.kind === "ready") return { kind: "ready", band: status.band, retake: status.retake };
   if (status.kind === "retake_closed") {
     return { kind: "retry", band: status.band, opensOn: status.opensOn, sessionsMissing: status.sessionsMissing };
   }
-  const [profile, lessons] = await Promise.all([
-    profileRepository.get(db, learner.userId),
-    lessonProgressRepository.list(db, learner.userId),
-  ]);
-  const path = profile?.currentPath;
+  const path = (await profileRepository.get(db, learner.userId))?.currentPath;
   if (!path) return { kind: "none" };
-  const readiness = examReadiness(
-    path,
-    lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt })),
-  );
+  const readiness = await readinessOf(learner, path, { ...options, db });
+  if (status.kind === "ready") {
+    return { kind: "ready", band: status.band, retake: status.retake, objectives: readiness.objectives };
+  }
   if (status.kind === "no_exam" && readiness.ready) return { kind: "soon", band: status.band };
   return { kind: "locked", band: status.band, readiness };
 }

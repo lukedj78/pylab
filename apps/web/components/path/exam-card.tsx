@@ -7,13 +7,15 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 
 /**
- * The exam at the end of the path (board D1, US-13): locked with how ready the learner is (objectives covered), open
- * once every module is finished, under way, or the date a new attempt opens after a miss. The rule is
- * @pylab/progress-policy's `examReadiness`; the retry date is @pylab/exam's.
+ * The exam at the end of the path (board D1, US-13): locked or open with how ready the learner is (the objectives
+ * backed by server-verified results, PRD Decisions 6), open once every module is finished, under way, or the date a new
+ * attempt opens after a miss. The rule is @pylab/progress-policy's `examReadiness`; the retry date is @pylab/exam's.
  */
 export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "none" }> }) {
   const t = await getTranslations("Path");
   const format = await getFormatter();
+  const objectives =
+    card.kind === "locked" ? card.readiness.objectives : card.kind === "ready" ? card.objectives : null;
   const ring =
     card.kind === "passed" ? "done" : card.kind === "ready" || card.kind === "in_progress" ? "current" : "upcoming";
   const detail =
@@ -41,14 +43,12 @@ export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "
             {detail}
           </span>
         </div>
-        {card.kind === "locked" ? (
+        {objectives ? (
           <span className="font-mono text-caption text-muted-foreground" data-testid="path-exam-readiness">
-            {t("examObjectives", {
-              covered: card.readiness.objectives.covered,
-              total: card.readiness.objectives.total,
-            })}
+            {t("examObjectives", objectives)}
           </span>
-        ) : card.kind === "ready" || card.kind === "in_progress" ? (
+        ) : null}
+        {card.kind === "ready" || card.kind === "in_progress" ? (
           <LinkButton href="/app/exam" variant="brand" data-testid="path-exam-open">
             {card.kind === "ready" ? t("examOpen") : t("examResume")}
           </LinkButton>

@@ -542,7 +542,7 @@
     "examRetry": "You can try again from {date}{sessions, plural, =0 {} one {, after one more practice session} other {, after # more practice sessions}}.",
     "examPassed": "Passed: you are now {band}.",
     "examSoon": "Every module is done: the {band} exam is being written.",
-    "examObjectives": "{covered}/{total} objectives",
+    "examObjectives": "{covered}/{total} objectives verified",
     "examResume": "Resume the exam",
     "examResult": "See the result",
     "examOpen": "Go to the exam",

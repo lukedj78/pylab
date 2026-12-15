@@ -62,37 +62,46 @@ export function nextStep(path: LearningPath, lessons: readonly LessonRecord[]): 
 
 /** How close the learner is to the level-up exam (US-13): the path's "can do" objectives and modules finished. */
 export interface ExamReadiness {
-  /** An objective is covered once every step of the path that teaches it is finished. */
+  /**
+   * The path's objectives backed by server-verified results (PRD Decisions 6): `covered` counts only those whose
+   * evidence is met by attempts the server graded (services `getExamEvidence`), never by a lesson step passed.
+   */
   readonly objectives: { readonly covered: number; readonly total: number };
   readonly modules: { readonly done: number; readonly total: number };
-  /** The exam opens: every module of the band finished (and so every objective covered). */
+  /** The exam opens: every module of the band finished. */
   readonly ready: boolean;
 }
 
-/**
- * Rule 4, exam readiness (US-13): computed from the objectives the finished steps cover, and open only when every
- * module of the band is finished, so nobody sits the exam too early. A path with no lessons yet is never ready.
- */
-export function examReadiness(path: LearningPath, lessons: readonly LessonRecord[]): ExamReadiness {
+function modulesOf(path: LearningPath, lessons: readonly LessonRecord[]) {
   const completed = new Set(lessons.filter((lesson) => lesson.completedAt).map((lesson) => lesson.lessonId));
   const map = pathMap(path, completed);
-  const objectives = new Map<string, boolean>();
-  for (const { steps } of map.modules) {
-    for (const { step, status } of steps) {
-      for (const id of step.objectives) objectives.set(id, (objectives.get(id) ?? true) && status === "done");
-    }
-  }
-  const modulesDone = map.modules.filter((entry) => entry.status === "done").length;
+  const done = map.modules.filter((entry) => entry.status === "done").length;
+  return { map, done, ready: map.modules.length > 0 && done === map.modules.length };
+}
+
+/**
+ * Rule 4, exam readiness (US-13): the exam opens only when every module of the band is finished, so nobody sits it
+ * too early. How ready the learner is reads only the objectives in `verified`, those whose evidence server-graded
+ * attempts meet (PRD Decisions 6): a step passed with a browser-graded check, a wrong closed answer or the solution
+ * shown finishes the lesson but backs no objective. A path with no lessons yet is never ready.
+ */
+export function examReadiness(
+  path: LearningPath,
+  lessons: readonly LessonRecord[],
+  verified: ReadonlySet<string>,
+): ExamReadiness {
+  const { map, done, ready } = modulesOf(path, lessons);
+  const objectives = new Set(map.modules.flatMap(({ steps }) => steps.flatMap(({ step }) => step.objectives)));
   return {
-    objectives: { covered: [...objectives.values()].filter(Boolean).length, total: objectives.size },
-    modules: { done: modulesDone, total: map.modules.length },
-    ready: map.modules.length > 0 && modulesDone === map.modules.length,
+    objectives: { covered: [...objectives].filter((id) => verified.has(id)).length, total: objectives.size },
+    modules: { done, total: map.modules.length },
+    ready,
   };
 }
 
 /** Rule 4 as a yes or no: the exam is open once every module of the band is finished. */
 export function examReady(path: LearningPath, lessons: readonly LessonRecord[]): boolean {
-  return examReadiness(path, lessons).ready;
+  return modulesOf(path, lessons).ready;
 }
 
 // ── Rule 2: the review mix ──────────────────────────────────────────────────────────────────────────────────────

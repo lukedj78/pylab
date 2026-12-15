@@ -542,7 +542,7 @@
     "examRetry": "Puoi riprovare dal {date}{sessions, plural, =0 {} one {, dopo un'altra sessione di pratica} other {, dopo altre # sessioni di pratica}}.",
     "examPassed": "Superato: ora sei {band}.",
     "examSoon": "Hai finito tutti i moduli: l'esame {band} è in scrittura.",
-    "examObjectives": "{covered}/{total} obiettivi",
+    "examObjectives": "{covered}/{total} obiettivi verificati",
     "examResume": "Riprendi l'esame",
     "examResult": "Vedi il risultato",
     "examOpen": "Vai all'esame",

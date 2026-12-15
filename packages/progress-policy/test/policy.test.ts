@@ -215,27 +215,26 @@ describe("longestStreakWeeks", () => {
   });
 });
 
-describe("exam readiness (US-13)", () => {
+describe("exam readiness (US-13, PRD Decisions 6)", () => {
   const steps = pathSteps("P1_P2");
   const objectivesOf = (ids: readonly string[]) =>
     new Set(ids.flatMap((id) => steps.find((step) => step.id === id)?.objectives ?? []));
+  const all = objectivesOf(steps.map((step) => step.id));
+  const none = new Set<string>();
 
-  it("at the start: nothing covered, the exam locked", () => {
-    const readiness = examReadiness("P1_P2", []);
+  it("at the start: nothing verified, the exam locked", () => {
+    const readiness = examReadiness("P1_P2", [], none);
     expect(readiness.ready).toBe(false);
-    expect(readiness.objectives.covered).toBe(0);
-    expect(readiness.objectives.total).toBe(objectivesOf(steps.map((step) => step.id)).size);
+    expect(readiness.objectives).toEqual({ covered: 0, total: all.size });
     expect(readiness.modules).toEqual({ done: 0, total: 3 });
   });
 
-  it("covers an objective only when every step that teaches it is finished", () => {
-    const first = steps[0];
-    if (!first) throw new Error("no steps");
-    const readiness = examReadiness("P1_P2", [done(first.id)]);
-    const coveredAlone = first.objectives.filter((id) =>
-      steps.every((step) => step === first || !step.objectives.includes(id)),
-    );
-    expect(readiness.objectives.covered).toBe(coveredAlone.length);
+  it("counts only the path's objectives backed by verified results", () => {
+    const [first, second] = all;
+    if (!first || !second) throw new Error("too few objectives");
+    // An objective of another band is evidence too, but not for this path's exam.
+    const readiness = examReadiness("P1_P2", [], new Set([first, second, "P2.FUN.1"]));
+    expect(readiness.objectives).toEqual({ covered: 2, total: all.size });
     expect(readiness.ready).toBe(false);
   });
 
@@ -244,29 +243,28 @@ describe("exam readiness (US-13)", () => {
     const readiness = examReadiness(
       "P1_P2",
       firstModule.map((step) => done(step.id)),
+      none,
     );
     expect(readiness.modules).toEqual({ done: 1, total: 3 });
     expect(readiness.ready).toBe(false);
   });
 
-  it("every module finished: every objective covered and the exam open", () => {
-    const readiness = examReadiness(
-      "P1_P2",
-      steps.map((step) => done(step.id)),
-    );
-    expect(readiness.ready).toBe(true);
-    expect(readiness.objectives.covered).toBe(readiness.objectives.total);
-    expect(readiness.modules).toEqual({ done: 3, total: 3 });
+  it("every module finished opens the exam, but backs no objective without verified results", () => {
+    const lessons = steps.map((step) => done(step.id));
+    const unverified = examReadiness("P1_P2", lessons, none);
+    expect(unverified.ready).toBe(true);
+    expect(examReady("P1_P2", lessons)).toBe(true);
+    expect(unverified.objectives).toEqual({ covered: 0, total: all.size });
+    expect(unverified.modules).toEqual({ done: 3, total: 3 });
+    expect(examReadiness("P1_P2", lessons, all).objectives).toEqual({ covered: all.size, total: all.size });
   });
 
-  it("an unfinished lesson covers nothing", () => {
-    const first = steps[0];
-    if (!first) throw new Error("no steps");
-    expect(examReadiness("P1_P2", [{ lessonId: first.id, step: 3, completedAt: null }]).objectives.covered).toBe(0);
+  it("verified results never open the exam before the modules are finished", () => {
+    expect(examReadiness("P1_P2", [], all)).toMatchObject({ ready: false, objectives: { covered: all.size } });
   });
 
   it("a path with no lessons yet is never ready", () => {
-    expect(examReadiness("P4_P5", [])).toEqual({
+    expect(examReadiness("P4_P5", [], none)).toEqual({
       objectives: { covered: 0, total: 0 },
       modules: { done: 0, total: 0 },
       ready: false,

@@ -94,7 +94,7 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await expect(current).toContainText(say(lang, "Path.todayTag"));
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
   await expect(page.getByTestId("path-exam-detail")).toHaveText("Opens when you have finished the 3 modules");
-  await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^\d+\/\d+ objectives$/);
+  await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^\d+\/\d+ objectives verified$/);
   await axe(page);
 
   // D2: Cancel changes nothing.
@@ -149,10 +149,12 @@ test("with every module done the exam card opens, on the Path page and on Today"
   await page.getByTestId("today-see-path").click();
   await page.waitForURL(/\/en\/app\/path$/);
 
-  // D1: every module done, every objective covered, the exam open.
+  // D1: every module done, the exam open. The lessons were finished without graded answers, so no objective is backed
+  // by server-verified results yet (PRD Decisions 6).
   await expect(page.locator("[data-testid=path-module][data-status=done]")).toHaveCount(3);
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "ready");
   await expect(page.getByTestId("path-exam-detail")).toHaveText(say(lang, "Path.examReady"));
+  await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^0\/\d+ objectives verified$/);
   // A done module opens again on its lessons.
   await page.getByTestId("path-module-toggle").first().click();
   await expect(page.getByTestId("path-step").first()).toBeVisible();

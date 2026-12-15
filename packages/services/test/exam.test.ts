@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { examForm, getExamItem, ITEMS } from "@pylab/curriculum";
+import { examForm, getExamItem, getItem, ITEMS } from "@pylab/curriculum";
 import {
+  codeSubmissionRepository,
   type Db,
   examRepository,
   itemAnswerRepository,
@@ -9,7 +10,7 @@ import {
   profileRepository,
   schema,
 } from "@pylab/db";
-import { pathSteps } from "@pylab/paths";
+import { lessonPages, pathSteps } from "@pylab/paths";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -132,7 +133,7 @@ describe("the exam card (D1, C1)", () => {
     expect(locked.readiness.objectives.covered).toBe(0);
     expect(locked.readiness.objectives.total).toBeGreaterThan(0);
     await readyLearner(db);
-    expect(await getExamCard(anna, { db })).toEqual({ kind: "ready", band: "P1", retake: false });
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P1", retake: false });
     const { attemptId } = await startExam(anna, { db, seed: 0 });
     expect(await getExamCard(anna, { db })).toEqual({ kind: "in_progress", band: "P1" });
     const form = examForm("P1", 1);
@@ -152,7 +153,7 @@ describe("the exam card (D1, C1)", () => {
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P2" });
     for (const step of pathSteps("P2_P3")) await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
     // The P2 exam is written (#145): the card opens it.
-    expect(await getExamCard(anna, { db })).toEqual({ kind: "ready", band: "P2", retake: false });
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P2", retake: false });
     await profileRepository.upsert(db, anna.userId, { earnedBand: "P3" });
     expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P2", earned: "P3" });
   });
@@ -165,6 +166,106 @@ describe("the exam card (D1, C1)", () => {
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P3" });
     await profileRepository.upsert(db, anna.userId, { earnedBand: "P3" });
     expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P3" });
+  });
+});
+
+describe("the exam card counts only server-verified results (PRD Decisions 6, #174)", () => {
+  type Finish = { closedRight: boolean; runner: "browser" | "server"; solutionShown: boolean };
+
+  /** Every item of every step of P1→P2 answered, then the step finished: how depends on `finish`. */
+  async function finishPath(db: Db, finish: Finish) {
+    await profileRepository.upsert(db, anna.userId, { overallBand: "P1", currentPath: "P1_P2" });
+    for (const step of pathSteps("P1_P2")) {
+      for (const page of lessonPages(step)) {
+        if (page.kind !== "item") continue;
+        const item = getItem(page.itemId);
+        if (!item) throw new Error(page.itemId);
+        if ("answer" in item) {
+          const choice = finish.closedRight ? item.answer : (item.answer + 1) % 4;
+          await itemAnswerRepository.record(db, anna.userId, {
+            itemId: item.id,
+            context: "practice",
+            choice,
+            correct: finish.closedRight,
+          });
+          continue;
+        }
+        if (finish.solutionShown) await lessonProgressRepository.markSolutionShown(db, anna.userId, step.id, item.id);
+        await codeSubmissionRepository.record(db, anna.userId, {
+          itemId: item.id,
+          context: "practice",
+          runner: finish.runner,
+          code: item.solution,
+          results: item.tests.map((test) => ({ name: test.name, passed: true })),
+        });
+      }
+      await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
+    }
+    const card = await getExamCard(anna, { db });
+    if (card.kind !== "ready") throw new Error(card.kind);
+    return card.objectives;
+  }
+
+  // Every P1 objective asks for a program or a fix solved with its tests, so without one server-graded solve none counts.
+  it("a path finished only with browser-graded checks opens the exam, but backs no objective", async () => {
+    const db = await database();
+    const objectives = await finishPath(db, { closedRight: true, runner: "browser", solutionShown: false });
+    expect(objectives.total).toBeGreaterThan(0);
+    expect(objectives.covered).toBe(0);
+  });
+
+  it("code solved only after the solution was shown backs no objective", async () => {
+    const db = await database();
+    const objectives = await finishPath(db, { closedRight: true, runner: "server", solutionShown: true });
+    expect(objectives.covered).toBe(0);
+  });
+
+  it("wrong closed answers keep objectives out even with every program solved on the server", async () => {
+    const db = await database();
+    const objectives = await finishPath(db, { closedRight: false, runner: "server", solutionShown: false });
+    expect(objectives.covered).toBeLessThan(objectives.total);
+  });
+
+  it("a path finished with server-verified answers shows every objective", async () => {
+    const db = await database();
+    const objectives = await finishPath(db, { closedRight: true, runner: "server", solutionShown: false });
+    expect(objectives.total).toBeGreaterThan(0);
+    expect(objectives.covered).toBe(objectives.total);
+  });
+
+  it("the locked card counts verified results before the modules are finished", async () => {
+    const db = await database();
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P1_P2" });
+    const [first] = pathSteps("P1_P2");
+    if (!first) throw new Error("no steps");
+    const before = await getExamCard(anna, { db });
+    if (before.kind !== "locked") throw new Error(before.kind);
+    expect(before.readiness.objectives.covered).toBe(0);
+    // Server-verified evidence for one objective, the lesson itself never finished.
+    const objective = first.objectives[0];
+    const items = ITEMS.filter((item) => item.objective === objective);
+    for (const item of items) {
+      if ("answer" in item) {
+        await itemAnswerRepository.record(db, anna.userId, {
+          itemId: item.id,
+          context: "practice",
+          choice: item.answer,
+          correct: true,
+        });
+      } else {
+        await codeSubmissionRepository.record(db, anna.userId, {
+          itemId: item.id,
+          context: "practice",
+          runner: "server",
+          code: item.solution,
+          results: item.tests.map((test) => ({ name: test.name, passed: true })),
+        });
+      }
+    }
+    const after = await getExamCard(anna, { db });
+    expect(after).toMatchObject({ kind: "locked", readiness: { ready: false, modules: { done: 0 } } });
+    if (after.kind !== "locked") throw new Error(after.kind);
+    expect(after.readiness.objectives.covered).toBe(1);
   });
 });
 
