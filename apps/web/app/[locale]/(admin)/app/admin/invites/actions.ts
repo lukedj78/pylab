@@ -49,7 +49,7 @@ export async function createInviteAction(_previous: CreateInviteState, formData:
   const locale = localeOf(formData);
   const actor = await requirePermission(locale, { invite: ["manage"] }, "/app/admin/invites");
   const email = String(formData.get("email") ?? "").trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", reason: "email" };
+  if (email && !cleanEmail(email)) return { status: "error", reason: "email" };
   try {
     const invite = await createInvite(actor, { email });
     revalidatePath(`/${locale}/app/admin/invites`);

@@ -74,6 +74,11 @@ describe("invites", () => {
     expect(cleanEmail("a@b")).toBeNull();
     expect(cleanEmail(42)).toBeNull();
   });
+
+  it("accepts plus-addressed emails", () => {
+    expect(cleanEmail("Luca+Tag@Gmail.com")).toBe("luca+tag@gmail.com");
+    expect(cleanEmail("learner+user@example.com")).toBe("learner+user@example.com");
+  });
 });
 
 describe("admin users", () => {
