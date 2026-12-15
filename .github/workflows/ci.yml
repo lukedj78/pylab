@@ -13,52 +13,71 @@ on:
       - "docs/**"
       - ".workflow/**"
       - "README.md"
+  # The full suite: once a night, and on request (`gh workflow run ci.yml --ref main`).
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
 
-# A newer push to a PR supersedes the older run. A run on main never cancels another, and a waiting one is not replaced
-# either: GitHub keeps one waiting run per concurrency group, so with a single group for main each merge cancelled the
-# waiting run of the merge before it while the runner was busy, and no commit of main got a verdict (deploys take the
-# newest commit whose suite passed, so they stood still). Each push gets its own group: every commit is verified in turn.
+# A newer push to a PR supersedes the older run. A push to main never cancels another one, and a waiting one is not
+# replaced either: GitHub keeps one waiting run per concurrency group, so each push gets its own group and every commit
+# gets its verdict. The full suite (night or on request) has one group of its own, and a newer one replaces an older one:
+# only the latest commit matters.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-main-{0}', github.sha) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || (github.event_name == 'push' && format('ci-main-{0}', github.sha)) || format('ci-full-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
 
 # Two tiers on the single self-hosted runner, so the queue stays short (one job name, `verify`, for both):
-#  - pull request: the fast checks only (lint, boundaries, typecheck, and the tests and mock eval of the packages the PR
-#    touches, plus whatever depends on them: turbo --affected);
-#  - push to main (a merge): the full suite (items eval, coverage, e2e). If main turns red it is fixed before anything
-#    else is merged.
+#  - pull request and push to main (a merge): the fast checks (lint, boundaries, mock eval, typecheck and unit tests of the
+#    packages the change touches and whatever depends on them: turbo --affected), the items eval when the curriculum or
+#    the sandbox changed, and the end-to-end tests of the areas the change touches (scripts/ci-scope.mjs: path to specs).
+#    A change to docs or to nothing the app runs gets no browser at all;
+#  - schedule (a night) and workflow_dispatch: the full suite (typecheck of all, items eval, coverage, every e2e test).
+#    The production deploy takes the newest commit that passed it (apps/web/scripts/promote-production.mjs).
 jobs:
   verify:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # The runner comes from the repository variable CI_RUNS_ON (a JSON label or list, e.g. ["self-hosted","mac"] for
     # Luca's Mac, whose minutes are free); without it the job runs on ubuntu-latest. As in Fluently and Kairos.
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      # The commits a change spans: the PR's base and head, or main's before and after for a push.
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # turbo --affected diffs against the PR's base commit
+          fetch-depth: 0 # turbo --affected and ci-scope diff against the base commit
+      # Self-hosted only (the Mac, where the minutes are free): the turbo cache lives outside the workspace, so the
+      # checkout's `git clean` does not wipe it and a package a change did not touch is a cache hit, not a rerun. The
+      # hashes cover sources, lockfile and env, so a hit is exact. One directory per trigger, so a PR run never writes
+      # what a run on main reads.
+      - run: echo "TURBO_CACHE_DIR=$HOME/.cache/pylab-turbo-${{ github.event_name }}" >> "$GITHUB_ENV"
+        if: runner.environment == 'self-hosted'
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --prefer-offline # the pnpm store on the Mac survives between runs
       - run: pnpm lint
       - run: python3 scripts/check_boundaries.py --self-test
       - run: node scripts/check-ui-kit.mjs --self-test
+      - run: node scripts/ci-scope.mjs --self-test
+      # What this change needs beyond the unit tests: `items` (true or false) and `e2e` (spec files, ALL or empty).
+      - id: scope
+        run: node scripts/ci-scope.mjs "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" >> "$GITHUB_OUTPUT"
+        if: env.FULL != 'true'
       - run: pnpm typecheck
-        if: github.event_name != 'pull_request'
-      # On a PR: typecheck and unit tests of the touched packages (and their dependents) only. The full suite waits for
-      # the merge to main.
-      - run: pnpm exec turbo typecheck test --affected
-        if: github.event_name == 'pull_request'
-        env:
-          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
-          TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
+        if: env.FULL == 'true'
+      # Typecheck and unit tests of the touched packages (and their dependents) only; the full suite waits for the night.
+      # --concurrency=50%: the Mac also runs Luca's own work; every task taking all the cores made the tests time out.
+      - run: pnpm exec turbo typecheck test --affected --concurrency=50%
+        if: env.FULL != 'true'
       # The agent on a mock OpenAI-compatible model (apps/web/evals): no default tools, no tool for a never action, and
       # a call to one runs nothing. No provider, no key, no network.
       - run: pnpm --filter @pylab/web eval
@@ -67,38 +86,46 @@ jobs:
       # no credentials). In CI on the fake curriculum: the real one is never in the repository (#210, docs/content.md).
       # Report per module in the job summary; a broken item fails the job with its id, never its text.
       - run: pnpm items:eval
-        if: github.event_name != 'pull_request'
+        if: env.FULL == 'true' || steps.scope.outputs.items == 'true'
       # Runs every package's tests once, measures coverage, writes the per-package table to the job summary and fails
       # if the level logic drops below its floor (vitest.config.ts).
       - run: pnpm test:coverage
-        if: github.event_name != 'pull_request'
+        if: env.FULL == 'true'
       - run: node scripts/coverage-summary.mjs
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && env.FULL == 'true' }}
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && env.FULL == 'true' }}
         with:
           name: coverage-report
           path: coverage/
           retention-days: 14
       # End-to-end in a real browser (apps/web/e2e, playwright.config.ts): a throwaway Postgres in memory, a mock model
-      # endpoint (e2e/mock-model.mjs) instead of a provider, no email provider. `e2e:coverage` builds the app with browser source maps, runs the tests with V8
-      # coverage on (server and browser) and writes apps/web/coverage/e2e. On Luca's Mac the browser stays installed.
+      # endpoint (e2e/mock-model.mjs) instead of a provider, no email provider. On Luca's Mac the browser stays installed.
       - run: pnpm --filter @pylab/web exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
-        if: github.event_name != 'pull_request'
+        if: env.FULL == 'true' || steps.scope.outputs.e2e != ''
+      # The full run: `e2e:coverage` builds the app with browser source maps, runs every test with V8 coverage on (server
+      # and browser) and writes apps/web/coverage/e2e.
       - run: pnpm --filter @pylab/web e2e:coverage
-        if: github.event_name != 'pull_request'
+        if: env.FULL == 'true'
+      # A change: the production build, then only the specs ci-scope picked (ALL when it cannot tell).
+      - run: pnpm --filter @pylab/web build
+        if: env.FULL != 'true' && steps.scope.outputs.e2e != ''
+        env:
+          E2E_COVERAGE: "0"
+      - run: pnpm --filter @pylab/web exec playwright test ${{ steps.scope.outputs.e2e != 'ALL' && steps.scope.outputs.e2e || '' }} --trace off
+        if: env.FULL != 'true' && steps.scope.outputs.e2e != ''
       # The unit tests' and the end-to-end tests' coverage together (scripts/coverage-merge.mjs): a line counts when
       # either ran it. The total goes to the job summary and fails the job under its floor.
       - run: node scripts/coverage-merge.mjs --min 92 --min-e2e 65 --json coverage/merged-summary.json
-        if: github.event_name != 'pull_request'
+        if: env.FULL == 'true'
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && env.FULL == 'true' }}
         with:
           name: e2e-coverage-report
           path: apps/web/coverage/e2e/
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: ${{ failure() && github.event_name != 'pull_request' }}
+        if: ${{ failure() }}
         with:
           name: playwright-report
           path: |

@@ -1,6 +1,7 @@
 // Production deploys in batches (hourly, run by Claude on Luca's Mac with the Vercel CLI already signed in there: no token
 // is stored on GitHub; VERCEL_CLI points at that CLI, VERCEL_ORG_ID and VERCEL_PROJECT_ID pick the project). Git pushes do not deploy (apps/web/vercel.json: deploymentEnabled false). This script takes the
-// newest commit on main whose full CI suite passed (the "CI" workflow on a push to main) and, when production does not
+// newest commit on main whose full CI suite passed (the "CI" workflow run by the nightly schedule or on request, never the
+// quick run of a merge: see .github/workflows/ci.yml) and, when production does not
 // have it yet, deploys it with the Vercel CLI (`vercel deploy --prod`, signed in on the Mac), then
 // moves the `production` branch there. That branch is only a marker of what is live: nothing builds from it. With DEPLOY_HEAD=true the script
 // takes main's newest commit instead, without waiting for the suite (a hotfix). The very first run, with no marker yet,
@@ -47,15 +48,24 @@ function isAncestor(a, b) {
   }
 }
 
-/** The head commit of the newest successful "CI" run on a push to main, or null. */
+/** The head commit of the newest of these successful "CI" runs ({ head_sha, created_at }), or null. */
+export function newestGreen(runs) {
+  const sorted = [...runs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return sorted[0]?.head_sha ?? null;
+}
+
+/** The full suite is the schedule's run and the one started by hand (workflow_dispatch). */
 async function newestGreenMain(repository, token) {
-  const url = `https://api.github.com/repos/${repository}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1`;
-  const response = await fetch(url, {
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-  });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} for the CI runs on main`);
-  const { workflow_runs: runs } = await response.json();
-  return runs[0]?.head_sha ?? null;
+  const runs = [];
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    const url = `https://api.github.com/repos/${repository}/actions/workflows/ci.yml/runs?branch=main&event=${event}&status=success&per_page=1`;
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status} for the CI runs on main`);
+    runs.push(...(await response.json()).workflow_runs);
+  }
+  return newestGreen(runs);
 }
 
 async function main() {

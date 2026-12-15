@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 // A plain .mjs script, run by the deploy workflow.
-const { decide } = await import("../scripts/promote-production.mjs");
+const { decide, newestGreen } = await import("../scripts/promote-production.mjs");
 
 /** main's history, oldest first: a ← b ← c. */
 const order = ["a", "b", "c"];
 const isAncestor = (x: string, y: string) =>
   order.includes(x) && order.includes(y) && order.indexOf(x) <= order.indexOf(y);
+
+describe("the full-suite run production follows", () => {
+  it("takes the newest of the night's and the on-request runs", () => {
+    expect(
+      newestGreen([
+        { head_sha: "a", created_at: "2026-12-15T01:00:00Z" },
+        { head_sha: "b", created_at: "2026-12-15T14:00:00Z" },
+      ]),
+    ).toBe("b");
+  });
+
+  it("has none before the first green full run", () => {
+    expect(newestGreen([])).toBeNull();
+  });
+});
 
 describe("the hourly production promotion", () => {
   it("does nothing until a commit on main has passed the full suite", () => {

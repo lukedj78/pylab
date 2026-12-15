@@ -160,15 +160,15 @@ l'accesso è con il codice via email. Verifica dell'invito: un indirizzo non inv
 
 ## 9. CI: due livelli sul runner unico
 
-La CI gira su un solo runner (il Mac di Luca), quindi i job si mettono in coda. Per tenere la coda corta il workflow `ci.yml` ha due livelli, con lo stesso job `verify`:
+La CI gira su un solo runner (il Mac di Luca), quindi i job si mettono in coda. Una suite completa dura circa 19 minuti, una PR 2: farla a ogni merge allungava la coda senza fine. Il workflow `ci.yml` ha quindi due livelli, con lo stesso job `verify`:
 
-- **Pull request** (veloce): lint, controllo dei confini, agente su modello finto, e `turbo typecheck test --affected`, cioè typecheck e test unitari solo dei pacchetti toccati dalla PR e di quelli che ne dipendono. Una nuova push alla PR annulla il run precedente.
-- **Push su `main`** (un merge): la suite completa, cioè typecheck di tutto, `items:eval` (le soluzioni di riferimento su Pyodide e sul server), coverage con soglie, e2e con coverage unita. I run su `main` non si annullano a vicenda, così un `main` rosso non viene nascosto dal merge successivo.
+- **Pull request e push su `main`** (veloce, 2-5 minuti): lint, controllo dei confini, agente su modello finto, `turbo typecheck test --affected` (typecheck e test unitari solo dei pacchetti toccati e di quelli che ne dipendono), `items:eval` se cambiano curriculum o sandbox, e gli e2e delle sole aree toccate. Quali sono lo decide `scripts/ci-scope.mjs` (file toccato → spec; documenti e test unitari: nessun browser; lockfile, config e helper degli e2e: tutti gli spec; nessuna regola: `smoke` e `a11y`). Una nuova push alla PR annulla il run precedente; i run su `main` non si annullano a vicenda.
+- **Suite completa** (una volta a notte, circa le 2, e a richiesta con `gh workflow run ci.yml --ref main`): typecheck di tutto, `items:eval`, coverage con soglie, tutti gli e2e con coverage unita. Un run nuovo annulla quello vecchio. **Il deploy in produzione segue questo run**: `promote-production.mjs` prende l'ultimo commit con la suite completa verde. Per un rilascio subito si lancia la suite a richiesta (circa 19 minuti); per un fix urgente c'è `DEPLOY_HEAD=true`.
 
-Soglie di coverage (righe), tutte su `main`:
+Soglie di coverage (righe), tutte nella suite completa:
 
 - unit, per pacchetto (`vitest.config.ts`): logica di livello 95 (branch 85), services 90/75, db 85/72, lib e agent di `apps/web` 70/70;
 - unit + e2e uniti (`scripts/coverage-merge.mjs --min 92`): totale almeno 92%, misurato a 94,1%;
 - e2e da soli (`--min-e2e 65`): almeno 65%, misurato a 68,2% (14 dicembre 2026). Si alzano quando i valori reali salgono, mai per far passare un calo.
 
-Regola: se `main` diventa rosso, si sistema subito, prima di unire altro. Per ridurre i run completi si raggruppano più PR e si unisce a ondate.
+Regola: se `main` diventa rosso (il giro veloce o la suite della notte), si sistema subito, prima di unire altro.
