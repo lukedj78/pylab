@@ -39,8 +39,9 @@ permissions:
 jobs:
   verify:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    # The runner comes from the repository variable CI_RUNS_ON (a JSON label or list, e.g. ["self-hosted","mac"] for
-    # Luca's Mac, whose minutes are free); without it the job runs on ubuntu-latest. As in Fluently and Kairos.
+    # The runner comes from the repository variable CI_RUNS_ON (a JSON label or list, e.g. ["self-hosted","mac"]);
+    # without it the job runs on ubuntu-latest, free on this public repository, and that is the default here. As in
+    # Fluently and Kairos.
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 45
     env:
