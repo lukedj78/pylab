@@ -263,7 +263,8 @@
       "role": "Cambia ruolo",
       "revoke": "Esci da tutti i dispositivi",
       "ban": "Sospendi",
-      "unban": "Riattiva"
+      "unban": "Riattiva",
+      "reassess": "Riprendi la valutazione dell'esame"
     },
     "dialogs": {
       "role": {
@@ -285,6 +286,11 @@
         "title": "Riattivare {email}?",
         "body": "Potrà entrare di nuovo.",
         "confirm": "Riattiva"
+      },
+      "reassess": {
+        "title": "Riprendere la valutazione dell'esame di {email}?",
+        "body": "Se la revisione del suo progetto finale è bloccata, viene chiesta di nuovo dal run che non è riuscito. L'azione viene registrata.",
+        "confirm": "Riprendi"
       }
     },
     "errors": {
@@ -293,7 +299,12 @@
       "CANNOT_BAN_STAFF": "Un admin o un editor non si può sospendere: cambia prima il ruolo.",
       "generic": "Non ha funzionato. Riprova."
     },
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "reassess": {
+      "resumed": "Ripresa: l'esito sarà sulla sua pagina dell'esame entro un paio di minuti.",
+      "none": "Questa persona non ha un esame in valutazione.",
+      "running": "La revisione è in corso proprio ora: riprova tra qualche minuto se non finisce."
+    }
   },
   "AdminInvites": {
     "title": "Inviti",
@@ -876,11 +887,17 @@
       },
       "2": {
         "title": "Scrivere codice",
-        "detail": "{items} esercizi con test nascosti · ne servono {needed}"
+        "detail": "{items} esercizi con test nascosti · ne servono {needed}",
+        "detailProject": "{items} esercizi con test nascosti · ne servono {needed}, più il progetto"
       },
       "3": {
         "title": "Debug",
         "detail": "{items} errori da correggere · ne servono {needed}"
+      },
+      "4": {
+        "title": "Progetto finale",
+        "tag": "P4–P5",
+        "detail": "Un programma più lungo da una consegna. Passa se supera i test nascosti e la revisione di leggibilità e struttura."
       }
     },
     "carried": "Le parti superate l'altra volta valgono ancora: ti chiediamo solo quelle mancanti.",
@@ -889,7 +906,8 @@
       "noHelp": "Niente tutor e niente incolla dall'esterno",
       "run": "Puoi eseguire il codice prima di consegnare",
       "final": "Ogni risposta è definitiva una volta confermata o consegnata",
-      "retake": "Se non passi, ripeti solo le parti mancanti dopo {days} giorni"
+      "retake": "Se non passi, ripeti solo le parti mancanti dopo {days} giorni",
+      "autosave": "Il codice si salva da solo: se ricarichi la pagina riprendi da dove eri"
     },
     "notReady": "L'esame si apre quando hai finito tutte le lezioni e i progetti del percorso.",
     "retakeClosed": "Il prossimo tentativo si apre il {date}{sessions, plural, =0 {} one {, dopo un'altra sessione di pratica} other {, dopo altre # sessioni di pratica}}.",
@@ -924,6 +942,17 @@
       "stale": "A questa domanda hai già risposto: ecco la prossima.",
       "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani."
     },
+    "projectTitle": "Il progetto finale",
+    "projectText": "Scrivere codice passa con {required} esercizi su {of} e il progetto. I test decidono se il programma è giusto; la revisione guarda solo nomi, funzioni, ripetizioni, errori gestiti e type hint, e ne chiede almeno {rubric} su {criteria}.",
+    "headerProject": "Esame {band} · Parte {part} di {parts} · Progetto finale",
+    "stepsLabel": "Le parti dell'esame",
+    "stepPart": "Parte {part}",
+    "stepProject": "Progetto",
+    "projectEyebrow": "Progetto finale · consegna",
+    "projectNote": "La struttura la scegli tu. I test nascosti controllano i risultati; la revisione guarda leggibilità e struttura.",
+    "submitProject": "Consegna il progetto",
+    "saved": "salvato",
+    "savedAgo": "salvato {seconds} s fa",
     "completedTitle": "Hai completato {band} · {name}",
     "completedText": "Hai superato l'esame del livello più alto: la scala è completa."
   },
@@ -954,8 +983,50 @@
     "retryOn": "Puoi riprovare dal {date}{sessions, plural, =0 {} one {, dopo un'altra sessione} other {, dopo altre # sessioni}}.",
     "retryOpen": "Puoi già riprovare: solo le parti mancate.",
     "goExam": "Vai all'esame",
+    "promotedLeadProject": "Hai superato tutte e quattro le parti, progetto compreso. Il nuovo percorso parte da Oggi.",
+    "promotedNextSoonProject": "Hai superato tutte e quattro le parti, progetto compreso. Il percorso {band} è in scrittura: Oggi te lo proporrà appena è pronto.",
+    "writePassed": "superato",
+    "writeToRepeat": "da ripetere",
+    "exercises": "Esercizi",
+    "projectTests": "Progetto: test nascosti",
+    "projectReview": "Progetto: revisione",
+    "reviewCount": "{met} su {total}",
+    "reviewNeeded": "{met} su {total} · ne servono {required}",
+    "reviewTitle": "Revisione del progetto",
+    "good": "Cosa va bene",
+    "improve": "Cosa migliorare",
+    "reviewFootnote": "Se il programma è giusto lo decidono i test. La revisione guarda solo leggibilità e struttura.",
+    "lineRef": "riga {line}",
+    "projectTestsLead": "Gli esercizi bastano, ma il progetto non passa tutti i test nascosti: al nuovo tentativo ripeti esercizi e progetto.",
+    "projectRubricLead": "Il progetto passa i test, ma la revisione chiede ancora un passo sulla struttura: al nuovo tentativo ripeti esercizi e progetto.",
     "completedTitle": "Hai completato {band} · {name}",
-    "completedLead": "Hai superato tutte le parti. Sopra questo non c'è un altro livello: hai percorso tutta la scala."
+    "completedLead": "Hai superato tutte le parti. Sopra questo non c'è un altro livello: hai percorso tutta la scala.",
+    "criteria": {
+      "clear_names": "Nomi chiari",
+      "single_purpose_functions": "Funzioni con un compito solo",
+      "no_repetition": "Niente codice ripetuto",
+      "targeted_exceptions": "Errori gestiti con eccezioni mirate",
+      "public_type_hints": "Type hint sulle funzioni pubbliche"
+    }
+  },
+  "ExamAssessment": {
+    "header": "Esame {band} · Consegnato",
+    "eyebrow": "Esame {band} · Progetto finale",
+    "runningTitle": "Valutazione in corso",
+    "runningLead": "Eseguiamo i test nascosti, poi la revisione di leggibilità e struttura. Di solito ci vuole meno di un minuto.",
+    "unansweredTitle": "La revisione non risponde",
+    "unansweredLead": "Il progetto e i test sono salvati. Riproviamo da soli tra {seconds, plural, one {# secondo} other {# secondi}} e l'esito arriva appena la revisione risponde: non ne inventiamo uno nel frattempo.",
+    "stuckTitle": "La revisione ha bisogno di una persona",
+    "stuckLead": "Il progetto e i test sono salvati. La revisione automatica non è riuscita a decidere: la riprende una persona e l'esito arriva qui e su Oggi. Non ne inventiamo uno nel frattempo.",
+    "handedIn": "Codice consegnato",
+    "tests": "Test nascosti",
+    "testsCount": "{passed} su {total}",
+    "review": "Revisione di leggibilità e struttura",
+    "inProgress": "in corso",
+    "noAnswer": "non risponde",
+    "waiting": "in attesa di una persona",
+    "retryNow": "Riprova ora",
+    "canClose": "Puoi anche chiudere: l'esito ti aspetta su Oggi."
   },
   "Milestones": {
     "toast": {

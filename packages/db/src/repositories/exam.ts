@@ -1,5 +1,5 @@
 import type { Band } from "@pylab/contracts";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { type Db, withUser } from "../client.ts";
 import {
   type ExamSkill,
@@ -170,7 +170,13 @@ export const examRepository = {
     withUser(db, userId, async (tx) => {
       const [row] = await tx
         .update(examAttempts)
-        .set({ finishedAt: at, promoted: grade.promoted, passedNow: [...grade.passedNow], verdict: grade.verdict })
+        .set({
+          finishedAt: at,
+          promoted: grade.promoted,
+          passedNow: [...grade.passedNow],
+          verdict: grade.verdict,
+          assessingUntil: null,
+        })
         .where(and(eq(examAttempts.userId, userId), eq(examAttempts.id, attemptId), isNull(examAttempts.finishedAt)))
         .returning();
       return row ?? null;
@@ -206,5 +212,81 @@ export const examRepository = {
         .onConflictDoNothing()
         .returning();
       return row ?? null;
+    }),
+
+  /**
+   * Takes the lease of the learner's open attempt for a grading that asks the assessor (#166): only when no other
+   * grading holds it (null, or past `now`). Returns the lease's end, the token to renew and release it, or null.
+   */
+  claimAssessment: (db: Db, userId: string, attemptId: string, until: Date, now: Date) =>
+    withUser(db, userId, async (tx) => {
+      const [row] = await tx
+        .update(examAttempts)
+        .set({ assessingUntil: until })
+        .where(
+          and(
+            eq(examAttempts.userId, userId),
+            eq(examAttempts.id, attemptId),
+            isNull(examAttempts.finishedAt),
+            or(isNull(examAttempts.assessingUntil), lt(examAttempts.assessingUntil, now)),
+          ),
+        )
+        .returning({ until: examAttempts.assessingUntil });
+      return row?.until ?? null;
+    }),
+
+  /** Moves the lease's end, if this grading still holds it (`held`, as claimed or last renewed). */
+  renewAssessment: (db: Db, userId: string, attemptId: string, held: Date, until: Date) =>
+    withUser(db, userId, async (tx) => {
+      const [row] = await tx
+        .update(examAttempts)
+        .set({ assessingUntil: until })
+        .where(
+          and(
+            eq(examAttempts.userId, userId),
+            eq(examAttempts.id, attemptId),
+            isNull(examAttempts.finishedAt),
+            eq(examAttempts.assessingUntil, held),
+          ),
+        )
+        .returning({ until: examAttempts.assessingUntil });
+      return row?.until ?? null;
+    }),
+
+  /** Gives the lease back, if this grading still holds it. */
+  releaseAssessment: (db: Db, userId: string, attemptId: string, held: Date) =>
+    withUser(db, userId, async (tx) => {
+      await tx
+        .update(examAttempts)
+        .set({ assessingUntil: null })
+        .where(
+          and(eq(examAttempts.userId, userId), eq(examAttempts.id, attemptId), eq(examAttempts.assessingUntil, held)),
+        );
+    }),
+
+  /**
+   * An admin's way out for a rubric run refused twice (#166): removes that run's refused tries of the learner's open
+   * attempt, so the run is asked again with two fresh tries. Runs that held are never touched. Returns what was
+   * removed, for the admin record.
+   */
+  resetRubricRun: (db: Db, userId: string, attemptId: string, run: number) =>
+    withUser(db, userId, async (tx) => {
+      const [attempt] = await tx
+        .select({ id: examAttempts.id })
+        .from(examAttempts)
+        .where(and(eq(examAttempts.userId, userId), eq(examAttempts.id, attemptId), isNull(examAttempts.finishedAt)))
+        .limit(1);
+      if (!attempt) return [];
+      return tx
+        .delete(examRubricRuns)
+        .where(
+          and(
+            eq(examRubricRuns.userId, userId),
+            eq(examRubricRuns.attemptId, attemptId),
+            eq(examRubricRuns.run, run),
+            eq(examRubricRuns.outcome, "invalid"),
+          ),
+        )
+        .returning();
     }),
 };

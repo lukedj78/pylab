@@ -132,7 +132,7 @@ describe("review_final_project (#164)", () => {
     );
   });
 
-  it("stops, still assessing, when the assessor fails or a run is stuck; says none when nothing waits", async () => {
+  it("stops, still assessing, when the assessor fails, a run is stuck or another grading asks; says none when nothing waits", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     services.nextRubricAsk.mockResolvedValueOnce(ask(1));
     const failed = workflow(true, [{ status: "failed", error: { message: "overloaded" } }]);
@@ -149,6 +149,11 @@ describe("review_final_project (#164)", () => {
     expect(await run(reviewFinalProject)({ attemptId, lang: "en" }, workflow(true, []).ctx)).toEqual({
       status: "assessing",
     });
+    // Another grading holds the attempt (the one the hand-in started, #166): nothing is asked here.
+    services.nextRubricAsk.mockResolvedValueOnce({ kind: "busy" });
+    const busy = workflow(true, []);
+    expect(await run(reviewFinalProject)({ attemptId, lang: "en" }, busy.ctx)).toEqual({ status: "assessing" });
+    expect(busy.sent).toEqual([]);
     services.nextRubricAsk.mockResolvedValueOnce({ kind: "none" });
     expect(await run(reviewFinalProject)({ attemptId, lang: "en" }, workflow(true, []).ctx)).toEqual({
       status: "none",

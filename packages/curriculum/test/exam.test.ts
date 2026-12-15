@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   type Band,
   type Construct,
+  EXAM_FIXTURE_FORMS,
+  EXAM_FIXTURE_PROJECT,
   EXAM_FORMS,
   EXAM_ITEMS,
   EXAM_PARTS,
@@ -109,9 +111,13 @@ describe("the exam bank", () => {
     }
   });
 
-  it("splits the exam in three parts that cover the four skills once", () => {
-    expect(EXAM_PARTS.map((part) => part.part)).toEqual([1, 2, 3]);
-    expect(EXAM_PARTS.flatMap((part) => part.skills).sort()).toEqual([...skillSchema.options].sort());
+  it("splits the exam in three parts that cover the four skills once, then the final project of writing code", () => {
+    expect(EXAM_PARTS.map((part) => part.part)).toEqual([1, 2, 3, 4]);
+    const items = EXAM_PARTS.filter((part) => !part.project);
+    expect(items.flatMap((part) => part.skills).sort()).toEqual([...skillSchema.options].sort());
+    expect(EXAM_PARTS.filter((part) => part.project)).toEqual([
+      { part: 4, skills: ["write_code"], minutes: 40, project: true },
+    ]);
   });
 
   it("writes every prompt and a short title in both languages and gives closed items four options", () => {
@@ -240,5 +246,33 @@ describe("exam exercises need what they require", () => {
         expect(item.requires.every((construct) => starter.includes(construct))).toBe(false);
       }
     });
+  });
+});
+
+describe("the stand-in P4 exam of the e2e tests (#166)", () => {
+  it("is outside the bank and the written exams", () => {
+    expect(getExamItem(EXAM_FIXTURE_PROJECT.id)).toBeUndefined();
+    expect(EXAM_FORMS.P4).toBeUndefined();
+    expect(itemIdSchema.safeParse(EXAM_FIXTURE_PROJECT.id).success).toBe(true);
+  });
+
+  it("asks existing items in parts 1–3 and its own project, with the P4 shape", () => {
+    const [form] = EXAM_FIXTURE_FORMS;
+    expect(form?.band).toBe("P4");
+    expect(form?.project).toBe(EXAM_FIXTURE_PROJECT.id);
+    expect(form?.items.write_code).toHaveLength(3);
+    expect(form?.items.debug).toHaveLength(2);
+    for (const skill of skillSchema.options) {
+      for (const id of form?.items[skill] ?? [])
+        expect(ITEM_KIND_SKILL[getExamItem(id)?.kind ?? "fix_bug"], id).toBe(skill);
+    }
+  });
+
+  it("has a project whose solution passes every test and whose starter fails one", () => {
+    const project = EXAM_FIXTURE_PROJECT;
+    expect(failures(project.solution, project.tests)).toEqual([]);
+    expect(failures(project.starter, project.tests).length).toBeGreaterThan(0);
+    expect(project.tests.filter((test) => test.hidden).length).toBeGreaterThan(0);
+    expect(project.tests[0]?.hidden).toBeUndefined();
   });
 });

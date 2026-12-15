@@ -2,6 +2,7 @@ import { getExamStatus } from "@pylab/services";
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { ExamStartActions } from "@/components/exam/start-actions";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Link, redirect } from "@/i18n/navigation";
 import { requireLearner } from "@/lib/session";
@@ -18,6 +19,8 @@ const eyebrowClass = "m-0 font-mono text-caption uppercase tracking-[0.18em] tex
 /**
  * The level exam's introduction (board E1, `/app/exam`): its parts with their time and what each needs, the fixed
  * rules (no tutor, no paste, run before handing in, retake only the missing parts), and Start once the exam is open.
+ * In P4–P5 the fourth part is the final project, with how it is judged (#166). An attempt whose project is being
+ * assessed goes to the assessment (E2).
  */
 export default async function ExamPage({ params }: Props) {
   const { locale } = await params;
@@ -25,6 +28,7 @@ export default async function ExamPage({ params }: Props) {
   const learner = await requireLearner("/app/exam");
   const status = await getExamStatus(learner, { locale });
   if (status.kind === "no_path") return redirect({ href: "/app", locale: await getLocale() });
+  if (status.kind === "assessing") return redirect({ href: "/app/exam/run", locale: await getLocale() });
   const t = await getTranslations("Exam");
   const tBands = await getTranslations("PlacementResult.bands");
   const format = await getFormatter();
@@ -82,12 +86,21 @@ export default async function ExamPage({ params }: Props) {
                 {index + 1}
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-label">{t(`parts.${part.part}.title`)}</span>
+                <span className="flex flex-wrap items-center gap-2 font-label">
+                  {t(`parts.${part.part}.title`)}
+                  {part.part === 4 ? (
+                    <Badge variant="secondary" shape="square" className="font-mono">
+                      {t("parts.4.tag")}
+                    </Badge>
+                  ) : null}
+                </span>
                 <span className="text-sm text-muted-foreground">
-                  {t(`parts.${part.part}.detail`, {
-                    items: part.items,
-                    needed: part.part === 1 ? Math.round(part.needed * 100) : part.needed,
-                  })}
+                  {part.part === 4
+                    ? t("parts.4.detail")
+                    : t(part.part === 2 && intro.project ? "parts.2.detailProject" : `parts.${part.part}.detail`, {
+                        items: part.items,
+                        needed: part.part === 1 ? Math.round(part.needed * 100) : part.needed,
+                      })}
                 </span>
               </div>
               <span className="font-mono text-sm text-muted-foreground">{t("minutes", { minutes: part.minutes })}</span>
@@ -102,12 +115,26 @@ export default async function ExamPage({ params }: Props) {
         </p>
       ) : null}
 
+      {intro.project ? (
+        <Card size="sm" className="gap-2 bg-selected" data-testid="exam-intro-project">
+          <h2 className={eyebrowClass}>{t("projectTitle")}</h2>
+          <p className="m-0 text-sm">
+            {t("projectText", {
+              required: intro.project.exercises.required,
+              of: intro.project.exercises.of,
+              rubric: intro.project.rubric.required,
+              criteria: intro.project.rubric.criteria,
+            })}
+          </p>
+        </Card>
+      ) : null}
+
       <Card size="sm" className="gap-2">
         <h2 className={eyebrowClass}>{t("rulesTitle")}</h2>
         <ul className="m-0 flex flex-col gap-1.5 ps-5">
           <li>{t("rules.noHelp")}</li>
           <li>{t("rules.run")}</li>
-          <li>{t("rules.final")}</li>
+          <li>{intro.project ? t("rules.autosave") : t("rules.final")}</li>
           <li>{t("rules.retake", { days: intro.retakeAfterDays })}</li>
         </ul>
       </Card>

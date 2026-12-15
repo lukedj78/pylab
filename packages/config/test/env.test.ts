@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  examFixturesOn,
   readAccessMode,
   readAdminEnv,
   readAuthEnv,
@@ -98,5 +99,14 @@ describe("readSandboxEnv", () => {
 
   it("refuses limits outside the sandbox's own caps", () => {
     expect(() => readSandboxEnv({ SANDBOX_TIMEOUT_MS: "60000" })).toThrow();
+  });
+});
+
+describe("examFixturesOn", () => {
+  it("is on only with EXAM_FIXTURES_E2E=1 and never on Vercel", () => {
+    expect(examFixturesOn({})).toBe(false);
+    expect(examFixturesOn({ EXAM_FIXTURES_E2E: "0" })).toBe(false);
+    expect(examFixturesOn({ EXAM_FIXTURES_E2E: "1" })).toBe(true);
+    expect(examFixturesOn({ EXAM_FIXTURES_E2E: "1", VERCEL: "1" })).toBe(false);
   });
 });

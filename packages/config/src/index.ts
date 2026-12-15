@@ -7,6 +7,7 @@ export {
   billingEnvSchema,
   type Env,
   envSchema,
+  examFixturesOn,
   localSandboxInProduction,
   type PaymentsProvider,
   paymentsEnvSchema,

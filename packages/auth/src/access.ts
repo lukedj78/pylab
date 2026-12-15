@@ -5,7 +5,8 @@ import { createAccessControl } from "better-auth/plugins/access";
  * that PyLab uses (list people, change a role, ban, see the app as someone for support, close their sessions); the
  * plugin's other actions (create, update, delete a person, set a password, impersonate an admin) are in no role, so its
  * endpoints answer 403 to everyone, and createAuth turns them away before that. `itemBank` is the item bank (read it; `author`: write items and run their reference solution against the tests in the
- * test console), `aiSpend` the AI spend page; `invite` is the list of addresses and the invites that open sign-up.
+ * test console), `aiSpend` the AI spend page; `invite` is the list of addresses and the invites that open sign-up; `exam`
+ * `reassess` resumes the assessment of a learner's final project whose rubric is stuck (#166).
  */
 export const statements = {
   user: ["list", "get", "set-role", "ban", "impersonate"],
@@ -13,6 +14,7 @@ export const statements = {
   itemBank: ["read", "author"],
   aiSpend: ["read"],
   invite: ["manage"],
+  exam: ["reassess"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -31,6 +33,7 @@ export const roles = {
     itemBank: ["read", "author"],
     aiSpend: ["read"],
     invite: ["manage"],
+    exam: ["reassess"],
   }),
 };
 

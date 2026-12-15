@@ -56,7 +56,8 @@ export function ExamRun({ view, lang }: { view: ItemView; lang: Lang }) {
     }
     if (result.ok) {
       if (answer.kind === "code") forgetDraft(view.attemptId, view.item.id);
-      if (result.done) router.replace("/app/exam/result");
+      // The last answer of a P4–P5 exam may leave the project being assessed (#166): the run page shows it.
+      if (result.done && !result.assessing) router.replace("/app/exam/result");
       else router.replace("/app/exam/run");
       router.refresh();
       return;
@@ -78,7 +79,7 @@ export function ExamRun({ view, lang }: { view: ItemView; lang: Lang }) {
             <PylabMark />
           </span>
           <p className="m-0 min-w-0 flex-1 truncate font-label text-sm" data-testid="exam-part">
-            {t("header", { band: view.band, part: view.partIndex, parts: view.parts })}
+            {t(view.project ? "headerProject" : "header", { band: view.band, part: view.partIndex, parts: view.parts })}
           </p>
           <Timer endsAt={view.endsAt} />
         </div>
@@ -224,6 +225,10 @@ function ClosedQuestion({
 /**
  * Parts 2 and 3: an exercise or a bug. The tabs move between the exercises not handed in yet; Run tries the code in
  * the browser on the example as often as they like; Hand in is final, run on the server against every test.
+ *
+ * Part 4 in P4–P5, the final project (board E2 "Final project", #166): the parts done above it instead of the tabs,
+ * the brief in a few headed paragraphs, a larger editor that says when it last saved, and "Hand in the project", after
+ * which the hidden tests and the review run on the server.
  */
 function CodeQuestion({
   view,
@@ -249,8 +254,11 @@ function CodeQuestion({
   const [running, setRunning] = useState(false);
   const [runFailed, setRunFailed] = useState(false);
   const [pasteRefused, setPasteRefused] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const now = useNow(view.project ? 5_000 : null);
   const example = item.tests[0];
   const label = view.part === 3 ? "bug" : "exercise";
+  const savedSeconds = savedAt === null || now === null ? null : Math.max(0, Math.round((now - savedAt) / 1000));
 
   useEffect(() => {
     try {
@@ -265,6 +273,7 @@ function CodeQuestion({
     setCode(value);
     try {
       window.localStorage.setItem(draftKey(view.attemptId, item.id), value);
+      setSavedAt(Date.now());
     } catch {
       // Storage full or off: the code stays in the editor.
     }
@@ -283,61 +292,86 @@ function CodeQuestion({
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-(--page-gutter) py-8 max-md:py-6">
-      <nav aria-label={t("exercises")}>
-        <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {view.items.map((entry, index) => {
-            const current = entry.id === item.id;
-            const name = t(`tab.${label}`, { number: index + 1 });
-            const className = cn(
-              "inline-flex items-center gap-1 rounded-(--radius-sm) px-3 py-1.5 font-label text-sm no-underline",
-              current ? "bg-selected text-(--link)" : "text-muted-foreground",
-              entry.done && "bg-page",
-            );
-            return (
-              <li key={entry.id}>
-                {entry.done ? (
-                  <span className={className} data-testid="exam-tab-done">
-                    {name}
-                    <span aria-hidden>✓</span>
-                    <span className="sr-only">{t("handedIn")}</span>
-                  </span>
-                ) : current ? (
-                  <span className={className} aria-current="step">
-                    {name}
-                  </span>
-                ) : (
-                  <Link
-                    href={{ pathname: "/app/exam/run", query: { item: entry.id } }}
-                    className={cn(className, "hover:text-foreground")}
-                    data-testid="exam-tab"
-                  >
-                    {name}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+    <main
+      className={cn(
+        "mx-auto flex w-full flex-col gap-6 px-(--page-gutter) py-8 max-md:py-6",
+        view.project ? "max-w-[1240px]" : "max-w-[1100px]",
+      )}
+    >
+      {view.project ? (
+        <PartSteps view={view} />
+      ) : (
+        <nav aria-label={t("exercises")}>
+          <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {view.items.map((entry, index) => {
+              const current = entry.id === item.id;
+              const name = t(`tab.${label}`, { number: index + 1 });
+              const className = cn(
+                "inline-flex items-center gap-1 rounded-(--radius-sm) px-3 py-1.5 font-label text-sm no-underline",
+                current ? "bg-selected text-(--link)" : "text-muted-foreground",
+                entry.done && "bg-page",
+              );
+              return (
+                <li key={entry.id}>
+                  {entry.done ? (
+                    <span className={className} data-testid="exam-tab-done">
+                      {name}
+                      <span aria-hidden>✓</span>
+                      <span className="sr-only">{t("handedIn")}</span>
+                    </span>
+                  ) : current ? (
+                    <span className={className} aria-current="step">
+                      {name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={{ pathname: "/app/exam/run", query: { item: entry.id } }}
+                      className={cn(className, "hover:text-foreground")}
+                      data-testid="exam-tab"
+                    >
+                      {name}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
 
-      <div className="grid gap-8 max-md:gap-5 md:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-4">
-          <h1 className="m-0 font-heading text-heading">{item.title[lang]}</h1>
-          <p className="m-0 text-body">{item.prompt[lang]}</p>
-          {example ? (
-            <div className="flex flex-col gap-1 rounded-(--radius-surface) bg-page p-4 font-mono text-sm">
-              <p className="m-0 font-sans text-caption text-muted-foreground">{t("example")}</p>
-              {example.stdin ? (
-                <span className="text-muted-foreground">
-                  {tLesson("input")}: {example.stdin.replace(/\n$/, "").split("\n").join(" ⏎ ")}
-                </span>
-              ) : null}
-              <span className="whitespace-pre-wrap">→ {example.stdout}</span>
-            </div>
-          ) : null}
-          <p className="m-0 text-caption text-muted-foreground">{t("hiddenTests")}</p>
-        </section>
+      <div
+        className={cn(
+          "grid gap-8 max-md:gap-5",
+          view.project
+            ? "md:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"
+            : "md:grid-cols-[minmax(0,400px)_minmax(0,1fr)]",
+        )}
+      >
+        {view.project ? (
+          <section className="flex min-w-0 flex-col gap-4" data-testid="exam-project-brief">
+            <p className={eyebrowClass}>{t("projectEyebrow")}</p>
+            <h1 className="m-0 font-heading text-heading">{item.title[lang]}</h1>
+            <Brief text={item.prompt[lang]} />
+            <p className="m-0 text-caption text-muted-foreground">{t("projectNote")}</p>
+          </section>
+        ) : (
+          <section className="flex min-w-0 flex-col gap-4">
+            <h1 className="m-0 font-heading text-heading">{item.title[lang]}</h1>
+            <p className="m-0 text-body">{item.prompt[lang]}</p>
+            {example ? (
+              <div className="flex flex-col gap-1 rounded-(--radius-surface) bg-page p-4 font-mono text-sm">
+                <p className="m-0 font-sans text-caption text-muted-foreground">{t("example")}</p>
+                {example.stdin ? (
+                  <span className="text-muted-foreground">
+                    {tLesson("input")}: {example.stdin.replace(/\n$/, "").split("\n").join(" ⏎ ")}
+                  </span>
+                ) : null}
+                <span className="whitespace-pre-wrap">→ {example.stdout}</span>
+              </div>
+            ) : null}
+            <p className="m-0 text-caption text-muted-foreground">{t("hiddenTests")}</p>
+          </section>
+        )}
 
         <section className="flex min-w-0 flex-col gap-4">
           <CodeEditor
@@ -349,7 +383,7 @@ function CodeQuestion({
             disabled={sending}
             allowPaste={false}
             onPasteBlocked={() => setPasteRefused(true)}
-            minLines={8}
+            minLines={view.project ? 18 : 8}
             labels={{ keys: tLesson("editorKeys"), pasteBlocked: t("pasteOff") }}
             data-testid="exam-editor"
           >
@@ -359,6 +393,12 @@ function CodeQuestion({
               ) : (
                 <RunBarStatus data-testid="exam-paste-off" className={cn(pasteRefused && "text-foreground")}>
                   {t("pasteOff")}
+                  {view.project && savedSeconds !== null ? (
+                    <span data-testid="exam-saved">
+                      {" · "}
+                      {savedSeconds < 5 ? t("saved") : t("savedAgo", { seconds: savedSeconds })}
+                    </span>
+                  ) : null}
                 </RunBarStatus>
               )}
               <RunBarActions>
@@ -383,7 +423,7 @@ function CodeQuestion({
                   onClick={() => onAnswer({ kind: "code", code })}
                   data-testid="exam-submit"
                 >
-                  {t("submit")}
+                  {view.project ? t("submitProject") : t("submit")}
                 </Button>
               </RunBarActions>
             </RunBar>
@@ -404,6 +444,76 @@ function CodeQuestion({
         </section>
       </div>
     </main>
+  );
+}
+
+/** The current time, ticking every `everyMs` (null: not at all); null until mounted, so the server render matches. */
+function useNow(everyMs: number | null) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (everyMs === null) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [everyMs]);
+  return now;
+}
+
+/** The parts asked, the ones before the project done (board E2 "Final project"). */
+function PartSteps({ view }: { view: ItemView }) {
+  const t = useTranslations("Exam");
+  return (
+    <nav aria-label={t("stepsLabel")}>
+      <ol className="m-0 flex list-none flex-wrap gap-2 p-0" data-testid="exam-steps">
+        {view.partsAsked.map((part, index) => {
+          const current = index + 1 === view.partIndex;
+          const done = index + 1 < view.partIndex;
+          return (
+            <li
+              key={part}
+              aria-current={current ? "step" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-(--radius-sm) px-3 py-1.5 font-label text-sm",
+                current ? "bg-selected text-(--link)" : "text-muted-foreground",
+                done && "bg-page",
+              )}
+            >
+              {part === 4 ? t("stepProject") : t("stepPart", { part })}
+              {done ? (
+                <>
+                  <span aria-hidden>✓</span>
+                  <span className="sr-only">{t("handedIn")}</span>
+                </>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * The project's brief: paragraphs split by a blank line; one whose first line starts with `## ` is headed by the rest
+ * of that line (@pylab/curriculum ExamForm.project).
+ */
+function Brief({ text }: { text: string }) {
+  const paragraphs = text.split(/\n\s*\n/).map((paragraph) => {
+    const [first = "", ...rest] = paragraph.split("\n");
+    return first.startsWith("## ")
+      ? { heading: first.slice(3).trim(), body: rest.join("\n") }
+      : { heading: null, body: paragraph };
+  });
+  return (
+    <div className="flex flex-col gap-3">
+      {paragraphs.map((paragraph, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the brief's paragraphs never move
+        <div key={index} className="flex flex-col gap-1">
+          {paragraph.heading ? <h2 className="m-0 font-label text-sm">{paragraph.heading}</h2> : null}
+          <p className="m-0 whitespace-pre-line text-body">{paragraph.body}</p>
+        </div>
+      ))}
+    </div>
   );
 }
 

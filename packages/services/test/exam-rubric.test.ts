@@ -18,6 +18,7 @@ import {
   nextRubricAsk,
   type RubricAssessor,
   type RubricAssessorCall,
+  releaseRubricAsk,
   setAnalyticsAdapter,
   submitRubricDraft,
 } from "../src/index.ts";
@@ -324,11 +325,18 @@ describe("the agent's steps (review_final_project)", () => {
       kind: "stale",
       finished: false,
     });
+    // The ask holds the attempt's lease: a grading in the services, or a second turn, asks nothing meanwhile.
+    expect(await nextRubricAsk(anna, { attemptId, lang: "it" }, options)).toEqual({ kind: "busy" });
+    const lease = ask.lease;
     expect(
-      await submitRubricDraft(anna, { attemptId, run: 1, try: 1, draft: REFUSED, lang: "it" }, options),
+      await submitRubricDraft(anna, { attemptId, run: 1, try: 1, draft: REFUSED, lang: "it", lease }, options),
     ).toMatchObject({ kind: "refused", problems: ["verdict_talk"], finished: false });
-    expect(await nextRubricAsk(anna, { attemptId, lang: "it" }, options)).toMatchObject({ run: 1, try: 2 });
-    expect(await submitRubricDraft(anna, { attemptId, run: 1, try: 2, draft: MET, lang: "it" }, options)).toEqual({
+    const again = await nextRubricAsk(anna, { attemptId, lang: "it" }, options);
+    expect(again).toMatchObject({ run: 1, try: 2 });
+    if (again.kind !== "ask") throw new Error(again.kind);
+    expect(
+      await submitRubricDraft(anna, { attemptId, run: 1, try: 2, draft: MET, lang: "it", lease: again.lease }, options),
+    ).toEqual({
       kind: "held",
       met: true,
       finished: false,
@@ -340,6 +348,21 @@ describe("the agent's steps (review_final_project)", () => {
     });
     expect(await nextRubricAsk(anna, { attemptId, lang: "it" }, options)).toEqual({ kind: "none" });
     expect((await getExamOutcome(anna, { db }))?.promoted).toBe(true);
+  }, 60_000);
+
+  it("hands the lease back when the agent's turn is cancelled", async () => {
+    const db = await database();
+    const { attemptId } = await sitP4(db);
+    const options = { db, log };
+    const ask = await nextRubricAsk(anna, { attemptId, lang: "en" }, options);
+    if (ask.kind !== "ask") throw new Error(ask.kind);
+    expect(await nextRubricAsk(anna, { attemptId, lang: "en" }, options)).toEqual({ kind: "busy" });
+    await releaseRubricAsk(anna, { attemptId, lease: ask.lease }, options);
+    expect(await nextRubricAsk(anna, { attemptId, lang: "en" }, options)).toMatchObject({
+      kind: "ask",
+      run: 1,
+      try: 1,
+    });
   }, 60_000);
 
   it("stores a turn the assessor did not answer as a try", async () => {

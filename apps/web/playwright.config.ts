@@ -123,6 +123,9 @@ export default defineConfig({
         SANDBOX_PROVIDER: "local",
         // `next start` is a production server: this lets it use the local python3 all the same (never on Vercel).
         SANDBOX_LOCAL_E2E: "1",
+        // The stand-in P4 exam (packages/curriculum exam/fixture.ts) that tests the final project (#166) until the real
+        // P4 exam is written: served only here (never on Vercel).
+        EXAM_FIXTURES_E2E: "1",
         PAYMENTS_PROVIDER: "none",
         ANALYTICS_PROVIDER: "none",
         CRON_SECRET: "e2e-only-cron-secret",

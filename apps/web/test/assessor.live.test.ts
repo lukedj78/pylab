@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { aiCall } from "@pylab/agent-kit";
-import { checkRubricDraft, RUBRIC_V1, rubricDraftSchemaOf, rubricMessage } from "@pylab/exam";
+import { ASSESSOR_INSTRUCTIONS, checkRubricDraft, RUBRIC_V1, rubricDraftSchemaOf, rubricMessage } from "@pylab/exam";
 import { generateObject } from "ai";
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +19,7 @@ const live = process.env.RUBRIC_LIVE === "1";
 const envFile = new URL("../.env.local", import.meta.url);
 if (live && existsSync(envFile)) process.loadEnvFile(envFile);
 
-const instructions = readFileSync(new URL("../agent/subagents/assessor/instructions.md", import.meta.url), "utf8");
+const instructions = ASSESSOR_INSTRUCTIONS;
 
 const BRIEF = {
   title: "Shopping list",

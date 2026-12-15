@@ -1,4 +1,4 @@
-import { type ExamForm, getExamItem } from "@pylab/curriculum";
+import type { ExamForm } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type Db,
@@ -18,6 +18,7 @@ import {
   type rubricDraftSchemaOf,
   rubricMessage,
 } from "@pylab/exam";
+import { examItemOf } from "./exam-forms.ts";
 import type { Learner } from "./learner.ts";
 
 /**
@@ -32,6 +33,8 @@ import type { Learner } from "./learner.ts";
 /** One call to the assessor: the message it reads and the schema it answers in. */
 export type RubricAssessorCall = {
   readonly attemptId: string;
+  /** Whose project it is: the spend ledger records an irreversible reference to them, never the id. */
+  readonly userId: string;
   readonly run: number;
   readonly try: number;
   readonly message: string;
@@ -90,6 +93,29 @@ export function projectIdOf(attempt: ExamAttemptRow, form: ExamForm): string {
 }
 
 /**
+ * The code the learner handed in for the project during this attempt: the scored submission behind the recorded
+ * answer, the one the exam graded (a run in the browser is never stored). Two tabs handing it in at once both store
+ * a submission, and only one answer counts: the submission taken is the last one stored before that answer, with its
+ * outcome. Null before the hand-in.
+ */
+export async function projectSubmission(db: Db, learner: Learner, attempt: ExamAttemptRow, projectId: string) {
+  const response = (await examRepository.responses(db, learner.userId, attempt.id)).find(
+    (row) => row.itemId === projectId,
+  );
+  if (!response) return null;
+  const runs = await codeSubmissionRepository.listForItem(db, learner.userId, projectId, 20);
+  return (
+    runs.find(
+      (row) =>
+        row.context === "exam" &&
+        row.passed === response.correct &&
+        row.createdAt.getTime() >= attempt.startedAt.getTime() &&
+        row.createdAt.getTime() <= response.createdAt.getTime(),
+    ) ?? null
+  );
+}
+
+/**
  * What the assessor reads for one run: the project's brief (its title and prompt, never its tests) and the code the
  * learner handed in for it during this attempt, the code its tests passed on. Null when no such code is stored.
  */
@@ -101,13 +127,10 @@ export async function rubricMessageOf(
   lang: "en" | "it",
 ): Promise<{ code: string; brief: string; message: string } | null> {
   const projectId = projectIdOf(attempt, form);
-  const item = getExamItem(projectId);
+  const item = examItemOf(projectId);
   if (item?.kind !== "code_exercise") throw new Error(`exam project ${projectId} is not a code exercise`);
-  const runs = await codeSubmissionRepository.listForItem(db, learner.userId, projectId, 20);
-  const handedIn = runs.find(
-    (row) => row.context === "exam" && row.passed && row.createdAt.getTime() >= attempt.startedAt.getTime() && row.code,
-  );
-  if (!handedIn?.code) return null;
+  const handedIn = await projectSubmission(db, learner, attempt, projectId);
+  if (!handedIn?.passed || !handedIn.code) return null;
   const message = rubricMessage(
     { title: item.title[lang], brief: item.prompt[lang], code: handedIn.code, lang },
     rubricOf(attempt),

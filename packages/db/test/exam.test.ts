@@ -108,6 +108,70 @@ describe("exam attempts", () => {
     );
   });
 
+  it("lets one grading at a time hold an open attempt's assessment, until its lease ends (#166)", async () => {
+    const { db } = await testDatabase();
+    const { attempt } = await examRepository.start(db, USER_A, { ...P1, band: "P4", rulesVersion: "2026-12-15.1" });
+    const t0 = new Date("2026-12-15T10:00:00.000Z");
+    const at = (seconds: number) => new Date(t0.getTime() + seconds * 1000);
+
+    const lease = await examRepository.claimAssessment(db, USER_A, attempt.id, at(150), t0);
+    expect(lease?.toISOString()).toBe(at(150).toISOString());
+    // Held: nobody else takes it before it ends, another learner never.
+    expect(await examRepository.claimAssessment(db, USER_A, attempt.id, at(160), at(10))).toBeNull();
+    expect(await examRepository.claimAssessment(db, USER_B, attempt.id, at(160), at(200))).toBeNull();
+    // The holder renews it with its token; a wrong token does nothing.
+    expect(await examRepository.renewAssessment(db, USER_A, attempt.id, at(1), at(300))).toBeNull();
+    const renewed = await examRepository.renewAssessment(db, USER_A, attempt.id, lease as Date, at(300));
+    expect(renewed?.toISOString()).toBe(at(300).toISOString());
+    expect(await examRepository.claimAssessment(db, USER_A, attempt.id, at(400), at(200))).toBeNull();
+    // Past its end, another grading takes it; the old holder can no longer give it back.
+    const taken = await examRepository.claimAssessment(db, USER_A, attempt.id, at(450), at(301));
+    expect(taken?.toISOString()).toBe(at(450).toISOString());
+    await examRepository.releaseAssessment(db, USER_A, attempt.id, renewed as Date);
+    expect((await examRepository.get(db, USER_A, attempt.id))?.assessingUntil?.toISOString()).toBe(
+      at(450).toISOString(),
+    );
+    await examRepository.releaseAssessment(db, USER_A, attempt.id, taken as Date);
+    expect((await examRepository.get(db, USER_A, attempt.id))?.assessingUntil).toBeNull();
+    expect(await examRepository.claimAssessment(db, USER_A, attempt.id, at(20), at(10))).not.toBeNull();
+
+    // A finished attempt is never claimed, and its lease is cleared.
+    const done = await examRepository.finish(db, USER_A, attempt.id, { promoted: false, passedNow: [], verdict: {} });
+    expect(done?.assessingUntil).toBeNull();
+    expect(await examRepository.claimAssessment(db, USER_A, attempt.id, at(900), at(800))).toBeNull();
+  });
+
+  it("removes only a run's refused tries of an open attempt when an admin resets it (#166)", async () => {
+    const { db } = await testDatabase();
+    const { attempt } = await examRepository.start(db, USER_A, { ...P1, band: "P4", rulesVersion: "2026-12-15.1" });
+    const entry = { criterion: "clear_names", met: true, line: 1, function: null, note: "Clear names." };
+    const base = { attemptId: attempt.id, rulesVersion: "2026-12-15.1" };
+    const refused = { ...base, outcome: "invalid" as const, criteria: null, problems: ["schema"] };
+    await examRepository.recordRubricRun(db, USER_A, {
+      ...base,
+      run: 1,
+      try: 1,
+      outcome: "met",
+      criteria: [entry],
+      problems: null,
+    });
+    await examRepository.recordRubricRun(db, USER_A, { ...refused, run: 2, try: 1 });
+    await examRepository.recordRubricRun(db, USER_A, { ...refused, run: 2, try: 2 });
+
+    expect(await examRepository.resetRubricRun(db, USER_B, attempt.id, 2)).toEqual([]);
+    const removed = await examRepository.resetRubricRun(db, USER_A, attempt.id, 2);
+    expect(removed.map((row) => [row.run, row.try])).toEqual([
+      [2, 1],
+      [2, 2],
+    ]);
+    expect(await examRepository.resetRubricRun(db, USER_A, attempt.id, 1)).toEqual([]);
+    expect((await examRepository.rubricRuns(db, USER_A, attempt.id)).map((r) => [r.run, r.try])).toEqual([[1, 1]]);
+
+    await examRepository.recordRubricRun(db, USER_A, { ...refused, run: 2, try: 1 });
+    await examRepository.finish(db, USER_A, attempt.id, { promoted: false, passedNow: [], verdict: {} });
+    expect(await examRepository.resetRubricRun(db, USER_A, attempt.id, 2)).toEqual([]);
+  });
+
   it("keeps the band earned by exam on the profile", async () => {
     const { db } = await testDatabase();
     await profileRepository.upsert(db, USER_A, { overallBand: "P1" });

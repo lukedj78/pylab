@@ -6,19 +6,9 @@ import {
   pathBands,
   type Skill,
 } from "@pylab/contracts";
+import { EXAM_PARTS, type ExamForm, getItem, getObjective, ITEMS, type Item, type Localized } from "@pylab/curriculum";
 import {
-  EXAM_PARTS,
-  type ExamForm,
-  examForm,
-  getExamItem,
-  getItem,
-  getObjective,
-  hasExam,
-  ITEMS,
-  type Item,
-  type Localized,
-} from "@pylab/curriculum";
-import {
+  adminAuditRepository,
   codeSubmissionRepository,
   type Db,
   type ExamAttemptRow,
@@ -59,9 +49,12 @@ import {
 } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
+import { ASSESSOR_TIMEOUT_MS } from "./exam-assessor.ts";
+import { examExists, examFormOf, examItemOf } from "./exam-forms.ts";
 import {
   NO_ANSWER,
   projectIdOf,
+  projectSubmission,
   type RubricAssessor,
   type RubricTryOutcome,
   rubricMessageOf,
@@ -71,6 +64,7 @@ import {
   rubricVerdicts,
   storeRubricTry,
 } from "./exam-rubric.ts";
+import { type AdminActor, assertCan } from "./invites.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
 import {
@@ -88,7 +82,7 @@ import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
 /**
  * The level-up exam (US-13, US-14, boards E1–E3): a fixed form of the band's exam, picked when the attempt starts and
  * kept, so a reload resumes the same version. Three parts in order (reading code and concepts, writing code,
- * debugging), the skills carried from an earlier attempt left out. Closed answers are checked against the key here;
+ * debugging), in P4–P5 a fourth, the final project (#166), the skills carried from an earlier attempt left out. Closed answers are checked against the key here;
  * code runs in the server sandbox against every test, hidden ones included, which never reach the browser. No tutor,
  * no hints, no right or wrong until the end. The last answer grades the attempt once, under the rules fixed at its
  * start (@pylab/exam); a promotion writes the earned band on the profile.
@@ -101,6 +95,11 @@ type ExamOptions = PracticeOptions & {
    * needs; without it, such an attempt stays being assessed until the agent's `review_final_project` asks them.
    */
   assessor?: RubricAssessor;
+  /**
+   * When the caller's invocation ends (a serverless function's `maxDuration`): no assessor call starts unless it can
+   * end before it, so none is cut off unpaid-for and uncounted. The page starts the rest in a new invocation.
+   */
+  deadline?: Date;
   log?: Pick<Console, "error" | "warn">;
 };
 
@@ -129,14 +128,24 @@ async function scaleCompleted(db: Db, userId: string): Promise<boolean> {
 
 const bandRank = (band: Band | null | undefined) => (band ? BANDS.indexOf(band) : -1);
 
+export type ExamPart = 1 | 2 | 3 | 4;
+
 /** The exam's parts as E1 lists them: what each asks and what it needs. */
 export type ExamPartInfo = {
-  readonly part: 1 | 2 | 3;
+  readonly part: ExamPart;
   readonly skills: readonly Skill[];
   readonly items: number;
   readonly minutes: number;
-  /** Part 1: the share right needed; parts 2 and 3: exercises (or bugs) that must pass. */
+  /** Part 1: the share right needed; parts 2 and 3: exercises (or bugs) that must pass; part 4: rubric criteria met. */
   readonly needed: number;
+};
+
+/** P4–P5: how the final project is judged (E1's "The final project"): its tests, then the rubric's criteria. */
+export type ExamProjectInfo = {
+  /** Writing code passes with this many exercises of `of`, and the project. */
+  readonly exercises: { readonly required: number; readonly of: number };
+  /** A run of the rubric is met with `required` of its `criteria`. */
+  readonly rubric: { readonly required: number; readonly criteria: number };
 };
 
 export type ExamIntro = {
@@ -144,6 +153,8 @@ export type ExamIntro = {
   readonly target: Band;
   /** The parts asked (a part whose skills are all carried is left out). */
   readonly parts: readonly ExamPartInfo[];
+  /** Null when the exam asks no final project (P1–P3, or writing code carried). */
+  readonly project: ExamProjectInfo | null;
   readonly carried: readonly Skill[];
   readonly minutes: number;
   readonly retakeAfterDays: number;
@@ -174,36 +185,59 @@ export type ExamStatus =
 
 /** The items an attempt asks, part by part, carried skills left out. */
 type AskedPart = {
-  readonly part: 1 | 2 | 3;
+  readonly part: ExamPart;
   readonly skills: readonly Skill[];
   readonly minutes: number;
   readonly items: readonly string[];
+  /** The final project (part 4): one item, the form's project. */
+  readonly project: boolean;
 };
 
 function askedParts(form: ExamForm, carried: readonly Skill[]): AskedPart[] {
   const held = new Set(carried);
-  return EXAM_PARTS.flatMap((part) => {
+  return EXAM_PARTS.flatMap((part): AskedPart[] => {
     const skills = part.skills.filter((skill) => !held.has(skill));
     if (skills.length === 0) return [];
-    return [{ part: part.part, skills, minutes: part.minutes, items: skills.flatMap((skill) => form.items[skill]) }];
+    if (part.project) {
+      return form.project
+        ? [{ part: part.part, skills, minutes: part.minutes, items: [form.project], project: true }]
+        : [];
+    }
+    const items = skills.flatMap((skill) => form.items[skill]);
+    return [{ part: part.part, skills, minutes: part.minutes, items, project: false }];
   });
 }
 
+function neededFor(part: ExamPart, rules: ExamRules): number {
+  if (part === 1) return rules.closedThreshold;
+  if (part === 2) return rules.writeCode.required;
+  if (part === 3) return rules.debug.required;
+  return rules.rubric?.required ?? 0;
+}
+
 function introOf(band: Band, target: Band, form: ExamForm, carried: readonly Skill[], rules: ExamRules): ExamIntro {
-  const parts = askedParts(form, carried).map(
+  const asked = askedParts(form, carried);
+  const parts = asked.map(
     (part): ExamPartInfo => ({
       part: part.part,
       skills: part.skills,
       items: part.items.length,
       minutes: part.minutes,
-      needed:
-        part.part === 1 ? rules.closedThreshold : part.part === 2 ? rules.writeCode.required : rules.debug.required,
+      needed: neededFor(part.part, rules),
     }),
   );
+  const project =
+    rules.rubric && asked.some((part) => part.project)
+      ? {
+          exercises: { required: rules.writeCode.required, of: rules.writeCode.of },
+          rubric: { required: rules.rubric.required, criteria: rules.rubric.criteria.length },
+        }
+      : null;
   return {
     band,
     target,
     parts,
+    project,
     carried,
     minutes: parts.reduce((sum, part) => sum + part.minutes, 0),
     retakeAfterDays: rules.retakeAfterDays,
@@ -212,18 +246,20 @@ function introOf(band: Band, target: Band, form: ExamForm, carried: readonly Ski
 }
 
 function itemOrThrow(id: string): Item {
-  const item = getExamItem(id);
+  const item = examItemOf(id);
   if (!item) throw new Error(`exam item ${id} is missing`);
   return item;
 }
 
 function formOrThrow(band: Band, version: number): ExamForm {
-  const form = examForm(band, version);
+  const form = examFormOf(band, version);
   if (!form) throw new Error(`exam ${band} has no version ${version}`);
   return form;
 }
 
 const skillOf = (form: ExamForm, itemId: string): Skill => {
+  // The final project is part of writing code.
+  if (itemId === form.project) return "write_code";
   const skill = EXAM_SKILLS.find((candidate) => form.items[candidate].includes(itemId));
   if (!skill) throw new Error(`exam item ${itemId} is not in this form`);
   return skill;
@@ -294,15 +330,52 @@ async function storedRubric(learner: Learner, attempt: ExamAttemptRow, db: Db) {
 }
 
 /**
+ * How long a grading holds an attempt's assessment before another may take it over: one assessor call and a margin. It
+ * is renewed before each call, so a grading that dies (a function stopped mid-call) frees the attempt this long after.
+ */
+export const ASSESSMENT_LEASE_MS = ASSESSOR_TIMEOUT_MS + 30_000;
+
+/** A lease on an attempt's assessment, held by this grading: renewed before each call, released at the end. */
+type AssessmentLease = { renew(): Promise<boolean>; release(): Promise<void> };
+
+const clockOf = (options: ExamOptions) => () => options.now ?? new Date();
+
+/** Takes the lease of an open attempt's assessment, or null when another grading holds it. */
+async function holdAssessment(
+  learner: Learner,
+  attemptId: string,
+  db: Db,
+  options: ExamOptions,
+): Promise<AssessmentLease | null> {
+  const clock = clockOf(options);
+  const end = () => new Date(clock().getTime() + ASSESSMENT_LEASE_MS);
+  let held = await examRepository.claimAssessment(db, learner.userId, attemptId, end(), clock());
+  if (!held) return null;
+  return {
+    async renew() {
+      if (!held) return false;
+      held = await examRepository.renewAssessment(db, learner.userId, attemptId, held, end());
+      return held !== null;
+    },
+    async release() {
+      if (held) await examRepository.releaseAssessment(db, learner.userId, attemptId, held);
+      held = null;
+    },
+  };
+}
+
+/**
  * Asks the assessor for the rubric runs an attempt still needs, one by one, each stored before the next: two, a third
  * when they disagree, a refused draft once more. Stops, leaving the attempt being assessed, when the assessor does
- * not answer or a run is refused twice; both are logged as errors. Never more than six calls for one attempt.
+ * not answer, a run is refused twice, or the lease is lost; the first two are logged as errors. Never more than six
+ * calls for one attempt.
  */
 async function driveRubric(
   learner: Learner,
   attempt: ExamAttemptRow,
   form: ExamForm,
   assessor: RubricAssessor,
+  lease: AssessmentLease,
   options: ExamOptions & { db: Db },
 ) {
   const { db } = options;
@@ -320,10 +393,14 @@ async function driveRubric(
       log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
       return;
     }
+    if (options.deadline && clockOf(options)().getTime() + ASSESSOR_TIMEOUT_MS > options.deadline.getTime()) return;
+    // Another grading took the attempt over (this one ran past its lease): it asks the rest.
+    if (!(await lease.renew())) return;
     let draft: unknown;
     try {
       draft = await assessor({
         attemptId: attempt.id,
+        userId: learner.userId,
         run: plan.run,
         try: plan.try,
         message: request.message,
@@ -346,7 +423,8 @@ async function driveRubric(
 
 /**
  * The end of an attempt: graded and marked finished, once; a promotion is then written on the profile. A P4–P5
- * attempt whose rubric has not decided is left open (`assessing`).
+ * attempt whose rubric has not decided is left open (`assessing`). With an assessor, the runs it still needs are asked
+ * first, under the attempt's lease: when another grading holds it, this one leaves the asking to it.
  */
 async function finishAttempt(
   learner: Learner,
@@ -358,8 +436,15 @@ async function finishAttempt(
   const db = options.db ?? getDb();
   let verdict = gradeOf(attempt, form, answered, await storedRubric(learner, attempt, db));
   if (verdict.status !== "decided" && options.assessor) {
-    await driveRubric(learner, attempt, form, options.assessor, { ...options, db });
-    verdict = gradeOf(attempt, form, answered, await storedRubric(learner, attempt, db));
+    const lease = await holdAssessment(learner, attempt.id, db, options);
+    if (lease) {
+      try {
+        await driveRubric(learner, attempt, form, options.assessor, lease, { ...options, db });
+      } finally {
+        await lease.release();
+      }
+      verdict = gradeOf(attempt, form, answered, await storedRubric(learner, attempt, db));
+    }
   }
   // The rubric has not decided: the attempt stays open, being assessed, and is graded again on the next read.
   if (verdict.status !== "decided") return "assessing" as const;
@@ -472,11 +557,14 @@ async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: Exam
   const failed = EXAM_SKILLS.filter((skill) => !verdict.skills[skill].passed);
   const asked = new Set(rows.map((row) => row.itemId));
   // In the order the exam asks them, so the objectives to train follow the exam's own order.
-  const answers = EXAM_SKILLS.flatMap((skill) => form.items[skill])
+  const answers = [...EXAM_SKILLS.flatMap((skill) => form.items[skill]), ...(form.project ? [form.project] : [])]
     .filter((id) => asked.has(id))
     .map((id) => {
       const row = rows.find((entry) => entry.itemId === id);
-      return { objective: itemOrThrow(id).objective, skill: skillOf(form, id), correct: row?.correct === true };
+      // The final project counts as missed when its tests failed or the rubric was not met (when it was judged).
+      const project = id === form.project ? verdict.skills.write_code.project : undefined;
+      const correct = project ? project.testsPassed && project.rubric === "met" : row?.correct === true;
+      return { objective: itemOrThrow(id).objective, skill: skillOf(form, id), correct };
     });
   const missed = missedObjectives(answers, failed);
   // Every item is answered before an attempt finishes; should one not be, the failed skills' objectives stand in, so
@@ -540,7 +628,7 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   if (completes && (await scaleCompleted(db, learner.userId))) {
     return { kind: "passed", band, earned: band, completed: true };
   }
-  if (!hasExam(band)) {
+  if (!examExists(band)) {
     // A learner who has just earned this band (the next path is open but its exam is not written) sees the level
     // earned, not "not ready". The top band is earned before its path starts: nothing to show there.
     if (!completes && profile?.earnedBand === band) {
@@ -656,6 +744,8 @@ export async function startExam(learner: Learner, options: ExamOptions & { seed?
 /** The exam item as the page gets it: never a key, a solution or a hidden test. */
 export type ExamView =
   | { readonly kind: "none" }
+  /** Every answer is in and the final project's rubric is being decided (E2, "Assessment in progress"). */
+  | { readonly kind: "assessing"; readonly assessment: ExamAssessment }
   | {
       readonly kind: "item";
       readonly attemptId: string;
@@ -663,10 +753,14 @@ export type ExamView =
       readonly target: Band;
       readonly item: ClientItem;
       readonly skill: Skill;
-      /** The part under way (1–3 as on E1), its place among the parts asked, and when its suggested time ends. */
-      readonly part: 1 | 2 | 3;
+      /** The part under way (1–4 as on E1), its place among the parts asked, and when its suggested time ends. */
+      readonly part: ExamPart;
       readonly partIndex: number;
       readonly parts: number;
+      /** The parts asked, in order (the steps above the final project). */
+      readonly partsAsked: readonly ExamPart[];
+      /** The final project (part 4): one longer exercise with a brief, judged by its tests and the rubric. */
+      readonly project: boolean;
       readonly endsAt: Date;
       /** The part's items in order, and which are handed in (never whether they were right). */
       readonly items: readonly { readonly id: string; readonly done: boolean }[];
@@ -683,11 +777,15 @@ export async function getExamView(
   learner: Learner,
   options: ExamOptions & { itemId?: string } = {},
 ): Promise<ExamView> {
-  const open = await openAttempt(learner, options);
+  const db = options.db ?? getDb();
+  const open = await openAttempt(learner, { ...options, db });
   if (!open) return { kind: "none" };
   const { attempt, state } = open;
   const current = state.current;
-  if (!current) return { kind: "none" };
+  if (!current) {
+    const assessment = await assessmentOf(learner, attempt, state.form, { ...options, db });
+    return assessment ? { kind: "assessing", assessment } : { kind: "none" };
+  }
   const pending = current.items.filter((id) => !state.answered.has(id));
   const closed = current.part === 1;
   const itemId =
@@ -702,6 +800,8 @@ export async function getExamView(
     part: current.part,
     partIndex: current.index + 1,
     parts: state.parts.length,
+    partsAsked: state.parts.map((part) => part.part),
+    project: current.project,
     endsAt: current.endsAt,
     items: current.items.map((id) => ({ id, done: state.answered.has(id) })),
     position: current.items.indexOf(itemId) + 1,
@@ -845,7 +945,11 @@ export type RubricNote = Pick<RubricEntry, "criterion" | "line" | "function" | "
 
 export type ProjectOutcome = {
   readonly testsPassed: boolean;
+  /** The project's tests, hidden ones included, passed of all (null when it was never handed in). */
+  readonly tests: { readonly passed: number; readonly total: number } | null;
   readonly rubric: "met" | "not_met" | null;
+  /** The criteria met in the run that decided, of all, and how many the rubric needs (null without a rubric). */
+  readonly criteria: { readonly met: number; readonly total: number; readonly required: number } | null;
   readonly improve: readonly RubricNote[];
   readonly good: readonly RubricNote[];
 };
@@ -857,6 +961,13 @@ const noteOf = (entry: RubricEntry): RubricNote => ({
   note: entry.note,
 });
 
+/** A part of items (1–3), as opposed to the final project. */
+type ItemPart = Extract<(typeof EXAM_PARTS)[number], { project: false }>;
+
+/** The tests of a handed-in project: passed of all. */
+const testsOf = (row: { testsPassed: number; results: readonly unknown[] } | null) =>
+  row ? { passed: row.testsPassed, total: row.results.length } : null;
+
 async function projectOutcome(
   learner: Learner,
   attempt: ExamAttemptRow,
@@ -867,11 +978,20 @@ async function projectOutcome(
   if (attempt.carried.includes("write_code") || !examRules(attempt.band, attempt.rulesVersion).finalProject) {
     return null;
   }
-  const testsPassed = answered.get(projectIdOf(attempt, form))?.correct === true;
+  const projectId = projectIdOf(attempt, form);
+  const testsPassed = answered.get(projectId)?.correct === true;
   const feedback = rubricFeedback(rubricRunsOf(await examRepository.rubricRuns(db, learner.userId, attempt.id)));
   return {
     testsPassed,
+    tests: testsOf(await projectSubmission(db, learner, attempt, projectId)),
     rubric: feedback?.verdict ?? null,
+    criteria: feedback
+      ? {
+          met: feedback.good.length,
+          total: feedback.good.length + feedback.improve.length,
+          required: rubricOf(attempt).required,
+        }
+      : null,
     improve: feedback?.improve.map(noteOf) ?? [],
     good: feedback?.good.map(noteOf) ?? [],
   };
@@ -890,7 +1010,8 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
   if (verdict.status !== "decided") throw new Error(`exam attempt ${last.id} is finished but its grade is not`);
   const carried = new Set<Skill>(last.carried);
   const rules = examRules(last.band, last.rulesVersion);
-  const parts = EXAM_PARTS.map((part) => {
+  // The final project is shown inside writing code (`project`), not as a part of its own.
+  const parts = EXAM_PARTS.filter((part): part is ItemPart => !part.project).map((part) => {
     const skills: readonly Skill[] = part.skills;
     const ids = skills.filter((skill) => !carried.has(skill)).flatMap((skill) => form.items[skill]);
     const right = ids.filter((id) => answered.get(id)?.correct === true).length;
@@ -900,8 +1021,7 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
       carried: skills.every((skill) => carried.has(skill)),
       score: part.part === 1 ? (ids.length === 0 ? 1 : right / ids.length) : right,
       of: part.part === 1 ? 1 : ids.length,
-      needed:
-        part.part === 1 ? rules.closedThreshold : part.part === 2 ? rules.writeCode.required : rules.debug.required,
+      needed: neededFor(part.part, rules),
     };
   });
   const target = examTarget(last.band);
@@ -955,7 +1075,7 @@ export async function getTraining(learner: Learner, options: ExamOptions = {}): 
   const path = profile?.currentPath;
   if (!path) return null;
   const band = pathBands(path).from;
-  if (!hasExam(band)) return null;
+  if (!examExists(band)) return null;
   const { past, retake, rules, missed, sessionsSince } = await historyOf(learner, band, now, { ...options, db });
   const last = past.at(-1);
   if (!last || last.promoted || !last.finishedAt) return null;
@@ -993,13 +1113,19 @@ export type RubricAsk =
   | { readonly kind: "none" }
   /** A run was refused twice, or the handed-in project is missing: logged, nothing more is asked. */
   | { readonly kind: "stuck" }
-  /** Ask the assessor this run, this try, with this message, for an answer in this JSON Schema. */
+  /** Another grading is asking the assessor for this attempt right now (it holds the lease, #166). */
+  | { readonly kind: "busy" }
+  /**
+   * Ask the assessor this run, this try, with this message, for an answer in this JSON Schema. The ask holds the
+   * attempt's lease until `lease` (an ISO time): hand it back to `submitRubricDraft`, which releases it.
+   */
   | {
       readonly kind: "ask";
       readonly run: number;
       readonly try: number;
       readonly message: string;
       readonly outputSchema: JsonSchemaObject;
+      readonly lease: string;
     };
 
 /** The most assessor calls one attempt can take (three runs, each tried twice): a bound for the agent's loop. */
@@ -1015,6 +1141,7 @@ export async function nextRubricAsk(
   const assessed = await assessedAttempt(learner, input.attemptId, db);
   if (!assessed) return { kind: "none" };
   const { attempt, state } = assessed;
+  if (leaseHeld(attempt, options)) return { kind: "busy" };
   const plan = rubricPlan(await examRepository.rubricRuns(db, learner.userId, attempt.id), rubricOf(attempt));
   if (plan.kind === "decided") {
     // Stored meanwhile by another grading: finish the attempt now.
@@ -1030,12 +1157,23 @@ export async function nextRubricAsk(
     log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
     return { kind: "stuck" };
   }
+  // The agent's call holds the lease like a grading in the services: one caller at a time, six calls at most.
+  const now = clockOf(options)();
+  const held = await examRepository.claimAssessment(
+    db,
+    learner.userId,
+    attempt.id,
+    new Date(now.getTime() + ASSESSMENT_LEASE_MS),
+    now,
+  );
+  if (!held) return { kind: "busy" };
   return {
     kind: "ask",
     run: plan.run,
     try: plan.try,
     message: request.message,
     outputSchema: rubricDraftJsonSchemaOf(rubricOf(attempt)),
+    lease: held.toISOString(),
   };
 }
 
@@ -1047,10 +1185,44 @@ export async function nextRubricAsk(
  */
 export async function submitRubricDraft(
   learner: Learner,
-  input: { attemptId: string; run: number; try: number; draft: unknown; lang: "en" | "it"; answered?: boolean },
+  input: {
+    attemptId: string;
+    run: number;
+    try: number;
+    draft: unknown;
+    lang: "en" | "it";
+    answered?: boolean;
+    /** The lease `nextRubricAsk` took: released here, whatever the draft. */
+    lease?: string;
+  },
   options: ExamOptions = {},
 ): Promise<RubricTryOutcome & { readonly finished: boolean }> {
   const db = options.db ?? getDb();
+  try {
+    return await storeDraft(learner, input, { ...options, db });
+  } finally {
+    if (input.lease) {
+      await examRepository.releaseAssessment(db, learner.userId, input.attemptId, new Date(input.lease));
+    }
+  }
+}
+
+/** Hands back the lease of an ask whose draft never came (the agent's turn was cancelled). */
+export async function releaseRubricAsk(
+  learner: Learner,
+  input: { attemptId: string; lease: string },
+  options: ExamOptions = {},
+) {
+  const db = options.db ?? getDb();
+  await examRepository.releaseAssessment(db, learner.userId, input.attemptId, new Date(input.lease));
+}
+
+async function storeDraft(
+  learner: Learner,
+  input: { attemptId: string; run: number; try: number; draft: unknown; lang: "en" | "it"; answered?: boolean },
+  options: ExamOptions & { db: Db },
+): Promise<RubricTryOutcome & { readonly finished: boolean }> {
+  const { db } = options;
   const log = options.log ?? console;
   const assessed = await assessedAttempt(learner, input.attemptId, db);
   if (!assessed) return { kind: "stale", finished: false };
@@ -1079,17 +1251,128 @@ export async function submitRubricDraft(
   return { ...outcome, finished: end === "finished" };
 }
 
+/** Whether a grading holds the attempt's assessment now. */
+const leaseHeld = (attempt: ExamAttemptRow, options: ExamOptions) =>
+  attempt.assessingUntil !== null && attempt.assessingUntil.getTime() > clockOf(options)().getTime();
+
+/** After a try the assessor did not answer (or two refused drafts in a row), the page asks again after this long. */
+export const ASSESSMENT_RETRY_MS = 30_000;
+
+/**
+ * E2 after the final project's hand-in (#166, boards E2 "Assessment in progress" and "The review is not answering"):
+ * where the rubric of the learner's attempt stands. Never a verdict: that is read on the result page once it decides.
+ */
+export type ExamAssessment = {
+  readonly attemptId: string;
+  readonly band: Band;
+  /** When the project was handed in. */
+  readonly handedInAt: Date;
+  /** The project's tests, hidden ones included: they passed, or the rubric would not be asked. */
+  readonly tests: { readonly passed: number; readonly total: number } | null;
+  /**
+   * - running: a grading is asking the assessor now;
+   * - idle: nobody is (the grading started at the hand-in did not run, or stopped): the page starts one;
+   * - unanswered: the last try failed (no answer, or a refused draft) and nobody is asking: the page says so and asks
+   *   again at `retryAt`, or at once on "Try again now";
+   * - stuck: a run failed twice: nothing more is asked until an admin resumes it (I1).
+   */
+  readonly state: "running" | "idle" | "unanswered" | "stuck";
+  readonly retryAt: Date | null;
+};
+
+async function assessmentOf(
+  learner: Learner,
+  attempt: ExamAttemptRow,
+  form: ExamForm,
+  options: ExamOptions & { db: Db },
+): Promise<ExamAssessment | null> {
+  const { db } = options;
+  const rules = examRules(attempt.band, attempt.rulesVersion);
+  if (!rules.rubric || !form.project) return null;
+  const rows = await examRepository.rubricRuns(db, learner.userId, attempt.id);
+  const plan = rubricPlan(rows, rules.rubric);
+  const response = (await examRepository.responses(db, learner.userId, attempt.id)).find(
+    (row) => row.itemId === form.project,
+  );
+  const submission = await projectSubmission(db, learner, attempt, form.project);
+  const last = rows.at(-1);
+  const failed = plan.kind === "ask" && plan.try > 1;
+  const state: ExamAssessment["state"] =
+    plan.kind === "stuck" || !submission?.passed
+      ? "stuck"
+      : leaseHeld(attempt, options)
+        ? "running"
+        : failed
+          ? "unanswered"
+          : "idle";
+  return {
+    attemptId: attempt.id,
+    band: attempt.band,
+    handedInAt: response?.createdAt ?? attempt.updatedAt,
+    tests: testsOf(submission),
+    state,
+    retryAt: state === "unanswered" && last ? new Date(last.createdAt.getTime() + ASSESSMENT_RETRY_MS) : null,
+  };
+}
+
+/** The learner's assessment under way, or null when no attempt is waiting for its rubric. */
+export async function getExamAssessment(learner: Learner, options: ExamOptions = {}): Promise<ExamAssessment | null> {
+  const view = await getExamView(learner, options);
+  return view.kind === "assessing" ? view.assessment : null;
+}
+
 /**
  * Grades an attempt waiting for its rubric with this assessor: the runs it still needs, then the result. `finished`
- * once it is decided; `assessing` while it still waits (the assessor did not answer, or a run was refused twice).
+ * once it is decided; `assessing` while it still waits (the assessor did not answer, a run was refused twice, or
+ * another grading holds the attempt and is asking). Without `attemptId`, the learner's open attempt.
  */
 export async function assessFinalProject(
   learner: Learner,
-  input: { attemptId: string },
+  input: { attemptId?: string },
   options: ExamOptions & { assessor: RubricAssessor },
 ): Promise<"finished" | "assessing" | "none"> {
   const db = options.db ?? getDb();
-  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  const attemptId = input.attemptId ?? (await examRepository.open(db, learner.userId))?.id;
+  if (!attemptId) return "none";
+  const assessed = await assessedAttempt(learner, attemptId, db);
   if (!assessed) return "none";
   return finishAttempt(learner, assessed.attempt, assessed.state.form, assessed.state.answered, { ...options, db });
+}
+
+/**
+ * I1, "Resume the exam's assessment" (#166): the way out for a learner's attempt whose rubric is stuck (a run refused,
+ * or not answered, twice). The refused tries of that run are removed, so it is asked again with two fresh tries, and
+ * the action is recorded for the admins. An attempt that is only waiting (nobody asking) is resumed as it is; one a
+ * grading is asking for right now is left alone. The caller then grades it (`assessFinalProject`), never here.
+ */
+export async function reassessExam(
+  actor: AdminActor,
+  target: Learner,
+  options: ExamOptions = {},
+): Promise<{ readonly outcome: "none" | "running" | "resumed"; readonly attemptId?: string }> {
+  assertCan(actor, { exam: ["reassess"] });
+  const db = options.db ?? getDb();
+  const open = await examRepository.open(db, target.userId);
+  const assessed = open ? await assessedAttempt(target, open.id, db) : null;
+  if (!assessed) return { outcome: "none" };
+  const { attempt } = assessed;
+  if (leaseHeld(attempt, options)) return { outcome: "running", attemptId: attempt.id };
+  const plan = rubricPlan(await examRepository.rubricRuns(db, target.userId, attempt.id), rubricOf(attempt));
+  const removed =
+    plan.kind === "stuck" ? await examRepository.resetRubricRun(db, target.userId, attempt.id, plan.run) : [];
+  await adminAuditRepository.record(db, {
+    action: "exam-reassess",
+    actorUserId: actor.userId,
+    targetUserId: target.userId,
+    detail: {
+      attempt: attempt.id,
+      run: plan.kind === "stuck" ? plan.run : null,
+      removed: removed.length,
+      problems: [...new Set(removed.flatMap((row) => row.problems ?? []))].join(",") || null,
+    },
+  });
+  (options.log ?? console).warn(
+    `[exam] attempt ${attempt.id} resumed by an admin${plan.kind === "stuck" ? ` (run ${plan.run}, ${removed.length} refused tries removed)` : ""}`,
+  );
+  return { outcome: "resumed", attemptId: attempt.id };
 }

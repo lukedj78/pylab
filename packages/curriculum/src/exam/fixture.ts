@@ -1,0 +1,120 @@
+import { py } from "../define.ts";
+import type { CodeExerciseItem } from "../types.ts";
+import type { ExamForm } from "./index.ts";
+import { EXAM_P2_CONCEPTS, EXAM_P2_READ_CODE } from "./p2-closed.ts";
+import { EXAM_P2_DEBUG, EXAM_P2_WRITE_CODE } from "./p2-code.ts";
+
+/**
+ * A stand-in P4 exam for the end-to-end tests of the final project (#166), until the real P4 exam is written (#167).
+ * Never part of the bank (`EXAM_ITEMS`) nor of `EXAM_FORMS`: @pylab/services reaches it only on the e2e server
+ * (EXAM_FIXTURES_E2E=1, never on Vercel). Parts 1–3 reuse the P2 exam's first version (three of its four exercises,
+ * as P4 asks); the project is the one item written here.
+ */
+export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
+  id: "ex-p4-990",
+  kind: "code_exercise",
+  band: "P4",
+  objective: "P2.FUN.2",
+  title: { en: "Booking register", it: "Registro delle prenotazioni" },
+  prompt: {
+    en: [
+      "A small restaurant keeps its bookings as lines of text. Write the functions that read them and answer the manager's three questions.",
+      "## Input\nLines like Rossi;monday;4 (name, day, seats), one per line, until the end of the input.",
+      "## What to compute\nThe seats booked for each day, in alphabetical order of the day, as day: seats; then busiest: and the day with most seats; then skipped: and how many lines were badly written, which are skipped without stopping the program.",
+      "## Example\nWith three valid lines for monday of 2, 4 and 0 seats, monday has 6 seats.",
+    ].join("\n\n"),
+    it: [
+      "Un piccolo ristorante tiene le prenotazioni come righe di testo. Scrivi le funzioni che le leggono e rispondono a tre domande del gestore.",
+      "## Input\nRighe come Rossi;monday;4 (nome, giorno, posti), una per riga, fino alla fine dell'input.",
+      "## Cosa calcolare\nI posti prenotati per giorno, in ordine alfabetico del giorno, come giorno: posti; poi busiest: e il giorno con più posti; poi skipped: e quante righe erano scritte male, che vanno scartate senza fermare il programma.",
+      "## Esempio\nCon tre righe valide per monday da 2, 4 e 0 posti, monday ha 6 posti.",
+    ].join("\n\n"),
+  },
+  starter: py`
+    import sys
+
+
+    def parse_booking(line: str) -> tuple[str, int] | None:
+        # Return (day, seats), or None when the line is badly written
+        return None
+
+
+    lines = sys.stdin.read().splitlines()
+  `,
+  solution: py`
+    import sys
+
+
+    def parse_booking(line: str) -> tuple[str, int] | None:
+        parts = line.split(";")
+        if len(parts) != 3:
+            return None
+        try:
+            return parts[1].strip(), int(parts[2])
+        except ValueError:
+            return None
+
+
+    def seats_per_day(lines: list[str]) -> tuple[dict[str, int], int]:
+        totals: dict[str, int] = {}
+        skipped = 0
+        for line in lines:
+            booking = parse_booking(line)
+            if booking is None:
+                skipped += 1
+                continue
+            day, seats = booking
+            totals[day] = totals.get(day, 0) + seats
+        return totals, skipped
+
+
+    def print_report(totals: dict[str, int], skipped: int) -> None:
+        for day in sorted(totals):
+            print(f"{day}: {totals[day]}")
+        print(f"busiest: {max(sorted(totals), key=totals.get)}")
+        print(f"skipped: {skipped}")
+
+
+    print_report(*seats_per_day(sys.stdin.read().splitlines()))
+  `,
+  tests: [
+    {
+      name: "one_day",
+      stdin: "Rossi;monday;2\nBianchi;monday;4\nVerdi;monday;0\n",
+      stdout: "monday: 6\nbusiest: monday\nskipped: 0",
+    },
+    {
+      name: "two_days",
+      stdin: "Rossi;monday;2\nBianchi;tuesday;5\nNeri;monday;1\n",
+      stdout: "monday: 3\ntuesday: 5\nbusiest: tuesday\nskipped: 0",
+      hidden: true,
+    },
+    {
+      name: "bad_lines",
+      stdin: "Rossi;monday;2\nnot a booking\nBianchi;friday;many\nNeri;friday;3\n",
+      stdout: "friday: 3\nmonday: 2\nbusiest: friday\nskipped: 2",
+      hidden: true,
+    },
+    {
+      name: "tie",
+      stdin: "Rossi;sunday;4\nBianchi;friday;4\n",
+      stdout: "friday: 4\nsunday: 4\nbusiest: friday\nskipped: 0",
+      hidden: true,
+    },
+  ],
+};
+
+/** The stand-in P4 exam's one version, P2 items in parts 1–3 and the project above. */
+export const EXAM_FIXTURE_FORMS: readonly ExamForm[] = [
+  {
+    band: "P4",
+    version: 1,
+    items: {
+      read_code: EXAM_P2_READ_CODE.slice(0, 6).map((item) => item.id),
+      concepts: EXAM_P2_CONCEPTS.slice(0, 6).map((item) => item.id),
+      write_code: EXAM_P2_WRITE_CODE.slice(0, 3).map((item) => item.id),
+      debug: EXAM_P2_DEBUG.slice(0, 2).map((item) => item.id),
+    },
+    project: EXAM_FIXTURE_PROJECT.id,
+  },
+];

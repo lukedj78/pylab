@@ -54,6 +54,12 @@ export const examAttempts = pgTable(
     passedNow: jsonb("passed_now").$type<ExamSkill[]>(),
     /** Set with finishedAt: the verdict per skill, as @pylab/exam gave it (score, needed, carried). */
     verdict: jsonb("verdict").$type<Record<string, unknown>>(),
+    /**
+     * P4–P5 (#166): while the final project's rubric is being asked of the assessor, until when that grading holds
+     * the attempt (a lease, renewed before each call). Another grading (a second tab, the page's retry, the agent's
+     * tool) starts only once it is null or past, so one attempt never has two assessor calls under way. Null otherwise.
+     */
+    assessingUntil: timestamp("assessing_until", { withTimezone: true }),
   },
   (t) => [
     index("exam_attempts_user_started_idx").on(t.userId, t.startedAt),

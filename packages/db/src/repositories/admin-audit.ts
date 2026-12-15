@@ -11,7 +11,9 @@ export type AdminAuditAction =
   | "impersonate"
   | "stop-impersonating"
   | "invite-create"
-  | "invite-revoke";
+  | "invite-revoke"
+  /** An admin resumed the assessment of a learner's final project (#166). */
+  | "exam-reassess";
 
 export type NewAdminAuditRow = {
   action: AdminAuditAction;

@@ -263,7 +263,8 @@
       "role": "Change role",
       "revoke": "Sign out everywhere",
       "ban": "Suspend",
-      "unban": "Reactivate"
+      "unban": "Reactivate",
+      "reassess": "Resume the exam's assessment"
     },
     "dialogs": {
       "role": {
@@ -285,6 +286,11 @@
         "title": "Reactivate {email}?",
         "body": "They can sign in again.",
         "confirm": "Reactivate"
+      },
+      "reassess": {
+        "title": "Resume the exam's assessment for {email}?",
+        "body": "When the review of their final project is stuck, it is asked again from the run that failed. The action is recorded.",
+        "confirm": "Resume"
       }
     },
     "errors": {
@@ -293,7 +299,12 @@
       "CANNOT_BAN_STAFF": "An admin or an editor cannot be suspended: change the role first.",
       "generic": "That did not work. Try again."
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "reassess": {
+      "resumed": "Resumed: the result will be on their exam page in a minute or two.",
+      "none": "This person has no exam being assessed.",
+      "running": "The review is running right now: try again in a few minutes if it does not end."
+    }
   },
   "AdminInvites": {
     "title": "Invites",
@@ -876,11 +887,17 @@
       },
       "2": {
         "title": "Writing code",
-        "detail": "{items} exercises with hidden tests · {needed} needed"
+        "detail": "{items} exercises with hidden tests · {needed} needed",
+        "detailProject": "{items} exercises with hidden tests · {needed} needed, plus the project"
       },
       "3": {
         "title": "Debugging",
         "detail": "{items} bugs to fix · {needed} needed"
+      },
+      "4": {
+        "title": "Final project",
+        "tag": "P4–P5",
+        "detail": "A longer program from a brief. It passes with the hidden tests and the review of readability and structure."
       }
     },
     "carried": "The parts you passed last time still count: only the missing ones are asked.",
@@ -889,7 +906,8 @@
       "noHelp": "No tutor and no pasting from outside",
       "run": "You can run your code before handing it in",
       "final": "Every answer is final once confirmed or handed in",
-      "retake": "If you do not pass, you retake only the missing parts after {days} days"
+      "retake": "If you do not pass, you retake only the missing parts after {days} days",
+      "autosave": "Your code saves itself: if you reload the page, you pick up where you were"
     },
     "notReady": "The exam opens when every lesson and project of the path is done.",
     "retakeClosed": "The next attempt opens on {date}{sessions, plural, =0 {} one {, after one more practice session} other {, after # more practice sessions}}.",
@@ -924,6 +942,17 @@
       "stale": "This item was already answered: here is the next one.",
       "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow."
     },
+    "projectTitle": "The final project",
+    "projectText": "Writing code passes with {required} exercises of {of} and the project. The tests decide whether the program is right; the review looks only at names, functions, repetition, handled errors and type hints, and asks for at least {rubric} of {criteria}.",
+    "headerProject": "Exam {band} · Part {part} of {parts} · Final project",
+    "stepsLabel": "The exam's parts",
+    "stepPart": "Part {part}",
+    "stepProject": "Project",
+    "projectEyebrow": "Final project · brief",
+    "projectNote": "You choose the structure. The hidden tests check the results; the review looks at readability and structure.",
+    "submitProject": "Hand in the project",
+    "saved": "saved",
+    "savedAgo": "saved {seconds} s ago",
     "completedTitle": "You completed {band} · {name}",
     "completedText": "You passed the exam of the top level: the scale is complete."
   },
@@ -954,8 +983,50 @@
     "retryOn": "You can try again from {date}{sessions, plural, =0 {} one {, after one more session} other {, after # more sessions}}.",
     "retryOpen": "You can try again now: only the parts you missed.",
     "goExam": "Go to the exam",
+    "promotedLeadProject": "You passed all four parts, the project included. The next path starts on Today.",
+    "promotedNextSoonProject": "You passed all four parts, the project included. The {band} path is being written: Today will offer it as soon as it is ready.",
+    "writePassed": "passed",
+    "writeToRepeat": "to repeat",
+    "exercises": "Exercises",
+    "projectTests": "Project: hidden tests",
+    "projectReview": "Project: review",
+    "reviewCount": "{met} of {total}",
+    "reviewNeeded": "{met} of {total} · {required} needed",
+    "reviewTitle": "Project review",
+    "good": "What is good",
+    "improve": "What to improve",
+    "reviewFootnote": "Whether the program is right is decided by the tests. The review looks only at readability and structure.",
+    "lineRef": "line {line}",
+    "projectTestsLead": "The exercises are enough, but the project does not pass every hidden test: next time you repeat the exercises and the project.",
+    "projectRubricLead": "The project passes its tests, but the review asks for one more step on structure: next time you repeat the exercises and the project.",
     "completedTitle": "You completed {band} · {name}",
-    "completedLead": "You passed every part. There is no level above this one: you went through the whole scale."
+    "completedLead": "You passed every part. There is no level above this one: you went through the whole scale.",
+    "criteria": {
+      "clear_names": "Clear names",
+      "single_purpose_functions": "Functions with one job",
+      "no_repetition": "No repeated code",
+      "targeted_exceptions": "Errors handled with targeted exceptions",
+      "public_type_hints": "Type hints on public functions"
+    }
+  },
+  "ExamAssessment": {
+    "header": "Exam {band} · Handed in",
+    "eyebrow": "Exam {band} · Final project",
+    "runningTitle": "Assessment in progress",
+    "runningLead": "We run the hidden tests, then the review of readability and structure. It usually takes less than a minute.",
+    "unansweredTitle": "The review is not answering",
+    "unansweredLead": "Your project and its tests are saved. We try again by ourselves in {seconds, plural, one {# second} other {# seconds}}, and the result arrives as soon as the review answers: we never make one up meanwhile.",
+    "stuckTitle": "The review needs a person",
+    "stuckLead": "Your project and its tests are saved. The automatic review could not decide: a person picks it up and the result arrives here and on Today. We never make one up meanwhile.",
+    "handedIn": "Code handed in",
+    "tests": "Hidden tests",
+    "testsCount": "{passed} of {total}",
+    "review": "Review of readability and structure",
+    "inProgress": "in progress",
+    "noAnswer": "not answering",
+    "waiting": "waiting for a person",
+    "retryNow": "Try again now",
+    "canClose": "You can also close this page: the result waits for you on Today."
   },
   "Milestones": {
     "toast": {

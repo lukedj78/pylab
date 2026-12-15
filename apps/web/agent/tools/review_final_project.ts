@@ -14,6 +14,11 @@ import { NO_SESSION } from "../lib/no-session";
  * The assessor never talks to the learner, and this tool tells the model only whether the rubric has decided: the
  * result is read on the exam's result page, never in the chat. Correctness was decided by the project's tests before
  * any of this runs.
+ *
+ * The exam itself does not go through here (#166): the hand-in starts the grading in @pylab/services
+ * (`assessFinalProject` with `modelRubricAssessor`, same instructions, message and schema), because eve runs a workflow
+ * tool only inside a model turn. While that grading holds the attempt's lease, this tool asks nothing (`busy`); each
+ * of its own asks takes the lease too, and hands it back with the draft (or when the turn is cancelled).
  */
 type Status = { status: "decided" | "assessing" | "none" };
 
@@ -41,11 +46,25 @@ async function nextAsk(learner: Learner, attemptId: string, lang: "en" | "it") {
 
 async function submitDraft(
   learner: Learner,
-  input: { attemptId: string; run: number; try: number; draft: unknown; lang: "en" | "it"; answered?: boolean },
+  input: {
+    attemptId: string;
+    run: number;
+    try: number;
+    draft: unknown;
+    lang: "en" | "it";
+    answered?: boolean;
+    lease: string;
+  },
 ) {
   "use step";
   const { submitRubricDraft } = await import("@pylab/services");
   return submitRubricDraft(learner, input);
+}
+
+async function releaseLease(learner: Learner, attemptId: string, lease: string) {
+  "use step";
+  const { releaseRubricAsk } = await import("@pylab/services");
+  await releaseRubricAsk(learner, { attemptId, lease });
 }
 
 async function logFailure(attemptId: string, run: number, reason: string) {
@@ -65,12 +84,18 @@ export default defineWorkflowTool({
     "use workflow";
     const learner = await learnerOf(ctx);
     if (!learner) return NO_SESSION;
-    const base = (ask: { run: number; try: number }) => ({ attemptId: input.attemptId, run: ask.run, try: ask.try });
+    const base = (ask: { run: number; try: number; lease: string }) => ({
+      attemptId: input.attemptId,
+      run: ask.run,
+      try: ask.try,
+      lease: ask.lease,
+    });
     let asked = false;
     for (let call = 0; call < MAX_CALLS; call++) {
       const ask = await nextAsk(learner, input.attemptId, input.lang);
       if (ask.kind === "none") return { status: asked ? "decided" : "none" };
-      if (ask.kind === "stuck") return { status: "assessing" };
+      // Stuck, or another grading (the one the hand-in started, #166) is asking right now: it decides.
+      if (ask.kind === "stuck" || ask.kind === "busy") return { status: "assessing" };
       asked = true;
       // A session of its own per run: a run never reads another's draft.
       const response = await ctx.agent("assessor").send(ask.message, {
@@ -78,7 +103,10 @@ export default defineWorkflowTool({
         signal: ctx.abortSignal,
       });
       const result = await response.result();
-      if (result.status === "cancelled") return { status: "assessing" };
+      if (result.status === "cancelled") {
+        await releaseLease(learner, input.attemptId, ask.lease);
+        return { status: "assessing" };
+      }
       if (result.status === "failed") {
         await logFailure(input.attemptId, ask.run, result.error.message);
         // Stored as a try, so an attempt never takes more than six calls; the next call asks the next try.

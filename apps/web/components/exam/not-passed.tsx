@@ -3,7 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { StatusRing } from "@/components/path/path-modules";
 import { LinkButton } from "@/components/pylab/link-button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/cn";
+import { ProjectReview, ResultPartRow } from "./project-review";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
@@ -20,6 +20,17 @@ export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; l
   const missing = outcome.parts.filter((part) => !part.passed);
   const training = outcome.training;
   const next = training?.next ?? null;
+  // P4–P5: writing code is the only part missing, and the project is why (#166): say so instead of the part's name.
+  const project = outcome.project;
+  const exercisesEnough = outcome.parts.some((part) => part.part === 2 && part.score >= part.needed);
+  const projectLead =
+    project && exercisesEnough && missing.length === 1 && missing[0]?.part === 2
+      ? !project.testsPassed
+        ? t("projectTestsLead")
+        : project.rubric === "not_met"
+          ? t("projectRubricLead")
+          : null
+      : null;
 
   return (
     <main className="mx-auto flex w-full max-w-[600px] flex-col gap-5 px-(--page-gutter) py-12 max-md:py-8">
@@ -31,44 +42,25 @@ export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; l
         {passed.length > 0
           ? `${t("keptLead", { passed: passed.length, total: outcome.parts.length, days: outcome.partialValidDays })} `
           : null}
-        {t("missingLead", {
-          count: missing.length,
-          parts: format.list(
-            missing.map((part) => tExam(`parts.${part.part}.title`)),
-            { type: "conjunction" },
-          ),
-        })}
+        {projectLead ??
+          t("missingLead", {
+            count: missing.length,
+            parts: format.list(
+              missing.map((part) => tExam(`parts.${part.part}.title`)),
+              { type: "conjunction" },
+            ),
+          })}
       </p>
 
       <Card size="sm">
         <ul className="m-0 flex list-none flex-col p-0">
           {outcome.parts.map((part) => (
-            <li
-              key={part.part}
-              className="flex items-center justify-between gap-3 border-t border-halo py-3 first:border-t-0"
-              data-testid={`exam-result-part-${part.part}`}
-            >
-              <span>{tExam(`parts.${part.part}.title`)}</span>
-              <span className={cn("font-mono text-sm", part.passed ? "text-(--success)" : "text-(--destructive)")}>
-                <span aria-hidden>{part.passed ? "✓ " : "✗ "}</span>
-                <span className="sr-only">{part.passed ? t("passed") : t("notPassed")} · </span>
-                {part.carried
-                  ? t("carried")
-                  : part.part === 1
-                    ? part.passed
-                      ? t("percent", { value: Math.round(part.score * 100) })
-                      : t("percentNeeded", {
-                          value: Math.round(part.score * 100),
-                          needed: Math.round(part.needed * 100),
-                        })
-                    : part.passed
-                      ? t("count", { score: part.score, of: part.of })
-                      : t("countNeeded", { score: part.score, of: part.of, needed: part.needed })}
-              </span>
-            </li>
+            <ResultPartRow key={part.part} part={part} project={project} withNeeded />
           ))}
         </ul>
       </Card>
+
+      {project ? <ProjectReview project={project} improveFirst /> : null}
 
       {training && training.missed.length > 0 ? (
         <Card size="sm" className="gap-3" data-testid="exam-train">

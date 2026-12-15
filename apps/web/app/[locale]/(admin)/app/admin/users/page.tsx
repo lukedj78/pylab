@@ -1,4 +1,4 @@
-import { isRole } from "@pylab/auth/access";
+import { isRole, roleCan } from "@pylab/auth/access";
 import { type AdminUserRow, listUsers } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -10,6 +10,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { UserActions } from "./_components/user-actions";
+
+// "Resume the exam's assessment" asks the assessor after the response (#166), within this limit (actions.ts).
+export const maxDuration = 300;
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ q?: string | string[] }> };
 
@@ -107,6 +110,7 @@ export default async function AdminUsersPage({ params, searchParams }: Props) {
                     <TableCell className="w-10 text-end">
                       <UserActions
                         user={{ id: row.id, email: row.email, role, banned: off, self: row.id === actor.userId }}
+                        canReassess={roleCan(actor.role, { exam: ["reassess"] })}
                       />
                     </TableCell>
                   </TableRow>

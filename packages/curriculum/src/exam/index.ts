@@ -28,12 +28,16 @@ export const EXAM_ITEMS: readonly Item[] = [
   ...EXAM_P3_DEBUG,
 ];
 
-/** The three parts of an exam, in order (board E1): reading code and concepts, writing code, debugging. */
+/**
+ * The parts of an exam, in order (board E1): reading code and concepts, writing code, debugging, and in P4–P5 the
+ * final project (#166), which is part of writing code: asked after the debugging, only when the form has one.
+ */
 export const EXAM_PARTS = [
-  { part: 1, skills: ["read_code", "concepts"], minutes: 15 },
-  { part: 2, skills: ["write_code"], minutes: 30 },
-  { part: 3, skills: ["debug"], minutes: 10 },
-] as const satisfies readonly { part: number; skills: readonly Skill[]; minutes: number }[];
+  { part: 1, skills: ["read_code", "concepts"], minutes: 15, project: false },
+  { part: 2, skills: ["write_code"], minutes: 30, project: false },
+  { part: 3, skills: ["debug"], minutes: 10, project: false },
+  { part: 4, skills: ["write_code"], minutes: 40, project: true },
+] as const satisfies readonly { part: number; skills: readonly Skill[]; minutes: number; project: boolean }[];
 
 export type ExamPartNumber = (typeof EXAM_PARTS)[number]["part"];
 
@@ -44,7 +48,8 @@ export interface ExamForm {
   readonly items: Readonly<Record<Skill, readonly string[]>>;
   /**
    * P4–P5: the final project, a longer `code_exercise` item graded by its tests and then by the assessor's rubric
-   * (#164). Part of writing code; how the exam asks it comes with #166.
+   * (#164). Part of writing code, asked as the exam's fourth part (#166). Its brief is a few paragraphs separated by a
+   * blank line; a paragraph whose first line starts with `## ` is headed by the rest of that line (board E2).
    */
   readonly project?: string;
 }

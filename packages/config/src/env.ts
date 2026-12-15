@@ -199,6 +199,14 @@ export function localSandboxInProduction(env: { SANDBOX_LOCAL_E2E?: string; VERC
   return env.SANDBOX_LOCAL_E2E === "1" && env.VERCEL !== "1";
 }
 
+/**
+ * Whether the stand-in P4 exam of the end-to-end tests may be used (#166, @pylab/curriculum EXAM_FIXTURE_FORMS): the
+ * e2e server only (EXAM_FIXTURES_E2E=1), never on Vercel.
+ */
+export function examFixturesOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.EXAM_FIXTURES_E2E === "1" && env.VERCEL !== "1";
+}
+
 export function readSandboxEnv(source: Record<string, string | undefined> = process.env): SandboxEnv {
   return sandboxEnvSchema.parse(source);
 }

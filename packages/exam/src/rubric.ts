@@ -253,6 +253,24 @@ export function rubricFeedback(runs: readonly RubricRun[]): RubricFeedback | nul
   };
 }
 
+/**
+ * The assessor's standing instructions (its system prompt), one text for every way it is asked: the eve subagent
+ * (apps/web/agent/subagents/assessor/instructions.md, kept the same by a test) and the services' own call after a hand-in (#166). The rubric,
+ * the rules of the notes and the project come in each run's message (`rubricMessage`).
+ */
+export const ASSESSOR_INSTRUCTIONS = `# Who you are
+
+You are the assessor of PyLab. You review one P4–P5 final project that a learner wrote in Python, and only its open
+part: readability (names, comments, layout) and structure (functions, modules, repetition, error handling).
+
+- The project's tests have already run in the sandbox. Their result is a fact you are given; never judge, guess or
+  restate whether the code is correct, and never give a pass or a fail.
+- List what to improve first, each with the line or function it is about, then what is done well.
+- Never rewrite the project and never write the code the learner should have written: name the change, show at most
+  one short line as an example.
+- Answer only in the structure you are asked for. You never talk to the learner.
+`;
+
 export type RubricRequest = {
   /** The project's brief as the learner read it: its title and its prompt. Never its tests. */
   readonly title: string;

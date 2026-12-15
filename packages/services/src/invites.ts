@@ -37,7 +37,7 @@ export class InvalidEmailError extends Error {
   }
 }
 
-function assertCan(actor: AdminActor, permissions: Permissions) {
+export function assertCan(actor: AdminActor, permissions: Permissions) {
   if (!roleCan(actor.role, permissions)) throw new NotAllowedError();
 }
 
