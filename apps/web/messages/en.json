@@ -133,20 +133,123 @@
   },
   "Landing": {
     "eyebrow": "Beta by invitation",
-    "title": "Learn Python one step at a time",
-    "lead": "PyLab takes you from the basics to classes along a guided path.",
-    "point1": "10-minute lessons, one after the other",
-    "point2": "Write real code, and tests tell you at once if it works",
-    "point3": "A tutor that helps you without giving away the solution",
+    "title": "From zero to real Python. Then on to AI.",
+    "titleLine1": "From zero to real Python.",
+    "titleLine2": "Then on to AI.",
+    "lead": "Five levels, 10-minute lessons and tests that tell you at once if your code works. One step at a time.",
     "signIn": "Sign in",
     "haveInvite": "I have an invite",
     "inviteOnly": "For now you need an invite to join.",
+    "nav": {
+      "label": "Sections",
+      "levels": "The levels",
+      "how": "How it works"
+    },
     "code": {
-      "fn": "greet",
-      "arg": "name",
-      "template": "f\"Hello {name}!\"",
-      "output": "Hello Ada!"
-    }
+      "file": "lesson_3.py",
+      "tag": "P2 · Functions",
+      "fn": "average",
+      "arg": "grades",
+      "tests": "Tests · 3 of 3"
+    },
+    "levels": {
+      "eyebrow": "The levels",
+      "title": "Five levels. And a branch for AI.",
+      "lead": "A main line from P1 to P5. From P3 a branch takes Python into AI and runs alongside it, like a branch next to main.",
+      "mainEyebrow": "Track 1 · main line",
+      "mainTitle": "Python",
+      "mainScale": "P1–P5 scale",
+      "laneMain": "PY",
+      "laneAi": "AI",
+      "band": "band {range}",
+      "fork": "AI branch",
+      "forkLong": "the AI branch starts here",
+      "explainEyebrow": "Two tracks",
+      "explain": "The <main>Python</main> line runs from P1 to P5. After the P3 exam the <ai>Python for AI</ai> branch opens and runs alongside it: you can follow both.",
+      "legendMain": "Python · P1–P5",
+      "legendAi": "AI · A1–A5 + exam",
+      "startEyebrow": "Where you start",
+      "startTitle": "You don't have to start at P1.",
+      "start": "The placement test measures how you read and write code and puts you at the right level. The level is an estimate that updates as you learn.",
+      "aiEyebrow": "Track 2 · branch from P3",
+      "aiTitle": "Python for AI",
+      "aiMeta": "5 modules and an exam with a project · 10-minute lessons",
+      "optional": "optional",
+      "p": {
+        "P1": {
+          "name": "Foundations",
+          "topics": "variables, types, conditions, loops",
+          "range": "10–25"
+        },
+        "P2": {
+          "name": "Basics",
+          "topics": "functions, lists, dictionaries, strings, files",
+          "range": "26–42"
+        },
+        "P3": {
+          "name": "Intermediate",
+          "topics": "comprehensions, exceptions, modules, classes, tests",
+          "range": "43–58"
+        },
+        "P4": {
+          "name": "Advanced",
+          "topics": "generators, decorators, typing, async basics",
+          "range": "59–75"
+        },
+        "P5": {
+          "name": "Expert",
+          "topics": "concurrency, packaging, performance",
+          "range": "76–90"
+        }
+      },
+      "a": {
+        "A1": {
+          "name": "Working with data",
+          "desc": "Read a file, clean it, ask it questions"
+        },
+        "A2": {
+          "name": "Talking to a model",
+          "desc": "Send a request from code and see what it costs"
+        },
+        "A3": {
+          "name": "Tools and documents",
+          "desc": "Let it use your functions and answer from your files"
+        },
+        "A4": {
+          "name": "A small agent",
+          "desc": "It reasons in steps, and how to check it"
+        },
+        "A5": {
+          "name": "Training a simple model",
+          "desc": "To see what happens inside"
+        },
+        "E": {
+          "name": "AI exam with a project",
+          "desc": "A final project with a real model"
+        }
+      }
+    },
+    "how": {
+      "eyebrow": "How it works",
+      "title": "You always know where you are and what comes next.",
+      "s1": {
+        "title": "A test places you",
+        "text": "Reading and coding questions. At the end you know your level, shown as an estimate, and where you start."
+      },
+      "s2": {
+        "title": "10-minute lessons",
+        "text": "A short explanation, then you write real code. Tests tell you at once if it works; the tutor helps without giving away the solution."
+      },
+      "s3": {
+        "title": "An exam to move up",
+        "text": "Clear, fixed rules and hidden tests on the server. Pass it and the level is yours; if not, you know what is missing."
+      }
+    },
+    "cta": {
+      "title": "Your first level is waiting.",
+      "lead": "Got an invite? Ten minutes is all it takes to start."
+    },
+    "footer": "PyLab · Python, one step at a time"
   },
   "Auth": {
     "fields": {

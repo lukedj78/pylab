@@ -1,17 +1,47 @@
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
-import { codesTo, latestCode } from "./outbox";
+import { codesTo, latestCode, signInWithCode } from "./outbox";
 
 test.describe("the scaffold", () => {
   test("serves the beta landing in English and Italian", async ({ page }) => {
     await page.goto("/en");
-    await expect(page.getByRole("heading", { name: "Learn Python one step at a time" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "From zero to real Python. Then on to AI." }),
+    ).toBeVisible();
     await expect(page.getByText("For now you need an invite to join.")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.goto("/it");
-    await expect(page.getByRole("heading", { name: "Impara Python un passo alla volta" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Da zero a Python vero. Poi all'AI." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cinque livelli. E un ramo per l'AI." })).toBeVisible();
+    // The levels graph plays its entrance once it is in view: the AI branch leaves P3 and ends at the exam.
+    const exam = page.getByRole("heading", { name: "Esame AI con progetto" });
+    await exam.scrollIntoViewIfNeeded();
+    await expect(page.getByRole("heading", { name: "Python per l'AI" })).toBeVisible();
+    await expect(exam).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "it");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "pylab");
+  });
+
+  test("draws the levels graph on a phone too, top to bottom", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/it");
+    const exam = page.getByRole("heading", { name: "Esame AI con progetto" });
+    await exam.scrollIntoViewIfNeeded();
+    // On a phone the AI track opens with its own card under P3, then its modules follow P4 and P5.
+    await expect(page.getByRole("heading", { name: "Python per l'AI" })).toBeVisible();
+    await expect(page.getByText("da qui parte il ramo AI")).toBeVisible();
+    await expect(exam).toBeVisible();
+  });
+
+  test("sends a signed-in visitor of the home straight on to Today", async ({ page }) => {
+    await signInWithCode(page, ADMIN_EMAIL);
+    // The session cookie is the real one, set by the sign-in: no "Sign in" or "I have an invite" for someone already in.
+    expect((await page.context().cookies()).some((cookie) => cookie.name.includes("session"))).toBe(true);
+    for (const path of ["/it", "/en", "/"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/(it|en)\/app$/);
+      await expect(page.getByRole("link", { name: /^(Accedi|Sign in)$/ })).toHaveCount(0);
+    }
   });
 
   test("answers unknown paths with the localized not-found page", async ({ page }) => {

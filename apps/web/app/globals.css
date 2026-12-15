@@ -1463,3 +1463,174 @@
     animation: pylab-tick calc(180ms * var(--motion-speed)) var(--ease-out) calc(var(--tick-i, 0) * 40ms * var(--motion-speed)) backwards;
   }
 }
+
+/* H1, the public home, and its movement (H2): each entrance plays once, only opacity, transform, clip-path and SVG
+   strokes, and with reduced motion the page is drawn settled. */
+.home-dots {
+  background-image: radial-gradient(circle at 2px 2px, #314158 1.2px, transparent 1.3px);
+  background-size: 28px 28px;
+  opacity: 0.5;
+}
+.home-type {
+  display: inline-block;
+  white-space: pre;
+}
+.home-line {
+  position: absolute;
+  width: 3px;
+  translate: -1.5px 0;
+}
+.home-line-top {
+  top: 0;
+  height: 50%;
+}
+.home-line-bottom {
+  top: 50%;
+  bottom: 0;
+}
+/* The horizontal graph (H1 desktop): half lines that meet across columns, and the elbow that turns the drop out of P3
+   to the right, into the branch's lane. */
+.home-hline {
+  position: absolute;
+  top: calc(50% - 1.5px);
+  height: 3px;
+}
+.home-hline-left {
+  left: 0;
+  width: 50%;
+}
+.home-hline-right {
+  left: 50%;
+  right: 0;
+}
+.home-elbow {
+  position: absolute;
+  left: calc(50% - 1.5px);
+  right: 0;
+  top: 0;
+  height: calc(50% + 1.5px);
+  border-left: 3px solid #8e51ff;
+  border-bottom: 3px solid #8e51ff;
+  border-bottom-left-radius: 16px;
+}
+/* The elbow where the AI branch leaves P3: out of the node, round the corner, down into the branch's lane. */
+.home-fork {
+  position: absolute;
+  left: var(--lane-main);
+  width: calc(var(--lane-branch) - var(--lane-main) + 1.5px);
+  top: calc(50% - 1.5px);
+  bottom: 0;
+  border-top: 3px solid #8e51ff;
+  border-right: 3px solid #8e51ff;
+  border-top-right-radius: 14px;
+}
+.home-card {
+  transition:
+    translate calc(160ms * var(--motion-speed)) var(--ease-out),
+    border-color calc(160ms * var(--motion-speed)) var(--ease-out);
+}
+@media (hover: hover) {
+  article.home-card:hover {
+    translate: 0 -4px;
+    border-color: var(--brand);
+  }
+}
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes home-fade-up {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes home-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes home-grow-y {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes home-grow-x {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes home-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes home-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A · the hero on arrival: the words rise, the lesson types itself, the tests turn green, the rail draws. */
+  .home-rise {
+    animation: home-rise calc(500ms * var(--motion-speed)) var(--ease-out) calc(var(--rise, 0) * 150ms) backwards;
+  }
+  .home-code {
+    animation: home-fade calc(400ms * var(--motion-speed)) var(--ease-out) 400ms backwards;
+  }
+  .home-type {
+    animation: home-type calc(var(--n) * 30ms) steps(var(--n)) var(--at) backwards;
+  }
+  .home-test {
+    animation: home-fade calc(200ms * var(--motion-speed)) var(--ease-out) calc(var(--done) + var(--i) * 120ms) backwards;
+  }
+  .home-test svg path {
+    animation: pylab-tick calc(180ms * var(--motion-speed)) var(--ease-out) calc(var(--done) + var(--i) * 120ms + 60ms)
+      backwards;
+  }
+  .home-rail {
+    transform-origin: left;
+    animation: home-grow-x calc(225ms * var(--motion-speed)) linear calc(var(--done) + 400ms + var(--i) * 225ms) backwards;
+  }
+
+  /* B · the levels, on scroll: the main line runs down row by row, the branch leaves P3 and runs alongside. */
+  /* Waiting to be seen: transparent, never hidden, so a screen reader reads the levels before they play. */
+  .home-reveal[data-reveal="pending"] :is(.home-line, .home-hline, .home-fork, .home-elbow, .home-node, .home-card, .home-item) {
+    opacity: 0;
+  }
+  .home-reveal[data-reveal="shown"] .home-line {
+    transform-origin: top;
+    animation: home-grow-y calc(50ms * var(--motion-speed)) linear calc(var(--row) * 100ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-line-bottom {
+    animation-delay: calc(var(--row) * 100ms + 50ms);
+  }
+  .home-reveal[data-reveal="shown"] .home-hline {
+    transform-origin: left;
+    animation: home-grow-x calc(50ms * var(--motion-speed)) linear calc(var(--row) * 100ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-hline-right {
+    animation-delay: calc(var(--row) * 100ms + 50ms);
+  }
+  .home-reveal[data-reveal="shown"] .home-elbow {
+    animation: home-fade calc(250ms * var(--motion-speed)) var(--ease-out) calc(var(--row) * 100ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-node {
+    animation: home-pop calc(200ms * var(--motion-speed)) var(--ease-out) calc(var(--row) * 100ms + 50ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-fork {
+    animation: home-fade calc(250ms * var(--motion-speed)) var(--ease-out) calc(var(--row) * 100ms + 100ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-card {
+    animation: home-fade-up calc(300ms * var(--motion-speed)) var(--ease-out) calc(var(--row) * 80ms) backwards;
+  }
+  .home-reveal[data-reveal="shown"] .home-item {
+    animation: home-fade-up calc(300ms * var(--motion-speed)) var(--ease-out) calc(var(--i) * 100ms) backwards;
+  }
+}

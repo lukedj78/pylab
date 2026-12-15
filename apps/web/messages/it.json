@@ -133,20 +133,123 @@
   },
   "Landing": {
     "eyebrow": "Beta su invito",
-    "title": "Impara Python un passo alla volta",
-    "lead": "PyLab ti porta dalle basi alle classi con un percorso guidato, in italiano.",
-    "point1": "Lezioni da 10 minuti, una dopo l'altra",
-    "point2": "Scrivi codice vero e i test ti dicono subito se funziona",
-    "point3": "Un tutor che ti aiuta senza darti la soluzione",
+    "title": "Da zero a Python vero. Poi all'AI.",
+    "titleLine1": "Da zero a Python vero.",
+    "titleLine2": "Poi all'AI.",
+    "lead": "Cinque livelli, lezioni da 10 minuti e test che ti dicono subito se il codice funziona. In italiano, un passo alla volta.",
     "signIn": "Accedi",
     "haveInvite": "Ho un invito",
     "inviteOnly": "Per ora si entra solo con un invito.",
+    "nav": {
+      "label": "Sezioni",
+      "levels": "I livelli",
+      "how": "Come funziona"
+    },
     "code": {
-      "fn": "saluta",
-      "arg": "nome",
-      "template": "f\"Ciao {nome}!\"",
-      "output": "Ciao Ada!"
-    }
+      "file": "lezione_3.py",
+      "tag": "P2 · Funzioni",
+      "fn": "media",
+      "arg": "voti",
+      "tests": "Test · 3 su 3"
+    },
+    "levels": {
+      "eyebrow": "I livelli",
+      "title": "Cinque livelli. E un ramo per l'AI.",
+      "lead": "Una linea principale da P1 a P5. Da P3 si stacca un ramo che porta Python nel mondo dell'AI e corre in parallelo, come un branch accanto a main.",
+      "mainEyebrow": "Binario 1 · linea principale",
+      "mainTitle": "Python",
+      "mainScale": "scala P1–P5",
+      "laneMain": "PY",
+      "laneAi": "AI",
+      "band": "banda {range}",
+      "fork": "ramo AI",
+      "forkLong": "da qui parte il ramo AI",
+      "explainEyebrow": "Due binari",
+      "explain": "La linea <main>Python</main> va da P1 a P5. Dopo l'esame di P3 si apre il ramo <ai>Python per l'AI</ai>, che corre in parallelo: puoi seguirli tutti e due.",
+      "legendMain": "Python · P1–P5",
+      "legendAi": "AI · A1–A5 + esame",
+      "startEyebrow": "Da dove parti",
+      "startTitle": "Non parti per forza da P1.",
+      "start": "Il test d'ingresso misura come leggi e scrivi codice e ti mette nel livello giusto. Il livello è una stima che si aggiorna mentre impari.",
+      "aiEyebrow": "Binario 2 · ramo che parte da P3",
+      "aiTitle": "Python per l'AI",
+      "aiMeta": "5 moduli e un esame con progetto · lezioni da 10 minuti",
+      "optional": "facoltativo",
+      "p": {
+        "P1": {
+          "name": "Fondamenti",
+          "topics": "variabili, tipi, condizioni, cicli",
+          "range": "10–25"
+        },
+        "P2": {
+          "name": "Base",
+          "topics": "funzioni, liste, dizionari, stringhe, file",
+          "range": "26–42"
+        },
+        "P3": {
+          "name": "Intermedio",
+          "topics": "comprehension, eccezioni, moduli, classi, test",
+          "range": "43–58"
+        },
+        "P4": {
+          "name": "Avanzato",
+          "topics": "generatori, decoratori, typing, async di base",
+          "range": "59–75"
+        },
+        "P5": {
+          "name": "Esperto",
+          "topics": "concorrenza, packaging, prestazioni",
+          "range": "76–90"
+        }
+      },
+      "a": {
+        "A1": {
+          "name": "Lavorare con i dati",
+          "desc": "Leggere un file, pulirlo, farci domande"
+        },
+        "A2": {
+          "name": "Parlare con un modello",
+          "desc": "Mandare una richiesta dal codice e capire quanto costa"
+        },
+        "A3": {
+          "name": "Strumenti e documenti",
+          "desc": "Fargli usare le tue funzioni e rispondere dai tuoi file"
+        },
+        "A4": {
+          "name": "Un piccolo agente",
+          "desc": "Ragiona a passi, più il modo di verificarlo"
+        },
+        "A5": {
+          "name": "Addestrare un modello semplice",
+          "desc": "Per capire cosa succede dentro"
+        },
+        "E": {
+          "name": "Esame AI con progetto",
+          "desc": "Un progetto finale con un modello vero"
+        }
+      }
+    },
+    "how": {
+      "eyebrow": "Come funziona",
+      "title": "Sai sempre dove sei e cosa viene dopo.",
+      "s1": {
+        "title": "Un test ti colloca",
+        "text": "Domande di lettura e di codice. Alla fine sai il tuo livello, presentato come stima, e da dove parti."
+      },
+      "s2": {
+        "title": "Lezioni da 10 minuti",
+        "text": "Spiegazione breve, poi scrivi codice vero. I test ti dicono subito se funziona, il tutor ti aiuta senza darti la soluzione."
+      },
+      "s3": {
+        "title": "Un esame per salire",
+        "text": "Regole chiare e fisse, test nascosti sul server. Se lo passi, il livello è tuo; se no, sai cosa ti manca."
+      }
+    },
+    "cta": {
+      "title": "Il primo livello ti aspetta.",
+      "lead": "Hai ricevuto un invito? Ti bastano dieci minuti per cominciare."
+    },
+    "footer": "PyLab · Python, un passo alla volta"
   },
   "Auth": {
     "fields": {
