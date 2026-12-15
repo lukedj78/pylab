@@ -51,9 +51,12 @@ export interface CurriculumContent {
 
 /** A release that does not hold together: every problem found, so one fix round is enough. */
 export class ContentError extends Error {
-  constructor(readonly problems: readonly string[]) {
+  readonly problems: readonly string[];
+  // No parameter property: Node runs this file with type stripping only (pnpm items:eval).
+  constructor(problems: readonly string[]) {
     super(`invalid curriculum content: ${problems.slice(0, 10).join("; ")}${problems.length > 10 ? "; …" : ""}`);
     this.name = "ContentError";
+    this.problems = problems;
   }
 }
 
