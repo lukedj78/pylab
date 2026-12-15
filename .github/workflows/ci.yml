@@ -14,10 +14,12 @@ on:
       - ".workflow/**"
       - "README.md"
 
-# A newer push to a PR supersedes the older run; runs on main never cancel each other, so a red main is never hidden by
-# the next merge.
+# A newer push to a PR supersedes the older run. A run on main never cancels another, and a waiting one is not replaced
+# either: GitHub keeps one waiting run per concurrency group, so with a single group for main each merge cancelled the
+# waiting run of the merge before it while the runner was busy, and no commit of main got a verdict (deploys take the
+# newest commit whose suite passed, so they stood still). Each push gets its own group: every commit is verified in turn.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-main-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
