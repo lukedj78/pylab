@@ -49,6 +49,14 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "microphone=(), camera=(), geolocation=(), payment=()" },
         ],
       },
+      {
+        // Pyodide's own files (scripts/copy-pyodide.mjs) never change under a version folder: the browser keeps them
+        // for a year and never asks again, so only a learner's first lesson downloads ~6 MB, even right after a
+        // deploy has emptied the CDN. worker.mjs is PyLab's code and changes without a new folder: not listed.
+        source:
+          "/pyodide/:version/:file(pyodide\\.asm\\.wasm|pyodide\\.asm\\.mjs|pyodide\\.mjs|pyodide-lock\\.json|python_stdlib\\.zip)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   async rewrites() {

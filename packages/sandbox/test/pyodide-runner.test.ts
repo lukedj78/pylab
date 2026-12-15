@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FromWorker, WorkerPort } from "../src/pyodide/protocol.ts";
 import { createPyodideRunner } from "../src/pyodide/runner.ts";
 import { nodePyodideWorker } from "./support/node-worker-port.ts";
 import { securitySuite } from "./support/security-suite.ts";
@@ -43,5 +44,40 @@ describe("Pyodide runner", () => {
     const result = await runner.run({ code: "while True: pass", limits: { timeoutMs: 30_000 } });
     expect(result.status).toBe("timeout");
     expect(Date.now() - started).toBeLessThan(limits.timeoutMs + 3_000);
+  });
+});
+
+describe("Pyodide runner boot", () => {
+  /** A worker that never starts the first time (an error) and starts the second time. */
+  function flakyWorkers() {
+    let created = 0;
+    const createWorker = (): WorkerPort => {
+      const attempt = ++created;
+      let onMessage: (message: FromWorker) => void = () => {};
+      let onError: (error: unknown) => void = () => {};
+      return {
+        postMessage: (message) => {
+          if (message.type !== "init") return;
+          queueMicrotask(() => (attempt === 1 ? onError(new Error("network")) : onMessage({ type: "ready" })));
+        },
+        onMessage: (handler) => {
+          onMessage = handler;
+        },
+        onError: (handler) => {
+          onError = handler;
+        },
+        terminate: () => {},
+      };
+    };
+    return { createWorker, created: () => created };
+  }
+
+  it("starts a fresh worker when warmup is called again after a failed boot", async () => {
+    const workers = flakyWorkers();
+    const flaky = createPyodideRunner({ createWorker: workers.createWorker });
+    await expect(flaky.warmup()).rejects.toThrow("network");
+    await expect(flaky.warmup()).resolves.toBeUndefined();
+    expect(workers.created()).toBe(2);
+    await flaky.dispose();
   });
 });

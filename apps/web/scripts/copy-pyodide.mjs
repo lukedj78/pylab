@@ -15,6 +15,7 @@ const require = createRequire(join(dirname(fileURLToPath(import.meta.url)), "../
 const source = dirname(require.resolve("pyodide/package.json"));
 const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
 const target = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "pyodide", version);
+// Keep in step with the immutable Cache-Control rule in next.config.ts.
 const FILES = ["pyodide.asm.mjs", "pyodide.asm.wasm", "pyodide.mjs", "pyodide-lock.json", "python_stdlib.zip"];
 
 await mkdir(target, { recursive: true });

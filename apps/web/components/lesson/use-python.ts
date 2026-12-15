@@ -22,7 +22,9 @@ function start(): Shared {
     // A slow phone on a slow network: give the first download time, then offer the server (X7).
     bootTimeoutMs: 45_000,
   });
-  const ready = runner.warmup();
+  // One quiet second try before the page gives up on the browser (X7): a first boot can run out of time on a cold CDN
+  // (right after a deploy), and the second one finds the CDN warm and the files already downloaded in the cache.
+  const ready = runner.warmup().catch(() => runner.warmup());
   ready.catch(() => {});
   return { runner, ready };
 }
