@@ -87,15 +87,12 @@ export default async function PlacementResultPage({ params }: Props) {
         </ul>
       </Card>
 
-      <aside
-        className="flex flex-col gap-1 rounded-(--radius-surface) border border-violet bg-violet-soft p-4"
-        data-testid="placement-tutor-note"
-      >
+      <Card variant="soft" size="sm" className="gap-1 bg-violet-soft" data-testid="placement-tutor-note">
         <p className="m-0 font-mono text-caption uppercase tracking-[0.18em] text-violet">{t("tutor")}</p>
         <p className="m-0">
           {even || !outcome.weakest ? t("tutorEven") : t("tutorNote", { skill: tSkills(`${outcome.weakest}.title`) })}
         </p>
-      </aside>
+      </Card>
 
       {outcome.earnedBand && BANDS.indexOf(outcome.earnedBand) > BANDS.indexOf(band) ? (
         <p className="m-0 rounded-(--radius-surface) bg-info-soft p-3 text-sm" data-testid="placement-earned-note">

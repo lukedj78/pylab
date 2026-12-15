@@ -48,7 +48,7 @@ export default async function ExamResultPage({ params }: Props) {
           {outcome.target}
         </Badge>
       ) : null}
-      <h1 className="m-0 font-heading text-heading-lg" data-testid="exam-result-title">
+      <h1 className="m-0 font-heading text-heading text-balance" data-testid="exam-result-title">
         {completed
           ? t("completedTitle", { band: outcome.target, name: tBands(outcome.target) })
           : promoted
