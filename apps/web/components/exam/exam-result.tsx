@@ -79,7 +79,10 @@ export async function ExamResultPage({ locale, track }: { locale: string; track:
           {outcome.target}
         </Badge>
       ) : null}
-      <h1 className="m-0 font-heading text-heading text-balance" data-testid="exam-result-title">
+      <h1
+        className="m-0 font-heading text-heading text-balance md:w-max md:max-w-[min(900px,calc(100vw-2*var(--page-gutter)))] md:text-nowrap"
+        data-testid="exam-result-title"
+      >
         {completed
           ? t("completedTitle", { band: outcome.target, name: tBands(outcome.target) })
           : promoted

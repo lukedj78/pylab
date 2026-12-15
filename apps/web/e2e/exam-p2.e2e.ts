@@ -72,6 +72,12 @@ test("a learner at the end of P2→P3 passes the P2 exam, becomes P3 and moves o
 
   // E3: promoted to P3, every part passed.
   await expect(page.getByTestId("exam-result-title")).toHaveText("Promoted: you are now P3 · Intermediate");
+  // The title stays on one line at 1440px (#139): its height is one line of its own line height.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const lines = await page
+    .getByTestId("exam-result-title")
+    .evaluate((el) => el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
+  expect(lines).toBeLessThan(1.5);
   await expect(page.getByTestId("exam-earned-band")).toHaveText("P3");
   await expect(page.getByTestId("exam-result-part-1")).toContainText("100%");
   await expect(page.getByTestId("exam-result-part-2")).toContainText("4 of 4");
