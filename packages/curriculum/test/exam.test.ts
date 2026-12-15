@@ -305,8 +305,11 @@ describe("the final projects of the P4–P5 exams (#2)", () => {
   function areasOf(source: string, constructs: readonly Construct[]): string[] {
     const areas: string[] = [];
     if (constructs.some((c) => c === "yield" || c === "yield_from" || c === "genexp")) areas.push("GEN");
-    // A decorator the program writes itself, not only @dataclass, @contextmanager or @wraps.
-    if (/^ *@(?!dataclass\b|contextmanager\b|wraps\b)\w+/m.test(source)) areas.push("DEC");
+    // A decorator the program writes itself, not one of the library's (@dataclass, @property, @wraps…).
+    const library =
+      /^(dataclass|contextmanager|wraps|property|staticmethod|classmethod|abstractmethod|cache|lru_cache)$/;
+    const decorators = [...source.matchAll(/^ *@(\w+)/gm)].map((match) => match[1] ?? "");
+    if (decorators.some((name) => !library.test(name))) areas.push("DEC");
     if (constructs.includes("annotation")) areas.push("TYP");
     if (constructs.includes("with") && /__exit__|@contextmanager/.test(source)) areas.push("CTX");
     if (constructs.includes("async") && constructs.includes("await")) areas.push("ASY");
