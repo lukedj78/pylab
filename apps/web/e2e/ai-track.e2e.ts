@@ -101,3 +101,42 @@ test("after the P3 exam the branch is open and its current lesson opens from the
   await expect(narrow.getByRole("link", { name: new RegExp(`^A1 ${a1.title.en}, `) })).toBeVisible();
   await axe(page);
 });
+
+test("with the branch closed Today has no AI card", async ({ page }) => {
+  await learnerOn(page, "today-closed", { path: "P2_P3", earned: null, overall: "P2" });
+  await page.goto("/en/app");
+  await expect(page.getByTestId("continue-lesson")).toBeVisible();
+  await expect(page.getByTestId("today-ai")).toHaveCount(0);
+});
+
+test("once the branch is open, Today keeps one primary action and leads back to the AI lesson", async ({ page }) => {
+  test.setTimeout(120_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  const first = a1.lessons[0];
+  if (!first) throw new Error("A1 has no lesson");
+
+  // After the P3 exam: the card under "Continue the lesson", inviting to start A1, with a secondary button.
+  await learnerOn(page, "today-open", { path: "P3_P4", earned: "P4", overall: "P4" });
+  await page.goto("/en/app");
+  const card = page.getByTestId("today-ai");
+  await expect(card).toHaveAttribute("data-started", "false");
+  await expect(card).toContainText("Python for AI · branch from P3 · A1");
+  await expect(card).toContainText(`${a1.title.en} · lesson 1 of ${a1.plan.lessons.length + 1}`);
+  await expect(page.getByTestId("today-ai-continue")).toHaveText("Start with data (A1)");
+  await expect(page.getByTestId("today-ai-continue")).toHaveAttribute("data-variant", "secondary");
+  await expect(page.locator("main [data-variant=brand]")).toHaveCount(1);
+  await expect(page.locator("main [data-variant=brand]")).toHaveAttribute("data-testid", "continue-lesson");
+  await axe(page);
+
+  // It opens the AI lesson; back on Today the card continues the branch.
+  await page.getByTestId("today-ai-continue").click();
+  await page.waitForURL(new RegExp(`/en/app/lesson/${first.id}$`));
+  await page.goto("/en/app");
+  await expect(card).toHaveAttribute("data-started", "true");
+  await expect(page.getByTestId("today-ai-continue")).toHaveText("Continue AI");
+
+  // The phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("today-ai-continue")).toBeVisible();
+  await axe(page);
+});
