@@ -425,6 +425,7 @@
   },
   "App": {
     "home": "PyLab home",
+    "tabs": "Sections",
     "nav": "Main",
     "today": "Today",
     "bandEstimate": "{band} · estimate",

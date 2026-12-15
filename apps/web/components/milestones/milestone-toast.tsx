@@ -79,7 +79,7 @@ export function MilestoneToast({ keys, onDone }: { keys: readonly string[]; onDo
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-4 md:justify-end md:px-6"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:justify-end md:px-6"
     >
       {count > 0 ? (
         <Alert

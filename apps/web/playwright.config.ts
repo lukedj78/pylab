@@ -66,7 +66,13 @@ export default defineConfig({
       name: "phone",
       use: { ...devices["iPhone 14"], browserName: "chromium", defaultBrowserType: "chromium" },
       // The account page (F1) and the passkeys (A5, F1) on a phone too.
-      testMatch: ["**/learner.e2e.ts", "**/placement.e2e.ts", "**/account.e2e.ts", "**/passkey.e2e.ts"],
+      testMatch: [
+        "**/learner.e2e.ts",
+        "**/placement.e2e.ts",
+        "**/account.e2e.ts",
+        "**/passkey.e2e.ts",
+        "**/tab-bar.e2e.ts",
+      ],
     },
     {
       name: "italian",

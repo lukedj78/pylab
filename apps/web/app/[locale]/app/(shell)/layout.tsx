@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { PasskeyPrompt } from "@/components/account/passkey-prompt";
 import { AppHeader } from "@/components/app/app-header";
+import { AppTabBar } from "@/components/app/app-tab-bar";
 import { currentAccess } from "@/lib/access";
 import { displayName } from "@/lib/display-name";
 import { PASSKEY_LATER_COOKIE } from "@/lib/passkey-device";
@@ -31,13 +32,14 @@ export default async function ShellLayout({ children }: { children: ReactNode })
     offerPasskey(caller.userId),
   ]);
   return (
-    <div className="min-h-dvh bg-page">
+    <div className="min-h-dvh bg-page max-md:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
       <AppHeader
         band={profile ? (profile.overallBand ?? "P1") : null}
         earned={profile?.earnedBand ?? null}
         name={displayName(caller)}
       />
       {children}
+      <AppTabBar />
       {offer && <PasskeyPrompt />}
     </div>
   );
