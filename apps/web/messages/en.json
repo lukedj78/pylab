@@ -1116,5 +1116,29 @@
         "failed": "The account was not deleted. Try again in a moment."
       }
     }
+  },
+  "System": {
+    "signIn": "Sign in",
+    "notFound": {
+      "code": "page[\"this\"]\nKeyError: 'this'",
+      "title": "This page does not exist",
+      "body": "The link may be wrong, or the page may have moved.",
+      "back": "Back to Today"
+    },
+    "error": {
+      "code": "HTTPError: 500 Internal Server Error",
+      "title": "Something went wrong",
+      "body": "It is not your fault. Your work is saved: try again in a few seconds. If it happens again, we already get a report.",
+      "retry": "Try again",
+      "back": "Back to Today",
+      "digest": "error code {digest}"
+    },
+    "maintenance": {
+      "code": "import time\ntime.sleep(1800)  # back soon",
+      "title": "PyLab is under maintenance",
+      "body": "We are updating the platform. Your progress is safe.",
+      "until": "We are back at {time} (Italian time).",
+      "reload": "Reload the page"
+    }
   }
 }

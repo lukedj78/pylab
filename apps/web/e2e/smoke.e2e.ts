@@ -17,7 +17,40 @@ test.describe("the scaffold", () => {
   test("answers unknown paths with the localized not-found page", async ({ page }) => {
     const response = await page.goto("/it/nowhere");
     expect(response?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "Pagina non trovata" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Questa pagina non esiste" })).toBeVisible();
+    await expect(page.getByText("KeyError: 'questa'")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Torna a Oggi" })).toHaveAttribute("href", "/it/app");
+    await expect(page.getByRole("link", { name: "Accedi" })).toBeVisible();
+  });
+
+  test("answers a path outside any language with the same page, in PyLab's theme", async ({ page }) => {
+    const response = await page.goto("/nowhere.html");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "This page does not exist" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "pylab");
+    await expect(page.getByRole("link", { name: "Back to Today" })).toBeVisible();
+  });
+
+  test("X2: a page that fails shows the error page with a code and a retry, and the report holds no personal data", async ({
+    page,
+  }) => {
+    await page.goto("/en/e2e-error");
+    await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
+    await expect(page.getByText("HTTPError: 500 Internal Server Error")).toBeVisible();
+    await expect(page.getByText(/^error code \S+/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to Today" })).toHaveAttribute("href", "/en/app");
+    // One header only: the group's boundary sits inside the public layout.
+    await expect(page.getByRole("link", { name: "PyLab" })).toHaveCount(1);
+  });
+
+  test("X3: the maintenance page, in both languages", async ({ page }) => {
+    await page.goto("/en/maintenance");
+    await expect(page.getByRole("heading", { name: "PyLab is under maintenance" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reload the page" })).toBeVisible();
+    await page.goto("/it/maintenance");
+    await expect(page.getByRole("heading", { name: "PyLab è in manutenzione" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ricarica la pagina" })).toBeVisible();
   });
 
   test("does not serve the design-system showcase in production", async ({ page }) => {

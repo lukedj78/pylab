@@ -1116,5 +1116,29 @@
         "failed": "L'account non è stato eliminato. Riprova tra poco."
       }
     }
+  },
+  "System": {
+    "signIn": "Accedi",
+    "notFound": {
+      "code": "pagina[\"questa\"]\nKeyError: 'questa'",
+      "title": "Questa pagina non esiste",
+      "body": "Forse il link è sbagliato o la pagina è stata spostata.",
+      "back": "Torna a Oggi"
+    },
+    "error": {
+      "code": "HTTPError: 500 Internal Server Error",
+      "title": "Qualcosa è andato storto",
+      "body": "Non è colpa tua. Il tuo lavoro è salvato: riprova tra qualche secondo. Se succede ancora, ci arriva già una segnalazione.",
+      "retry": "Riprova",
+      "back": "Torna a Oggi",
+      "digest": "codice errore {digest}"
+    },
+    "maintenance": {
+      "code": "import time\ntime.sleep(1800)  # torniamo presto",
+      "title": "PyLab è in manutenzione",
+      "body": "Stiamo aggiornando la piattaforma. I tuoi progressi sono al sicuro.",
+      "until": "Torniamo alle {time} (ora italiana).",
+      "reload": "Ricarica la pagina"
+    }
   }
 }

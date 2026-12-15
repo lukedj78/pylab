@@ -126,6 +126,8 @@ export default defineConfig({
         PAYMENTS_PROVIDER: "none",
         ANALYTICS_PROVIDER: "none",
         CRON_SECRET: "e2e-only-cron-secret",
+        // Opens /e2e-error, a page that throws, so the server-error page (X2) can be tested (app/[locale]/(public)/e2e-error).
+        E2E_ERROR_ROUTE: "1",
         DATA_RETENTION_DAYS: "180",
         // The tutor's model is the mock endpoint (e2e/mock-model.mjs): no provider, no key.
         AI_PROVIDER: "",
