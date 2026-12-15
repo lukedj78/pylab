@@ -50,6 +50,14 @@ pnpm --filter @pylab/services content:compare /percorso/contenuti.json          
    lineare, forma di esami e test d'ingresso). Senza la variabile girano sul curriculum finto, come in CI.
 4. `content:import … --dry-run`, poi `--republish`, poi `content:compare`.
 
+## Il binario «Python per l'AI»
+
+I moduli A1–A5 (#12) sono entry `module` di banda P3 con `track: "ai"`; nell'export stanno in `aiModules`, accanto a
+`modules` (un export senza `aiModules` vale come nessun modulo AI). Ogni modulo AI ha il suo piano (lezioni previste,
+progetto e obiettivi coperti) e le lezioni pubblicate finora: un modulo senza lezioni è «in preparazione». Le lezioni
+e gli item AI sono entry `lesson` e `item` come quelle Python (`a1-l1`, `ex-a1-01`) e non entrano mai in un percorso
+Python.
+
 ## Test ed e2e
 
 I test unitari e gli e2e **non** usano il curriculum vero: usano quello finto di `@pylab/curriculum/testing`
