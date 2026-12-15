@@ -4,7 +4,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -36,40 +35,11 @@ function CreatedLink({ link }: { link: string }) {
   );
 }
 
-/**
- * I2's top: with no invite yet, the empty state, whose one action makes the first link (with no email); otherwise the
- * card with the optional email, Create invite, the link just made and the rule. One component, so the link just made
- * stays on screen when the page refreshes from empty to the list.
- */
-export function InviteCreator({ empty }: { empty: boolean }) {
+/** I2's top: the email, Create invite, the link just made and the rule. No invite exists without an email. */
+export function InviteCreator() {
   const t = useTranslations("AdminInvites");
   const locale = useLocale();
   const [state, action, pending] = useActionState(createInviteAction, idle);
-
-  if (empty && state.status !== "created") {
-    return (
-      <Card className="border-dashed">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <span className="font-mono">@</span>
-            </EmptyMedia>
-            {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
-            <EmptyTitle render={<h2 />}>{t("empty.title")}</EmptyTitle>
-            <EmptyDescription>{t("empty.body")}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <form action={action}>
-              <input type="hidden" name="locale" value={locale} />
-              <Button type="submit" variant="brand" pending={pending}>
-                {t("empty.submit")}
-              </Button>
-            </form>
-          </EmptyContent>
-        </Empty>
-      </Card>
-    );
-  }
 
   const badEmail = state.status === "error" && state.reason === "email";
   return (
@@ -82,7 +52,14 @@ export function InviteCreator({ empty }: { empty: boolean }) {
         <Field name="email" invalid={badEmail}>
           <FieldLabel>{t("new.email")}</FieldLabel>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Input name="email" type="email" autoComplete="off" placeholder={t("new.placeholder")} className="flex-1" />
+            <Input
+              name="email"
+              type="email"
+              required
+              autoComplete="off"
+              placeholder={t("new.placeholder")}
+              className="flex-1"
+            />
             <Button type="submit" variant="brand" size="lg" pending={pending}>
               {t("new.submit")}
             </Button>
@@ -92,19 +69,14 @@ export function InviteCreator({ empty }: { empty: boolean }) {
         {state.status === "created" && (
           <>
             <CreatedLink link={state.link} />
-            {state.emailed !== null && (
-              <p
-                role="status"
-                className={`text-caption ${state.emailed ? "text-muted-foreground" : "text-destructive"}`}
-              >
-                {state.emailed ? t("new.sent") : t("new.notSent")}
-              </p>
-            )}
+            <p role="status" className="text-caption text-muted-foreground">
+              {t("new.sent")}
+            </p>
           </>
         )}
-        {state.status === "error" && state.reason === "generic" && (
+        {state.status === "error" && (state.reason === "generic" || state.reason === "send") && (
           <p role="alert" className="text-sm text-destructive">
-            {t("new.failed")}
+            {state.reason === "send" ? t("new.notSent") : t("new.failed")}
           </p>
         )}
         <p className="text-caption text-muted-foreground">{t("rule")}</p>

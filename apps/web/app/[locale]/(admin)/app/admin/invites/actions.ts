@@ -12,8 +12,8 @@ import { createEmailSender } from "@/lib/email";
 
 export type CreateInviteState =
   | { status: "idle" }
-  | { status: "created"; link: string; emailed: boolean | null }
-  | { status: "error"; reason: "email" | "generic" };
+  | { status: "created"; link: string }
+  | { status: "error"; reason: "email" | "send" | "generic" };
 
 function localeOf(formData: FormData) {
   const requested = String(formData.get("locale"));
@@ -44,21 +44,24 @@ async function mailInvite(email: string, link: string, locale: "en" | "it"): Pro
   }
 }
 
-/** I2: makes a one-time invite (14 days) and hands back its link. With an email, the invite is also mailed to it. */
+/** I2: makes a one-time invite (14 days) and hands back its link. The email is required: the invite is never made without it, and is mailed to it. */
 export async function createInviteAction(_previous: CreateInviteState, formData: FormData): Promise<CreateInviteState> {
   const locale = localeOf(formData);
   const actor = await requirePermission(locale, { invite: ["manage"] }, "/app/admin/invites");
   const email = String(formData.get("email") ?? "").trim();
-  if (email && !cleanEmail(email)) return { status: "error", reason: "email" };
+  const address = cleanEmail(email);
+  if (!address) return { status: "error", reason: "email" };
   try {
-    const invite = await createInvite(actor, { email });
+    const invite = await createInvite(actor, { email: address });
     revalidatePath(`/${locale}/app/admin/invites`);
     const link = `${await origin()}/${locale}/invite/${invite.code}`;
-    return {
-      status: "created",
-      link,
-      emailed: cleanEmail(email) ? await mailInvite(cleanEmail(email) as string, link, locale) : null,
-    };
+    // The invite is always sent by email: if the send fails it is revoked, so none is left that nobody received.
+    if (!(await mailInvite(address, link, locale))) {
+      await revokeInvite(actor, invite.id);
+      revalidatePath(`/${locale}/app/admin/invites`);
+      return { status: "error", reason: "send" };
+    }
+    return { status: "created", link };
   } catch {
     return { status: "error", reason: "generic" };
   }

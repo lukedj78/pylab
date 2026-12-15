@@ -32,10 +32,11 @@ test.describe
       await signInWithCode(page, ADMIN_EMAIL);
       await page.goto("/en/app/admin/invites");
       await expect(page.getByRole("heading", { name: "Invites", exact: true })).toBeVisible();
-      // The first visit of a fresh database: the empty state's one action makes the first link.
-      const first = page.getByRole("button", { name: "Create the first invite" });
-      if (await first.isVisible()) await first.click();
-      else await page.getByRole("button", { name: "Create invite" }).click();
+      // No invite is made without an email.
+      await page.getByRole("button", { name: "Create invite" }).click();
+      await expect(page.getByTestId("invite-link")).toHaveCount(0);
+      await page.getByRole("textbox", { name: /Email/ }).fill("guest@pylab.test");
+      await page.getByRole("button", { name: "Create invite" }).click();
       const link = page.getByTestId("invite-link");
       await expect(link).toBeVisible();
       inviteLink = `http://${((await link.locator("code").textContent()) ?? "").trim()}`;

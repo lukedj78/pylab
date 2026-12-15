@@ -30,6 +30,13 @@ export class NotAllowedError extends Error {
   }
 }
 
+export class InvalidEmailError extends Error {
+  constructor() {
+    super("Invalid email");
+    this.name = "InvalidEmailError";
+  }
+}
+
 function assertCan(actor: AdminActor, permissions: Permissions) {
   if (!roleCan(actor.role, permissions)) throw new NotAllowedError();
 }
@@ -44,21 +51,22 @@ export function cleanEmail(value: unknown): string | null {
 }
 
 /**
- * Makes a one-time invite that works for 14 days. `email` is optional and only a reminder for the admins of who it is
- * for (shown in the list, never to the person who opens the link): the link works for whichever address uses it first.
+ * Makes a one-time invite that works for 14 days. The email is required: an invite is always sent to an address, so
+ * none is made without a valid one (shown in the list, never to the person who opens the link).
  */
 export async function createInvite(
   actor: AdminActor,
-  input: { email?: string | undefined } = {},
+  input: { email: string },
   db: Db = getDb(),
   now = new Date(),
 ): Promise<{ id: string; code: string; expiresAt: Date }> {
   assertCan(actor, { invite: ["manage"] });
-  const email = input.email?.trim() ? cleanEmail(input.email) : null;
+  const email = cleanEmail(input.email);
+  if (!email) throw new InvalidEmailError();
   const expiresAt = new Date(now.getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000);
   const invite = await signupRepository.createInvite(db, {
     createdBy: actor.userId,
-    note: email ?? undefined,
+    note: email,
     expiresAt,
   });
   await adminAuditRepository.record(db, {

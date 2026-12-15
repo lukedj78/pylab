@@ -9,6 +9,7 @@ import {
   cleanEmail,
   createInvite,
   INVITE_DAYS,
+  InvalidEmailError,
   listInvites,
   listUsers,
   lookupInvite,
@@ -41,12 +42,14 @@ describe("invites", () => {
     expect(row).toMatchObject({ note: "giulia@esempio.it", status: "active" });
     const [entry] = await adminAuditRepository.recent(db, 1);
     expect(entry).toMatchObject({ action: "invite-create", detail: { days: 14 } });
-    await expect(createInvite(author, {}, db)).rejects.toBeInstanceOf(NotAllowedError);
+    await expect(createInvite(admin, { email: "" }, db)).rejects.toBeInstanceOf(InvalidEmailError);
+    await expect(createInvite(admin, { email: "nope" }, db)).rejects.toBeInstanceOf(InvalidEmailError);
+    await expect(createInvite(author, { email: "a@esempio.it" }, db)).rejects.toBeInstanceOf(NotAllowedError);
     await expect(listInvites({ userId: "x", role: null }, db)).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it("work once: the first address claims it, a second one is refused", async () => {
-    const { code } = await createInvite(admin, {}, db);
+    const { code } = await createInvite(admin, { email: "giulia@esempio.it" }, db);
     expect(await lookupInvite(code, db)).toEqual({ status: "active", inviterName: "Luca" });
     expect(await acceptInvite(code, "Giulia@Esempio.it", db)).toBe("ok");
     expect(await signupRepository.isAllowed(db, "giulia@esempio.it")).toBe(true);
@@ -59,10 +62,15 @@ describe("invites", () => {
   it("let someone who already has an account through, and refuse a bad email or an expired or revoked link", async () => {
     expect(await acceptInvite("WHATEVER22", "marco@pylab.test", db)).toBe("ok");
     expect(await acceptInvite("WHATEVER22", "not-an-email", db)).toBe("email");
-    const revoked = await createInvite(admin, {}, db);
+    const revoked = await createInvite(admin, { email: "a@esempio.it" }, db);
     expect(await revokeInvite(admin, revoked.id, db)).toBe(true);
     expect(await acceptInvite(revoked.code, "a@esempio.it", db)).toBe("invalid");
-    const expired = await createInvite(admin, {}, db, new Date(Date.now() - 15 * 24 * 60 * 60 * 1000));
+    const expired = await createInvite(
+      admin,
+      { email: "b@esempio.it" },
+      db,
+      new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+    );
     expect(await lookupInvite(expired.code, db)).toMatchObject({ status: "expired" });
     expect(await acceptInvite(expired.code, "b@esempio.it", db)).toBe("invalid");
     expect(await lookupInvite("x".repeat(100), db)).toBeNull();

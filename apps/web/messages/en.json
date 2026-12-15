@@ -299,13 +299,13 @@
     "title": "Invites",
     "new": {
       "eyebrow": "New invite",
-      "email": "Email (optional, we send the invite to it)",
+      "email": "Email (we send the invite to it)",
       "placeholder": "colleague@example.com",
       "submit": "Create invite",
       "emailInvalid": "This does not look like an email address.",
       "failed": "The invite was not created. Try again.",
       "sent": "Invite also sent by email.",
-      "notSent": "The email was not sent: pass the link on by hand."
+      "notSent": "The email could not be sent, so no invite was created. Try again."
     },
     "rule": "The link works for one sign-up and expires in 14 days.",
     "copy": "Copy",
@@ -325,8 +325,7 @@
     "revoke": "Revoke",
     "empty": {
       "title": "No invites yet",
-      "body": "Create an invite link and send it to a colleague. Each link works for one sign-up and expires after 14 days.",
-      "submit": "Create the first invite"
+      "body": "Enter a colleague's email: we send them the invite link. Each link works for one sign-up and expires after 14 days."
     }
   },
   "AdminItems": {

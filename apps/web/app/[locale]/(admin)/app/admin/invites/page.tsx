@@ -39,7 +39,7 @@ export default async function AdminInvitesPage({ params }: Props) {
     <>
       <AdminTitle>{t("title")}</AdminTitle>
       <div className="flex flex-col gap-4">
-        <InviteCreator empty={invites.length === 0} />
+        <InviteCreator />
         {invites.length > 0 && (
           <Card className="gap-0 overflow-x-auto p-0">
             <Table appearance="plain" data-testid="invites">

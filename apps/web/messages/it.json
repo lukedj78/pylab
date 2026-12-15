@@ -299,13 +299,13 @@
     "title": "Inviti",
     "new": {
       "eyebrow": "Nuovo invito",
-      "email": "Email (facoltativa, gli mandiamo l'invito)",
+      "email": "Email (a lei mandiamo l'invito)",
       "placeholder": "collega@esempio.it",
       "submit": "Crea invito",
       "emailInvalid": "Non sembra un indirizzo email.",
       "failed": "L'invito non è stato creato. Riprova.",
       "sent": "Invito inviato anche per email.",
-      "notSent": "L'email non è partita: manda il link a mano."
+      "notSent": "L'email non è partita, quindi l'invito non è stato creato. Riprova."
     },
     "rule": "Il link vale per una sola registrazione e scade tra 14 giorni.",
     "copy": "Copia",
@@ -325,8 +325,7 @@
     "revoke": "Revoca",
     "empty": {
       "title": "Nessun invito ancora",
-      "body": "Crea un link di invito e mandalo a un collega. Ogni link vale per una registrazione e scade dopo 14 giorni.",
-      "submit": "Crea il primo invito"
+      "body": "Inserisci l'email di un collega: gli mandiamo il link di invito. Ogni link vale per una registrazione e scade dopo 14 giorni."
     }
   },
   "AdminItems": {
