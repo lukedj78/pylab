@@ -14,6 +14,7 @@ import {
   clientItem,
   DailyLimitError,
   getExamEvidence,
+  getLessonDone,
   getLessonView,
   getTodayOverview,
   memoryAnalytics,
@@ -130,6 +131,60 @@ describe("today", () => {
     expect(today.week.practisedDays).toBeGreaterThanOrEqual(1);
     expect(today.lastResult).toEqual({ lessonId: "p1-m1-l1", firstTry: 3, solved: 3, total: 4 });
     expect((await getTodayOverview(bruno, { db })).completed).toEqual([]);
+  });
+});
+
+describe("the end of a lesson", () => {
+  async function finishFirstLesson(db: Db, now: Date) {
+    await startPath(anna, "P1_P2", { db });
+    const red = { results: [{ name: "prints_two_lines", passed: false }], errorKind: "assertion" as const };
+    const green = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
+    await advanceLesson(anna, "p1-m1-l1", 1, { db, now });
+    await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 0 }, { db });
+    await advanceLesson(anna, "p1-m1-l1", 2, { db, now });
+    await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(1)", browser: red }, { db });
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(2)", browser: green },
+      { db },
+    );
+    await advanceLesson(anna, "p1-m1-l1", 3, { db, now });
+    await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-01", choice: 0 }, { db });
+    await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
+    const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
+    await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
+    return advanceLesson(anna, "p1-m1-l1", 5, { db, now });
+  }
+
+  it("fires session_completed once, as the activation when it is the first, and not again on a second visit", async () => {
+    const db = await database();
+    // Answers are stamped with the real clock: the lesson is finished on that same day.
+    const now = new Date();
+    await finishFirstLesson(db, now);
+    await advanceLesson(anna, "p1-m1-l1", 5, { db, now: new Date(now.getTime() + 60_000) });
+    const sessions = events.events.filter((e) => e.event === "session_completed");
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.properties).toMatchObject({ sessionId: "p1-m1-l1", first: true });
+  });
+
+  it("sums the lesson up: the numbers, the one thing to remember, today's mistake, the module and the week", async () => {
+    const db = await database();
+    // Answers are stamped with the real clock: the lesson is finished on that same day.
+    const now = new Date();
+    expect(await getLessonDone(anna, "p1-m1-l1", { db, now })).toBeNull();
+    await finishFirstLesson(db, now);
+    const done = await getLessonDone(anna, "p1-m1-l1", { db, now });
+    expect(done).toMatchObject({
+      exercises: { solved: 3, total: 4 },
+      helpsUsed: 0,
+      moduleProgress: { done: 1 },
+      week: { practisedDays: 1 },
+    });
+    expect(done?.remember.en).toBeTruthy();
+    expect(done?.mistake).toEqual({ itemId: "ex-p1-01", before: "print(1)", after: "print(2)" });
+    expect(done?.next.kind === "lesson" && done.next.place.step.id).toBe("p1-m1-l2");
+    expect(await getLessonDone(bruno, "p1-m1-l1", { db, now })).toBeNull();
+    expect(await getLessonDone(anna, "p1-m1-project", { db, now })).toBeNull();
   });
 });
 

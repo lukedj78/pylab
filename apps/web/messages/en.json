@@ -1139,5 +1139,27 @@
       "until": "We are back at {time} (Italian time).",
       "reload": "Reload the page"
     }
+  },
+  "LessonDone": {
+    "metaTitle": "Lesson done",
+    "eyebrow": "Lesson {number} complete",
+    "title": "{title}: done",
+    "exercises": "exercises",
+    "helps": "{count, plural, one {help used} other {helps used}}",
+    "minutes": "min",
+    "remember": "To remember",
+    "mistake": "Today's mistake",
+    "before": "Before",
+    "after": "After",
+    "removed": "removed",
+    "added": "added",
+    "module": "Module {title}",
+    "moduleProgress": "Steps of the module done",
+    "next": "Next: {title}",
+    "examNext": "Next: the level exam",
+    "week": "{done} of {goal} days of practice this week",
+    "nextLesson": "Next lesson",
+    "startExam": "See the exam",
+    "enough": "That's enough for today"
   }
 }

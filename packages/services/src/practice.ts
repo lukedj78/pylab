@@ -362,19 +362,42 @@ export async function advanceLesson(
       throw new PracticeError("not_reachable", "finish the current step first");
   }
   const complete = toStep === pages.length;
+  const now = options.now ?? new Date();
   const saved = await lessonProgressRepository.advance(
     db,
     learner.userId,
     lessonId,
     Math.min(toStep, pages.length - 1),
     complete,
-    options.now,
+    now,
   );
+  // The first completion of a lesson ends a session: the event the beta is measured on (activation when it is the first).
+  // Decided by what was stored: two calls at once both read an open lesson, only the one that stamped it fires.
+  if (complete && saved.completedAt?.getTime() === now.getTime()) await trackSessionCompleted(db, learner, saved, now);
   return {
     step: Math.min(toStep, pages.length - 1),
     completed: Boolean(saved.completedAt),
     newMilestones: complete ? await earnMilestones(learner, options) : [],
   };
+}
+
+/** A session is longer than a sitting when the learner left and came back: the time counted stops at three hours. */
+const SESSION_SECONDS_MAX = 3 * 3600;
+
+/** `session_completed`: ids and counts only. `first` is the learner's first finished lesson, the activation event (PRD). */
+async function trackSessionCompleted(db: Db, learner: Learner, saved: LessonProgressRow, now: Date) {
+  // Never in the way of the learner finishing: the lesson is already stored.
+  try {
+    const rows = await lessonProgressRepository.list(db, learner.userId);
+    const first = !rows.some((other) => other.lessonId !== saved.lessonId && other.completedAt);
+    const seconds = Math.min(
+      SESSION_SECONDS_MAX,
+      Math.max(0, Math.round((now.getTime() - saved.startedAt.getTime()) / 1000)),
+    );
+    await trackProductEvent("session_completed", learner.userId, { sessionId: saved.lessonId, seconds, first });
+  } catch {
+    console.warn("[analytics] session_completed was not recorded");
+  }
 }
 
 /** The answer to a closed item, checked against the key on the server. */

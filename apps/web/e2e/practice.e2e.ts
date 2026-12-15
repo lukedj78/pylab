@@ -93,7 +93,8 @@ test.describe
       await page.getByTestId("check").click();
       await expect(page.getByTestId("verdict")).toContainText("Solved");
       await page.getByTestId("next-step").click();
-      await expect(page.getByText("Lesson done")).toBeVisible();
+      await expect(page.getByTestId("lesson-done-title")).toContainText(": done");
+      await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
       await page.getByTestId("back-to-today").click();
       await expect(page.getByRole("heading", { name: "Variables" })).toBeVisible();
     });

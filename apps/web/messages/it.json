@@ -1139,5 +1139,27 @@
       "until": "Torniamo alle {time} (ora italiana).",
       "reload": "Ricarica la pagina"
     }
+  },
+  "LessonDone": {
+    "metaTitle": "Lezione completata",
+    "eyebrow": "Lezione {number} completata",
+    "title": "{title}: fatto",
+    "exercises": "esercizi",
+    "helps": "{count, plural, one {aiuto usato} other {aiuti usati}}",
+    "minutes": "min",
+    "remember": "Da ricordare",
+    "mistake": "L'errore di oggi",
+    "before": "Prima",
+    "after": "Dopo",
+    "removed": "tolta",
+    "added": "aggiunta",
+    "module": "Modulo {title}",
+    "moduleProgress": "Passi del modulo completati",
+    "next": "Prossima: {title}",
+    "examNext": "Prossima tappa: l'esame di livello",
+    "week": "{done} su {goal} giorni di pratica questa settimana",
+    "nextLesson": "Lezione successiva",
+    "startExam": "Vedi l'esame",
+    "enough": "Basta per oggi"
   }
 }

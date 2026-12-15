@@ -54,7 +54,16 @@ test("an invited learner does lesson 1 from start to end", async ({ page }, info
   await answerClosed(page, "mc-p1-01");
   await solveCode(page, lang, "bug-p1-01");
 
-  await expect(page.getByText(say(lang, "Lesson.doneTitle"))).toBeVisible();
+  // The end of the lesson (C5): its own page, with the one thing to remember, the numbers, the module and the week.
+  await expect(page.getByTestId("lesson-done-title")).toContainText(getLesson("p1-m1-l1")?.title[lang] ?? "");
+  await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
+  await expect(page.getByTestId("lesson-done-remember")).toContainText(getLesson("p1-m1-l1")?.remember[lang] ?? "");
+  await expect(page.getByTestId("lesson-done-stats")).toContainText("4/4");
+  await expect(page.getByTestId("lesson-done-module")).toBeVisible();
+  await expect(page.getByTestId("lesson-done-week")).toBeVisible();
+  // Opened again, it is the same page and counts nothing twice.
+  await page.reload();
+  await expect(page.getByTestId("lesson-done-title")).toBeVisible();
   await page.getByTestId("back-to-today").click();
   await expect(page.getByRole("heading", { name: getLesson("p1-m1-l2")?.title[lang] })).toBeVisible();
 });

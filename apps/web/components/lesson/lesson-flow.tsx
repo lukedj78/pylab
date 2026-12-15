@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { Icon } from "@/components/ui/icon";
 import { Progress } from "@/components/ui/progress";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { ClosedItem } from "./closed-item";
 import { CodeItem } from "./code-item";
@@ -33,6 +33,7 @@ import { useOnline, usePython } from "./use-python";
 export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learnerId: string; lang: Lang }) {
   const t = useTranslations("Lesson");
   const python = usePython();
+  const router = useRouter();
   const online = useOnline();
   const pages = view.pages;
   const [reached, setReached] = useState(view.progress.step);
@@ -120,7 +121,16 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       // The mini-project closes its module: the end of the module (G4) tells the new milestone itself, with no toast.
       const closing = view.project ? await moduleDoneAction(view.id).catch(() => null) : null;
       if (closing?.ok && closing.value) setModuleDone({ done: closing.value, milestones: earned });
-      else if (earned.length > 0) setToastKeys((keys) => [...keys, ...earned]);
+      else if (view.project) {
+        if (earned.length > 0) setToastKeys((keys) => [...keys, ...earned]);
+      } else {
+        // The end of a lesson is its own page (C5); the milestones it earned go along as a toast there.
+        setCompleted(true);
+        setFinished(true);
+        const query = earned.length > 0 ? `?earned=${earned.join(",")}` : "";
+        router.push(`/app/lesson/${view.id}/done${query}`);
+        return;
+      }
       setCompleted(true);
       setFinished(true);
       return;
@@ -256,6 +266,14 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
 
       {finished && moduleDone ? (
         <ModuleDoneScreen done={moduleDone.done} milestones={moduleDone.milestones} lang={lang} />
+      ) : finished && !view.project ? (
+        // On its way to the end-of-lesson page (C5).
+        <main aria-busy="true" className="flex flex-1 flex-col items-center gap-3 p-6">
+          {/* If the page does not open (no network), the way on is here. */}
+          <Link href={`/app/lesson/${view.id}/done`} className="text-sm text-(--link)">
+            {t("finish")}
+          </Link>
+        </main>
       ) : finished ? (
         <LessonDone view={view} lang={lang} onBack={() => void goTo(0)} />
       ) : python.state === "failed" && !serverMode && !pageOnServer && page?.kind !== "item" ? (
