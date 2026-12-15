@@ -105,20 +105,13 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 ## 6. Deploy
 
 1. Collega il repository (`vercel git connect`, branch di produzione `main` nelle impostazioni di Vercel: non serve
-   cambiarlo). I push non fanno deploy (`git.deploymentEnabled: false` in `apps/web/vercel.json`).
-   **Deploy raggruppati.** Un merge su `main` non va online da solo. Ogni ora Claude lancia sul Mac di Luca
-   `apps/web/scripts/promote-production.mjs`, con la CLI di Vercel già collegata lì: nessun token su GitHub. Lo script
-   prende l'ultimo commit di `main` con la suite completa della CI verde e, se la produzione non ce l'ha ancora, lo mette
-   online con `vercel deploy --prod` da una cartella di lavoro temporanea (le migrazioni partono dalla build); poi sposta
-   il branch `production`, che segna solo cosa è online. Se il deploy fallisce il segno resta dov'era e l'ora dopo si
-   riprova. A Mac spento la CI di `main` non gira, quindi non c'è nulla di nuovo da mettere online. Il 14 dicembre 2026
-   ogni merge faceva un deploy, i limiti del piano gratuito si sono esauriti e le correzioni già su `main` sono rimaste
-   offline.
-   **Deploy subito:** `DEPLOY_HEAD=true` mette online l'ultimo commit di `main` anche senza la suite completa (un
-   hotfix). A mano, dal Mac: `GH_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=lukedj78/pylab VERCEL_CLI="$(command -v vercel)"
-   VERCEL_ORG_ID=team_a1AoTPgBQELMXpA0SfrkJAxm VERCEL_PROJECT_ID=prj_VkkIqitlSrNNWtlbRE2Kx79OCvgq node
-   apps/web/scripts/promote-production.mjs`. Evita `vercel deploy --prod` a mano: il segno non si sposterebbe e il giro
-   orario potrebbe rimettere online un commit verde più vecchio. Per una preview: `vercel deploy`.
+   cambiarlo). **Solo `main` fa deploy** (`git.deploymentEnabled: { "main": true }` in `apps/web/vercel.json`): ogni
+   merge su `main` va online da solo, dopo il giro veloce della CI; nessuna anteprima per le PR, che consumerebbe il
+   limite del piano Hobby (100 deploy ogni 24 ore: il 14 dicembre 2026, con un deploy per push, si è esaurito). La suite
+   completa gira di notte e se `main` diventa rosso si corregge subito. Le migrazioni partono dalla build.
+   **Il vecchio giro orario** (`apps/web/scripts/promote-production.mjs`, dal Mac di Luca, solo sulla suite completa)
+   non serve più; resta per un deploy a mano. Evita `vercel deploy --prod` a mano: il branch `production`, che segna
+   cosa è online, non si sposterebbe. Per una preview: `vercel deploy`.
 2. Smoke test:
    ```bash
    node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…
