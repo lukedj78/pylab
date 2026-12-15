@@ -23,6 +23,13 @@ export {
 } from "./repositories/ai-usage.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
 export {
+  ContentPublishError,
+  type ContentRow,
+  contentRepository,
+  type NewContentDraft,
+  type PublishedContent,
+} from "./repositories/content.ts";
+export {
   type ExamAttemptRow,
   ExamConflictError,
   type ExamGrade,
@@ -76,6 +83,7 @@ export {
   type NewCodeSubmission,
 } from "./repositories/submissions.ts";
 export { dailyUsageRepository, usageDay } from "./repositories/usage.ts";
+export type { ContentStatus, ContentType } from "./schema/content.ts";
 export type { SubmissionContext, SubmissionRunner } from "./schema/enums.ts";
 export * as schema from "./schema/index.ts";
 export type { SubmissionTestResult } from "./schema/submissions.ts";

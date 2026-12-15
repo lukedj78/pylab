@@ -1,6 +1,7 @@
 export * from "./ai-usage.ts";
 export * from "./auth.ts";
 export * from "./billing.ts";
+export * from "./content.ts";
 export * from "./exam.ts";
 export * from "./milestones.ts";
 export * from "./placement.ts";

@@ -18,8 +18,10 @@ export const codeSubmissions = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The item's permanent id (the item bank lives in code, not in the database). */
+    /** The item's permanent id. */
     itemId: text("item_id").notNull(),
+    /** The content version of the item run (content_entries); null for runs made before content moved there. */
+    itemVersion: integer("item_version"),
     context: text("context", { enum: SUBMISSION_CONTEXTS }).notNull(),
     runner: text("runner", { enum: SUBMISSION_RUNNERS }).notNull(),
     /** The code as sent; null once the retention job has cleared it. */

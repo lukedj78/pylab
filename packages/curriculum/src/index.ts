@@ -12,6 +12,17 @@ import { P3_MODULES } from "./p3/modules/index.ts";
 import { P3_OBJECTIVES } from "./p3/objectives.ts";
 import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
 
+export {
+  buildContent,
+  ContentError,
+  type ContentLoader,
+  type ContentLoaderOptions,
+  type ContentRow,
+  type ContentSource,
+  type CurriculumContent,
+  createContentLoader,
+} from "./content/loader.ts";
+export * from "./content/schema.ts";
 export * from "./define.ts";
 export {
   EXAM_FORMS,

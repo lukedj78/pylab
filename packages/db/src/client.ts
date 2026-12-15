@@ -41,6 +41,19 @@ export async function withUser<T>(database: Db, userId: string, fn: (tx: Tx) => 
   });
 }
 
+/**
+ * The only way to read the secret part of the curriculum (content_keys: solutions, hidden tests, right options). It
+ * opens a transaction as content_reader (migration 0012), which can read the three content tables and nothing else.
+ * For grading, the tutor and the author console only; a learner request goes through withUser, whose role has no
+ * privilege on content_keys. Needs a connection that may switch to content_reader: the owner, as on Vercel.
+ */
+export async function withContentKeys<T>(database: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return database.transaction(async (tx) => {
+    await tx.execute(sql`set local role content_reader`);
+    return fn(tx);
+  });
+}
+
 /** A `select 1` as the application role: the health check (`/api/health`). Throws when the database does not answer. */
 export async function pingDatabase(database: Db): Promise<void> {
   await database.execute(sql`select 1`);

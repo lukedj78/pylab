@@ -54,6 +54,7 @@ describe("db:status", () => {
     expect(await main({ DATABASE_URL_UNPOOLED: url, DATABASE_URL: url }, log)).toBe(0);
     expect(lines[0]).toMatch(/migrations: \d+ applied, 0 pending/);
     expect(lines.some((l) => /withUser runs as app_rls .* ok$/.test(l))).toBe(true);
+    expect(lines).toContain("DATABASE_URL content keys: ok, can switch to content_reader");
   });
 
   it("fails on an empty database: migrations pending and no app_rls to switch to", async () => {

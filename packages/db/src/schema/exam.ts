@@ -37,6 +37,8 @@ export const examAttempts = pgTable(
     band: text("band", { enum: BANDS }).notNull(),
     /** The form taken, 1-based. */
     version: integer("version").notNull(),
+    /** The content version of the form taken (content_entries); null for attempts started before content moved there. */
+    formContentVersion: integer("form_content_version"),
     rulesVersion: text("rules_version").notNull(),
     /** Skills passed in an earlier attempt and still valid: not asked again. */
     carried: jsonb("carried").$type<ExamSkill[]>().notNull().default(sql`'[]'::jsonb`),
@@ -81,6 +83,8 @@ export const examResponses = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     skill: text("skill", { enum: EXAM_SKILLS }).notNull(),
     itemId: text("item_id").notNull(),
+    /** The content version of the item answered (content_entries); null for answers given before content moved there. */
+    itemVersion: integer("item_version"),
     /** The option picked for a closed item (0..3); null for code items. */
     choice: integer("choice"),
     correct: boolean("correct").notNull(),

@@ -8,6 +8,10 @@
 SELECT format('CREATE ROLE app_user LOGIN IN ROLE app_rls PASSWORD %L', :'pw')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
 SELECT format('ALTER ROLE app_user PASSWORD %L', :'pw') \gexec
+-- Since migration 0012: grading reads the secret part of the curriculum as content_reader (withContentKeys), so the
+-- login may switch to it, as the owner may, and inherits nothing from it (Postgres 16 or later, as on Neon).
+SELECT 'GRANT content_reader TO app_user WITH INHERIT FALSE, SET TRUE'
+  WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'content_reader') \gexec
 \else
 \echo 'APP_DB_PASSWORD is not set'
 \quit

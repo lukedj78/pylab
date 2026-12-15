@@ -29,9 +29,9 @@ describe("the learning path on the profile", () => {
     cpSync(migrations, before, { recursive: true });
     const journalPath = join(before, "meta", "_journal.json");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-    const last = journal.entries.at(-1);
-    expect(last?.tag).toBe("0008_p5_top_path");
-    writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, -1) }));
+    const p5 = journal.entries.findIndex((entry) => entry.tag === "0008_p5_top_path");
+    expect(p5).toBeGreaterThan(0);
+    writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, p5) }));
 
     const pg = new PGlite();
     const owner = drizzle({ client: pg, schema });

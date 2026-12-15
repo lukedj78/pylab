@@ -1,0 +1,308 @@
+import { z } from "zod";
+import type {
+  CodeExerciseItem,
+  CompleteLineItem,
+  Construct,
+  FixBugItem,
+  Item,
+  ItemTest,
+  Lesson,
+  Localized,
+  Mistake,
+  Module,
+  ModuleProject,
+  MultipleChoiceItem,
+  Objective,
+  PredictOutputItem,
+  Runner,
+} from "../types.ts";
+import { bandSchema, itemIdSchema, lessonIdSchema, objectiveIdSchema, type skillSchema } from "../vocabulary.ts";
+
+/**
+ * The curriculum as it is stored in the database (content_entries and content_keys, issue #206): one Zod schema per
+ * entry type for the part a learner may see, and one for the secret part of an item. Every object is strict, so a
+ * public part that carries a solution, a right option, a rationale or a hidden test is refused by name, not dropped.
+ * The schemas follow the TypeScript types in ../types.ts; the assertions at the bottom of this file fail to compile
+ * when the two drift apart.
+ */
+
+/** What a content entry is: the same list as the database's CHECK on content_entries.type. */
+export const CONTENT_TYPES = [
+  "module",
+  "lesson",
+  "item",
+  "exam_item",
+  "exam_form",
+  "placement_item",
+  "objective",
+  "mistake",
+] as const;
+export const contentTypeSchema = z.enum(CONTENT_TYPES);
+export type ContentType = z.infer<typeof contentTypeSchema>;
+
+/** The three item banks, by entry type: practice, the level-up exams, the placement test. */
+export const ITEM_CONTENT_TYPES = ["item", "exam_item", "placement_item"] as const;
+export type ItemContentType = (typeof ITEM_CONTENT_TYPES)[number];
+export function isItemContentType(type: ContentType): type is ItemContentType {
+  return (ITEM_CONTENT_TYPES as readonly string[]).includes(type);
+}
+
+const text = z.string().min(1);
+const localized = z.strictObject({ en: text, it: text });
+
+/**
+ * A construct name. The list grows with each band (types.ts `Construct`), and which names exist is checked where they
+ * are detected (the linear-path check, Python `ast`); here only the shape.
+ */
+const construct = z.string().regex(/^[a-z][a-z_]*$/) as unknown as z.ZodType<Construct>;
+const runner = z.enum(["browser", "server"]);
+
+/** A test a learner may see. There is no `hidden` flag: hidden tests live only in the secret part. */
+const visibleTest = z.strictObject({ name: text, stdin: z.string().optional(), stdout: z.string() });
+/** A hidden test, in the secret part: same shape, never sent to the browser. */
+const hiddenTest = visibleTest;
+
+const itemBase = {
+  id: itemIdSchema,
+  band: bandSchema,
+  /** A practice objective id (`P1.LOP.3`), or the area a placement or exam item samples (`P3.EXC`). */
+  objective: z.string().regex(/^P[1-5]\.[A-Z]{3}(\.[1-9]\d*)?$/),
+  runner: runner.optional(),
+  title: localized,
+  prompt: localized,
+};
+
+export const publicMultipleChoiceSchema = z.strictObject({
+  ...itemBase,
+  kind: z.literal("multiple_choice"),
+  code: z.string().optional(),
+  options: z.tuple([localized, localized, localized, localized]),
+});
+
+export const publicPredictOutputSchema = z.strictObject({
+  ...itemBase,
+  kind: z.literal("predict_output"),
+  code: text,
+  stdin: z.string().optional(),
+  options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+});
+
+export const publicCompleteLineSchema = z.strictObject({
+  ...itemBase,
+  kind: z.literal("complete_line"),
+  template: text,
+  tests: z.array(visibleTest),
+});
+
+export const publicCodeExerciseSchema = z.strictObject({
+  ...itemBase,
+  kind: z.literal("code_exercise"),
+  starter: z.string(),
+  tests: z.array(visibleTest),
+  requires: z.array(construct).optional(),
+});
+
+export const publicFixBugSchema = z.strictObject({
+  ...itemBase,
+  kind: z.literal("fix_bug"),
+  code: text,
+  tests: z.array(visibleTest),
+  mistake: text,
+});
+
+/** The part of an item a learner may see, for every kind. */
+export const publicItemSchema = z.discriminatedUnion("kind", [
+  publicMultipleChoiceSchema,
+  publicPredictOutputSchema,
+  publicCompleteLineSchema,
+  publicCodeExerciseSchema,
+  publicFixBugSchema,
+]);
+export type PublicItem = z.infer<typeof publicItemSchema>;
+
+/** The secret part of a closed item (multiple choice, predict the output): the right option and why. */
+export const closedKeySchema = z.strictObject({
+  answer: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  rationale: localized,
+});
+/** The secret part of a code item: the reference solution (a whole line for complete_line) and the hidden tests. */
+export const codeKeySchema = z.strictObject({ solution: text, hiddenTests: z.array(hiddenTest) });
+export type ClosedKey = z.infer<typeof closedKeySchema>;
+export type CodeKey = z.infer<typeof codeKeySchema>;
+export type ItemKey = ClosedKey | CodeKey;
+
+const evidenceCheck = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("closed_accuracy"),
+    skills: z.array(z.enum(["concepts", "read_code"])).min(1),
+    minItems: z.number().int().min(1),
+    minAccuracy: z.number().min(0).max(1),
+  }),
+  z.strictObject({
+    kind: z.literal("solved_with_tests"),
+    skill: z.enum(["write_code", "debug"]),
+    minSolved: z.number().int().min(1),
+  }),
+]);
+
+export const objectiveSchema = z.strictObject({
+  id: objectiveIdSchema,
+  band: bandSchema,
+  canDo: localized,
+  focus: localized,
+  evidence: z.strictObject({ summary: text, checks: z.array(evidenceCheck).min(1) }),
+});
+
+export const mistakeSchema = z.strictObject({ code: text, exception: text.nullable(), explanation: localized });
+
+const minutes = z.number().int().min(1).max(120);
+
+export const lessonSchema = z.strictObject({
+  id: lessonIdSchema,
+  title: localized,
+  minutes,
+  objectives: z.array(objectiveIdSchema).min(1),
+  introduces: z.array(construct),
+  discover: z.strictObject({
+    text: localized,
+    example: z.strictObject({
+      code: text,
+      stdin: z.string().optional(),
+      stdout: z.string(),
+      error: z.string().optional(),
+      runner: runner.optional(),
+    }),
+  }),
+  practice: z.array(itemIdSchema).min(1),
+  check: z.array(itemIdSchema).min(1),
+  remember: localized,
+});
+
+export const moduleProjectSchema = z.strictObject({
+  id: lessonIdSchema,
+  title: localized,
+  minutes,
+  objectives: z.array(objectiveIdSchema).min(1),
+  brief: localized,
+  item: itemIdSchema,
+  remember: localized,
+});
+
+/** A `lesson` entry is a lesson or the project that closes a module (`<band>-m<n>-project`). */
+export const lessonEntrySchema = z.union([lessonSchema, moduleProjectSchema]);
+
+/** A module refers to its lessons and project by id, in order; each is an entry of its own. */
+export const moduleEntrySchema = z.strictObject({
+  id: z.string().regex(/^p[1-5]-m\d+$/),
+  band: bandSchema,
+  title: localized,
+  summary: localized,
+  lessons: z.array(lessonIdSchema).min(1),
+  project: lessonIdSchema,
+});
+export type ModuleEntry = z.infer<typeof moduleEntrySchema>;
+
+/** One fixed version of a band's exam: item ids of the exam bank per skill, in the order they are asked. */
+export const examFormSchema = z.strictObject({
+  band: bandSchema,
+  version: z.number().int().min(1).max(9),
+  items: z.strictObject({
+    read_code: z.array(itemIdSchema),
+    write_code: z.array(itemIdSchema),
+    debug: z.array(itemIdSchema),
+    concepts: z.array(itemIdSchema),
+  }),
+});
+
+/** The entry id of an exam form: `exam-p1-v2`. */
+export function examFormId(form: { band: string; version: number }): string {
+  return `exam-${form.band.toLowerCase()}-v${form.version}`;
+}
+
+/** The public part's schema for each entry type. */
+export const PUBLIC_SCHEMAS = {
+  module: moduleEntrySchema,
+  lesson: lessonEntrySchema,
+  item: publicItemSchema,
+  exam_item: publicItemSchema,
+  placement_item: publicItemSchema,
+  exam_form: examFormSchema,
+  objective: objectiveSchema,
+  mistake: mistakeSchema,
+} as const satisfies Record<ContentType, z.ZodType>;
+
+/** The secret part's schema for an item of this kind (every item has one: closed items keep the right option). */
+export function keySchemaFor(kind: Item["kind"]): typeof closedKeySchema | typeof codeKeySchema {
+  return kind === "multiple_choice" || kind === "predict_output" ? closedKeySchema : codeKeySchema;
+}
+
+/** Splits an item into what may be shown and what stays secret. Visible tests keep their order, hidden ones too. */
+export function splitItem(item: Item): { public: PublicItem; key: ItemKey } {
+  switch (item.kind) {
+    case "multiple_choice":
+    case "predict_output": {
+      const { answer, rationale, ...shown } = item;
+      return { public: publicItemSchema.parse(shown), key: { answer, rationale } };
+    }
+    case "complete_line":
+    case "code_exercise":
+    case "fix_bug": {
+      const { solution, tests, ...shown } = item;
+      const strip = ({ hidden: _hidden, ...test }: ItemTest) => test;
+      return {
+        public: publicItemSchema.parse({ ...shown, tests: tests.filter((test) => !test.hidden).map(strip) }),
+        key: { solution, hiddenTests: tests.filter((test) => test.hidden).map(strip) },
+      };
+    }
+  }
+}
+
+/**
+ * The whole item again from its two parts: visible tests first, then the hidden ones (marked `hidden`). Throws when
+ * the key does not fit the item's kind.
+ */
+export function assembleItem(shown: PublicItem, key: unknown): Item {
+  switch (shown.kind) {
+    case "multiple_choice": {
+      const { answer, rationale } = closedKeySchema.parse(key);
+      return { ...shown, answer, rationale } satisfies MultipleChoiceItem;
+    }
+    case "predict_output": {
+      const { answer, rationale } = closedKeySchema.parse(key);
+      return { ...shown, answer, rationale } satisfies PredictOutputItem;
+    }
+    case "complete_line":
+    case "code_exercise":
+    case "fix_bug": {
+      const { solution, hiddenTests } = codeKeySchema.parse(key);
+      const tests: ItemTest[] = [...shown.tests, ...hiddenTests.map((test) => ({ ...test, hidden: true }))];
+      return { ...shown, solution, tests } satisfies CompleteLineItem | CodeExerciseItem | FixBugItem;
+    }
+  }
+}
+
+// Drift checks: each schema's output must be the TypeScript type (and the type must fit the schema's input), so a
+// field added to one side and not the other breaks the typecheck here.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;
+type Shown<T> = Mutable<Omit<T, "answer" | "rationale" | "solution" | "tests">>;
+export type SchemaDriftChecks = [
+  Assert<Same<z.infer<typeof localized>, Mutable<Localized>>>,
+  Assert<Same<z.infer<typeof runner>, Runner>>,
+  Assert<Same<z.infer<typeof objectiveSchema>, Mutable<Objective>>>,
+  Assert<Same<z.infer<typeof mistakeSchema>, Mutable<Mistake>>>,
+  Assert<Same<z.infer<typeof lessonSchema>, Mutable<Lesson>>>,
+  Assert<Same<z.infer<typeof moduleProjectSchema>, Mutable<ModuleProject>>>,
+  Assert<Same<keyof z.infer<typeof moduleEntrySchema>, keyof Module>>,
+  Assert<
+    Same<Omit<z.infer<typeof moduleEntrySchema>, "lessons" | "project">, Mutable<Omit<Module, "lessons" | "project">>>
+  >,
+  Assert<Same<z.infer<typeof publicMultipleChoiceSchema>, Shown<MultipleChoiceItem>>>,
+  Assert<Same<z.infer<typeof publicPredictOutputSchema>, Shown<PredictOutputItem>>>,
+  Assert<Same<Omit<z.infer<typeof publicCompleteLineSchema>, "tests">, Shown<CompleteLineItem>>>,
+  Assert<Same<Omit<z.infer<typeof publicCodeExerciseSchema>, "tests">, Shown<CodeExerciseItem>>>,
+  Assert<Same<Omit<z.infer<typeof publicFixBugSchema>, "tests">, Shown<FixBugItem>>>,
+  Assert<Same<z.infer<typeof visibleTest>, Mutable<Omit<ItemTest, "hidden">>>>,
+  Assert<Same<z.infer<typeof examFormSchema>["items"], Record<z.infer<typeof skillSchema>, string[]>>>,
+];

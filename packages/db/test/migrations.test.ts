@@ -20,12 +20,16 @@ const USER_OWNED = [
 
 /**
  * No row-level security: Better Auth's tables, its rate limiter and the sign-up invites (read outside any user context),
- * the admin record and the AI spend ledger (no user id, no content; append-only for the application role).
+ * the admin record and the AI spend ledger (no user id, no content; append-only for the application role), and the
+ * curriculum (no user id; read-only for the application role, which has no privilege on content_keys: content.test.ts).
  */
 const UNOWNED = [
   "account",
   "admin_audit",
   "ai_usage",
+  "content_entries",
+  "content_keys",
+  "content_releases",
   "passkey",
   "rate_limit",
   "session",
@@ -52,7 +56,7 @@ describe("migrations", () => {
     expect(rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
   });
 
-  it("every user-owned table has forced row-level security; only Better Auth's tables and the AI ledger have none", async () => {
+  it("every user-owned table has forced row-level security; only Better Auth's tables, the ledgers and the curriculum have none", async () => {
     const { pg } = await testDatabase();
     const { rows } = await pg.query<{ relname: string; secured: boolean }>(
       `select c.relname, (c.relrowsecurity and c.relforcerowsecurity) as secured

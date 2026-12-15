@@ -4,6 +4,7 @@
 //   2. The application role: withUser runs every query on user-owned data as app_rls (SET LOCAL ROLE). DATABASE_URL
 //      may log in as the owner (the Neon integration on Vercel manages it) or as app_user, but it must be able to
 //      switch to app_rls (migration 0001), and app_rls must be NOSUPERUSER NOBYPASSRLS, or row-level security fails.
+//   3. Content keys (warning only): DATABASE_URL may switch to content_reader (migration 0012), as grading will.
 // Exit code 0 when both are fine, 1 when a migration is pending or DATABASE_URL bypasses RLS, 2 when it cannot connect.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -79,6 +80,22 @@ async function role(url: string): Promise<RoleCheck & { login: string }> {
   }
 }
 
+/** Whether a login may switch to content_reader (migration 0012), as withContentKeys does; rolled back. */
+async function canReadContentKeys(url: string): Promise<boolean> {
+  const client = new pg.Client({ connectionString: verifiedSsl(url) });
+  await client.connect();
+  try {
+    await client.query("begin");
+    return await client.query("set local role content_reader").then(
+      () => true,
+      () => false,
+    );
+  } finally {
+    await client.query("rollback").catch(() => {});
+    await client.end();
+  }
+}
+
 type Log = Pick<Console, "log" | "error">;
 
 /** The whole check, as `db:status` runs it: 0 fine, 1 a migration pending or RLS bypassed, 2 cannot connect. */
@@ -110,6 +127,11 @@ export async function main(env: Record<string, string | undefined> = process.env
           `DATABASE_URL role: logs in as ${check.login}, withUser runs as ${check.user} (superuser ${check.superuser}, bypassrls ${check.bypassRls}) ${ok ? "ok" : "NOT OK: row-level security is bypassed"}`,
         );
         if (!ok) failed = true;
+        // A warning for now: nothing grades from the database yet (issue #207 switches it on).
+        const keys = await canReadContentKeys(appUrl);
+        log.log(
+          `DATABASE_URL content keys: ${keys ? "ok, can switch to content_reader" : "WARNING: cannot switch to content_reader; apply migration 0012, and run scripts/create-app-login.sql again for app_user"}`,
+        );
       } catch (error) {
         if (!(error instanceof CannotSwitchRole)) throw error;
         log.log(`DATABASE_URL role: NOT OK: cannot switch to app_rls (${error.message}); apply migration 0001`);
