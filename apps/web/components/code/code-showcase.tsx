@@ -169,6 +169,7 @@ export function CodeShowcase() {
             goTo: t("goTo"),
             explain: t("explain"),
             showRaw: t("showRaw"),
+            hideRaw: t("hideRaw"),
             hiddenFrames: (count) => t("hiddenFrames", { count }),
           }}
         />

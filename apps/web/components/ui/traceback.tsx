@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type ComponentProps, type ReactNode } from 'react'
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 import { CodeBlock, CodeBlockContent, CodeBlockFooter, CodeBlockHeader } from '@/components/ui/code-block'
@@ -15,6 +15,8 @@ type TracebackLabels = {
   goTo: string
   explain: string
   showRaw: string
+  /** The same toggle's label while the full traceback is open. */
+  hideRaw: string
   /** Frames in Python's or a library's code, folded into the full traceback. */
   hiddenFrames: (count: number) => string
 }
@@ -24,6 +26,7 @@ const defaultLabels: TracebackLabels = {
   goTo: 'go to this line in your code',
   explain: 'Explain this error',
   showRaw: 'Show full traceback',
+  hideRaw: 'Hide full traceback',
   hiddenFrames: (count) => (count === 1 ? '1 more step in Python’s own code' : `${count} more steps in Python’s own code`),
 }
 
@@ -55,6 +58,7 @@ function Traceback({
   children?: ReactNode
 }) {
   const labels = { ...defaultLabels, ...labelsProp }
+  const [rawOpen, setRawOpen] = useState(false)
   const parsed = useMemo(() => (typeof traceback === 'string' ? parseTraceback(traceback, ownFile) : traceback), [traceback, ownFile])
   const own = parsed.frames.filter((frame) => frame.own)
   const others = parsed.frames.length - own.length
@@ -109,9 +113,9 @@ function Traceback({
             {labels.explain}
           </Button>
         )}
-        <Collapsible className="w-full grid gap-2">
+        <Collapsible className="w-full grid gap-2" open={rawOpen} onOpenChange={setRawOpen}>
           <CollapsibleTrigger variant="link">
-            {labels.showRaw}
+            {rawOpen ? labels.hideRaw : labels.showRaw}
             {others > 0 && <span className="text-muted-foreground"> · {labels.hiddenFrames(others)}</span>}
           </CollapsibleTrigger>
           <CollapsibleContent>

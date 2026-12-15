@@ -83,6 +83,16 @@ test.describe
       await page.getByTestId("check").click();
       const error = page.getByTestId("error-panel");
       await expect(error).toContainText("line 1");
+      // The folded message turns its chevron with it, and the traceback toggle changes its label and uses the tab's file name.
+      const message = error.getByRole("button", { name: "Python's message" });
+      await expect(message).toHaveAttribute("aria-expanded", "false");
+      await message.click();
+      await expect(message).toHaveAttribute("aria-expanded", "true");
+      const raw = error.getByRole("button", { name: "Show the full traceback" });
+      await raw.click();
+      await expect(error.getByRole("button", { name: "Hide the traceback" })).toBeVisible();
+      await expect(error).toContainText("exercise.py");
+      await expect(error).not.toContainText("main.py");
       await error.getByTestId("explain-error").click();
       await expect(page.getByTestId("tutor-explain")).toBeVisible();
       await page.getByRole("button", { name: "Close the tutor" }).click();

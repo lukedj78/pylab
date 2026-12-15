@@ -82,3 +82,10 @@ function ownLine(traceback: ParsedTraceback): TracebackFrame | undefined {
 
 export { ownLine, parseTraceback }
 export type { OwnFile, ParsedTraceback, TracebackFrame }
+
+/** Shows a traceback under the file name the person sees on the editor's tab, not the one the sandbox ran it as. */
+function renameTracebackFile(text: string, from: string, to: string): string {
+  return text.split(`File "${from}"`).join(`File "${to}"`)
+}
+
+export { renameTracebackFile }

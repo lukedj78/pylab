@@ -3,10 +3,12 @@
 import { explainCommonError } from "@pylab/feedback";
 import type { PythonError } from "@pylab/sandbox";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/icon";
 import { Traceback } from "@/components/ui/traceback";
+import { renameTracebackFile } from "@/components/ui/traceback-parse";
 import type { Lang } from "./types";
 
 /**
@@ -25,7 +27,14 @@ export function ErrorPanel({
   onAskTutor?: () => void;
 }) {
   const t = useTranslations("Lesson");
+  const [open, setOpen] = useState(false);
   const common = explainCommonError(error);
+  // The sandbox runs the code as main.py; the learner knows it as the editor tab's name.
+  const traceback = renameTracebackFile(
+    error.traceback || `${error.type}: ${error.message}`,
+    "main.py",
+    t("exerciseFile"),
+  );
   return (
     <section
       role="alert"
@@ -40,14 +49,14 @@ export function ErrorPanel({
           <b className="text-destructive">{error.line ? t("stoppedAtLine", { line: error.line }) : t("stopped")}</b>{" "}
           {common ? common.explanation[lang] : t("genericError", { type: error.type })}
         </p>
-        <Collapsible>
+        <Collapsible open={open} onOpenChange={setOpen}>
           <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted-foreground [--icon-size:14px]">
-            <Icon name="chevron-right" />
+            <Icon name="chevron-right" className={open ? "rotate-90" : undefined} />
             {t("originalMessage")}
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-2">
             <Traceback
-              traceback={error.traceback || `${error.type}: ${error.message}`}
+              traceback={traceback}
               onLineSelect={onLineSelect ? (line) => onLineSelect(line) : undefined}
               labels={{
                 frame: (frame) =>
@@ -57,6 +66,7 @@ export function ErrorPanel({
                 goTo: t("goTo"),
                 explain: t("explain"),
                 showRaw: t("showRaw"),
+                hideRaw: t("hideRaw"),
                 hiddenFrames: (count) => t("hiddenFrames", { count }),
               }}
             />
