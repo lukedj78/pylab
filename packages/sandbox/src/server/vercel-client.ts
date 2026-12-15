@@ -39,7 +39,7 @@ export function vercelSandboxClient(credentials?: VercelCredentials): SandboxCli
             cmd: p.cmd,
             args: p.args,
             cwd: p.cwd,
-            env: {},
+            env: p.env ?? {},
             timeoutMs: p.timeoutMs,
             signal: p.signal,
           });

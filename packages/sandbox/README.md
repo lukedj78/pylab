@@ -85,6 +85,7 @@ A run is `allPassed` only when the code ran, the tests loaded, there is at least
 | Memory | 128 MB address space (`RLIMIT_AS`, Python itself uses about 35 MB). Linux only: the local runner on macOS cannot cap memory, so those two tests run only on Linux and in the live suite | not capped (WebAssembly heap) |
 | Output | 64 KB stdout, 64 KB stderr | same |
 | Network | `deny-all` at the VM, plus the audit hook | audit hook, `js` and `pyodide.http` blocked |
+| Threads and `asyncio` | yes: 4 MB thread stacks and one malloc arena (`MALLOC_ARENA_MAX=1`) so threads fit in 128 MB; the run waits for non-daemon threads as Python does at exit, and a thread that never ends hits the 5 s limit | no: `asyncio.run` needs WebAssembly stack switching and threads never start, so items that use them declare `runner: "server"` (#163) |
 
 A Python audit hook (which learner code cannot remove) refuses: process creation (`os.system`, `subprocess`, `os.fork`, `os.exec*`, `os.kill`), sockets and DNS, `ctypes`/`cffi`, heap walking (`gc.get_objects` and friends), `sys.settrace`/`setprofile`, raising its own `rlimit`s, and opening anything under `/proc`, `/sys` or `/dev` (except `/dev/null`). The request file, with the hidden tests, is read and deleted before learner code runs, and the code runs in a separate `work/` directory.
 

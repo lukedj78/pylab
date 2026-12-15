@@ -22,6 +22,13 @@ prima della sua lezione. Lo controlla un test che analizza il codice con `ast` d
 - L'output si confronta ignorando solo gli spazi a fine riga e le righe vuote finali (`normalizeOutput`).
 - Un test di un item di codice è `stdin` → `stdout` atteso; i test `hidden` non arrivano mai al browser.
 - Limiti usati dall'eval: 5 secondi e 1 MB di output per esecuzione.
+- **Dove gira la pratica (runner).** Di norma nel browser (Pyodide). Pyodide non esegue `asyncio.run` né i thread,
+  quindi un item o l'esempio di una lezione che importa `asyncio`, `threading` o `concurrent.futures` dichiara
+  `runner: "server"`: «Esegui» e «Verifica» vanno alla sandbox server (la consegna è registrata `server` e conta nel
+  tetto giornaliero `server_run`), l'eval lo esegue solo sul runner server e senza rete la pagina aspetta (X4). Lo
+  controlla un test con `ast` (`test/runner.test.ts`). Sul server il programma aspetta i thread non daemon come Python
+  a fine programma (i thread daemon no: gli item non li usano) e un thread che non finisce si ferma al limite di 5
+  secondi. Esami e test d'ingresso girano sempre sul server.
 
 ## Banda P1 · Fondamenti (10–25)
 

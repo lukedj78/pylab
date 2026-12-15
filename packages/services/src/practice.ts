@@ -183,6 +183,8 @@ export type ClientItem =
       readonly starter: string;
       readonly tests: readonly ClientTest[];
       readonly hiddenTests: number;
+      /** Async or threaded code (#163): "Run" and "Check" go to the server sandbox, never to Pyodide. */
+      readonly serverOnly: boolean;
     };
 
 export function clientItem(item: Item): ClientItem {
@@ -217,6 +219,7 @@ export function clientItem(item: Item): ClientItem {
         starter,
         tests,
         hiddenTests: item.tests.length - tests.length,
+        serverOnly: item.runner === "server",
       };
     }
   }
@@ -449,7 +452,7 @@ export type CheckOptions = PracticeOptions & QuotaOptions & { runner?: SandboxRu
  * "Check" on a code item (PRD US-8). The browser has run the visible tests with Pyodide and reports them. A failed
  * visible test decides on its own (the code is wrong whatever the hidden tests say). When every visible test passed
  * and the item has hidden tests, the server runs every test in its sandbox and decides: hidden tests never reach the
- * browser. Right only when every test is green; a model never decides. Stored in code_submissions, with
+ * browser. A server-only item (async or threaded code, #163) always goes to the server. Right only when every test is green; a model never decides. Stored in code_submissions, with
  * `exercise_submitted`.
  */
 export async function checkPracticeCode(
@@ -465,7 +468,8 @@ export async function checkPracticeCode(
   const hidden = item.tests.length - visible.length;
 
   let outcome: Omit<CheckOutcome, "newMilestones">;
-  const browser = input.browser;
+  // A server-only item (#163) is always graded on the server: a browser run of it cannot be trusted.
+  const browser = item.runner === "server" ? null : input.browser;
   const browserComplete =
     browser !== null && visible.every((test) => browser.results.some((result) => result.name === test.name));
   const browserFailed =

@@ -25,6 +25,8 @@ const practice = ITEMS.filter(isCodeItem).map((item) => ({
   id: item.id,
   // An item no lesson uses yet is still checked, under its band.
   group: moduleOf.get(item.id) ?? `${item.band} (not in a module)`,
+  // Async and threaded code runs on the server in practice too (#163): Pyodide cannot run it.
+  ...(item.runner === "server" ? { serverOnly: true } : {}),
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
 }));

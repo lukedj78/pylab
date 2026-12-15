@@ -28,8 +28,12 @@ export function localProcessClient(options: { python?: string; allowInProduction
             const cmd = p.cmd === "python3" ? python : p.cmd;
             const child = spawn(cmd, p.args, {
               cwd: p.cwd,
-              // Only PATH reaches the child. (Next's types make NODE_ENV required on ProcessEnv, hence the cast.)
-              env: { PATH: process.env.PATH ?? "/usr/bin:/bin" } as Partial<NodeJS.ProcessEnv> as NodeJS.ProcessEnv,
+              // Only PATH and the command's own variables reach the child. (Next's types make NODE_ENV required on
+              // ProcessEnv, hence the cast.)
+              env: {
+                ...p.env,
+                PATH: process.env.PATH ?? "/usr/bin:/bin",
+              } as Partial<NodeJS.ProcessEnv> as NodeJS.ProcessEnv,
               stdio: ["ignore", "pipe", "pipe"],
               signal: p.signal,
             });

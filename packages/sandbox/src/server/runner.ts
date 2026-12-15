@@ -38,6 +38,12 @@ export function sandboxCreateParams(
 }
 
 /**
+ * One malloc arena for the whole process. glibc reserves 64 MB of address space for each extra arena, one per thread
+ * that allocates, so threaded programs (band P5) would hit the 128 MB address-space cap long before using memory.
+ */
+const HARNESS_ENV = { MALLOC_ARENA_MAX: "1" };
+
+/**
  * Server runner for placement tests and exams. Hidden tests are sent straight
  * to a fresh sandbox and never reach the browser; return
  * `toPublicResult(result)` to the client.
@@ -63,6 +69,7 @@ export function createServerRunner(options: ServerRunnerOptions): SandboxRunner 
           cmd: "python3",
           args: ["-I", "-X", "utf8", `${sandbox.workdir}/harness.py`, `${sandbox.workdir}/request.json`],
           cwd: sandbox.workdir,
+          env: HARNESS_ENV,
           timeoutMs: limits.timeoutMs + KILL_GRACE_MS,
           signal: runOptions.signal,
         });

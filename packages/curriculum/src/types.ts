@@ -96,10 +96,19 @@ export interface ItemTest {
   readonly hidden?: boolean;
 }
 
+/**
+ * Where practice runs an item or a lesson example. Practice runs in the browser (Pyodide) unless the code needs the
+ * server: `asyncio`, `threading` and `concurrent.futures` do not run in Pyodide, so code that imports them declares
+ * `"server"` (a test checks it with `ast`). Exams and the placement test always run on the server.
+ */
+export type Runner = "browser" | "server";
+
 interface ItemBase {
   readonly id: string;
   readonly band: Band;
   readonly objective: string;
+  /** `"server"`: "Check" and "Run" always go to the server sandbox, never to Pyodide. Default: the browser. */
+  readonly runner?: Runner;
   /** A short name for the exercise (a few words), shown as the page heading; the prompt is the task itself. */
   readonly title: Localized;
   readonly prompt: Localized;
@@ -160,6 +169,8 @@ export interface RunnableExample {
   readonly stdout: string;
   /** The last line of the traceback, when the example is meant to fail. */
   readonly error?: string;
+  /** `"server"`: "Run" sends the example to the server sandbox (see `Runner`). Default: the browser. */
+  readonly runner?: Runner;
 }
 
 /** A lesson of about ten minutes: Scopri → Prova → Verifica → Fatto. */

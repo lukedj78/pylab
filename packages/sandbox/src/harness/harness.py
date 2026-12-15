@@ -39,6 +39,9 @@ TESTS_FILE = "<tests>"
 PROTOCOL_VERSION = 1
 MAX_MESSAGE = 2000
 MAX_REPR = 200
+# 4 MB: with less, C-level recursion in a thread (repr of a deeply nested list) crashes instead of raising
+# RecursionError. About 25 threads still fit in 128 MB.
+THREAD_STACK_BYTES = 4 * 1024 * 1024
 
 _BLOCKED_EVENTS = frozenset(
     {
@@ -225,6 +228,13 @@ def _set_limits(cfg):
     except (ImportError, ValueError, OSError):
         pass
     try:
+        import _thread
+
+        # Each thread reserves its stack in the address space (8 MB by default), which counts against the memory cap.
+        _thread.stack_size(THREAD_STACK_BYTES)
+    except (ImportError, AttributeError, ValueError, RuntimeError):
+        pass
+    try:
         import signal
 
         def _on_alarm(signum, frame):
@@ -256,16 +266,47 @@ def _run_cases(code, stdins, limit, runs):
         entry = {"stdout": "", "stderr": "", "error": None}
         runs.append(entry)
         try:
-            exec(compiled, {"__name__": "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__})
-        except SystemExit:
-            pass
-        except (SandboxTimeout, MemoryError):
-            raise
-        except BaseException as exc:  # noqa: BLE001 - a crash fails this case only
-            entry["error"] = _describe_error(exc)
+            try:
+                exec(compiled, {"__name__": "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__})
+            except SystemExit:
+                pass
+            except (SandboxTimeout, MemoryError):
+                raise
+            except BaseException as exc:  # noqa: BLE001 - a crash fails this case only
+                entry["error"] = _describe_error(exc)
+            # Threads the program started still write to this case's output, as they would before Python exits.
+            _wait_for_threads()
         finally:
             entry["stdout"] = out.getvalue()
             entry["stderr"] = err.getvalue()
+
+
+def _wait_for_threads():
+    """Wait for the program's threads, as Python does when a program ends.
+
+    Idle ``ThreadPoolExecutor`` workers are told to stop first (Python's own exit hook for them), so a pool that was
+    never shut down does not hang the run. A thread that never ends is stopped by the run's time limit: ``join`` gives
+    way to the timer's ``SandboxTimeout``. Daemon threads are not waited for, as in Python: one still running writes
+    into the next case's output, so items should not rely on daemon threads.
+    """
+    threading = sys.modules.get("threading")
+    if threading is None:
+        return
+    pool = sys.modules.get("concurrent.futures.thread")
+    exit_pool = getattr(pool, "_python_exit", None)
+    if callable(exit_pool):
+        exit_pool()
+        # The next case runs in this same process and may start a new pool.
+        if hasattr(pool, "_shutdown"):
+            pool._shutdown = False
+    main = threading.main_thread()
+    # Threads can start threads: keep joining until none is left, as Python does at exit.
+    while True:
+        alive = [t for t in threading.enumerate() if t is not main and not t.daemon and t.is_alive()]
+        if not alive:
+            return
+        for thread in alive:
+            thread.join()
 
 
 def _module_from(namespace):
@@ -322,6 +363,13 @@ def run_request(config_json):
                 exec(compile(code, STUDENT_FILE, "exec"), namespace)
             except SystemExit:
                 pass
+            except (SandboxTimeout, MemoryError):
+                raise
+            except BaseException:
+                # Threads still print after the main program fails, as in Python.
+                _wait_for_threads()
+                raise
+            _wait_for_threads()
         if tests and cases is None:
             # Output printed while tests run can echo test inputs, so it is kept apart.
             sys.stdout = sys.stderr = test_output

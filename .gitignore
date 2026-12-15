@@ -23,3 +23,7 @@ playwright-report/
 
 # Pyodide runtime, copied from the npm package before dev and build (apps/web/scripts/copy-pyodide.mjs)
 apps/web/public/pyodide/
+
+# Python bytecode
+__pycache__/
+*.pyc

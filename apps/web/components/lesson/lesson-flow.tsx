@@ -151,6 +151,16 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
     [view.id, learnerId, lang, python, online, serverMode],
   );
 
+  // Async and threaded code (#163) runs on the server only: its page runs as in server mode, without Pyodide.
+  const pageOnServer =
+    page?.kind === "item"
+      ? "serverOnly" in page.item && page.item.serverOnly
+      : page?.kind === "concept" && view.concept.example?.runner === "server";
+  const pageContext = useMemo(
+    () => (pageOnServer && !context.serverMode ? { ...context, serverMode: true } : context),
+    [context, pageOnServer],
+  );
+
   const next = () => void goTo(current + 1);
   const nextLabel =
     current + 1 >= pages.length
@@ -248,10 +258,11 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
         <ModuleDoneScreen done={moduleDone.done} milestones={moduleDone.milestones} lang={lang} />
       ) : finished ? (
         <LessonDone view={view} lang={lang} onBack={() => void goTo(0)} />
-      ) : python.state === "failed" && !serverMode && page?.kind !== "item" ? (
+      ) : python.state === "failed" && !serverMode && !pageOnServer && page?.kind !== "item" ? (
         <PythonFailed onServer={() => setServerMode(true)} onRetry={python.retry} />
       ) : python.state === "failed" &&
         !serverMode &&
+        !pageOnServer &&
         page?.kind === "item" &&
         page.item.kind !== "multiple_choice" &&
         page.item.kind !== "predict_output" ? (
@@ -330,7 +341,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
             <ConceptPage
               key="concept"
               view={view}
-              context={context}
+              context={pageContext}
               onNext={next}
               nextLabel={view.project ? t("toProject") : t("understood")}
               moving={moving}
@@ -341,7 +352,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
                 key={page.item.id}
                 item={page.item}
                 eyebrow={eyebrowOf(page, itemPages.length, t)}
-                context={context}
+                context={pageContext}
                 answered={resolved.has(page.item.id)}
                 onNext={next}
                 nextLabel={nextLabel}
@@ -352,7 +363,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
                 key={page.item.id}
                 item={page.item}
                 eyebrow={eyebrowOf(page, itemPages.length, t)}
-                context={context}
+                context={pageContext}
                 solved={resolved.has(page.item.id)}
                 solutionShown={solutionShown.has(page.item.id)}
                 onNext={next}

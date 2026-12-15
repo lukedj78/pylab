@@ -18,6 +18,8 @@ export interface SandboxCommandParams {
   cwd: string;
   /** Killed with SIGKILL after this long. */
   timeoutMs: number;
+  /** Extra environment variables for the command. Nothing else from the host reaches it. */
+  env?: Record<string, string>;
   signal?: AbortSignal;
 }
 

@@ -40,3 +40,17 @@ export function constructsOf(sources: readonly string[]): readonly (readonly Con
   if (result.status !== 0) throw new Error(`construct scan failed: ${result.stderr}`);
   return JSON.parse(result.stdout) as (Construct[] | null)[];
 }
+
+/**
+ * The modules each program imports that only the server sandbox can run (`asyncio`, `threading`,
+ * `concurrent.futures`), or null for a program Python cannot parse.
+ */
+export function serverModulesOf(sources: readonly string[]): readonly (readonly string[] | null)[] {
+  const result = spawnSync("python3", ["-I", HARNESS, "server_modules"], {
+    input: JSON.stringify(sources),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.status !== 0) throw new Error(`server module scan failed: ${result.stderr}`);
+  return JSON.parse(result.stdout) as (string[] | null)[];
+}

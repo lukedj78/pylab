@@ -3,6 +3,7 @@
 Usage:
   python3 -I harness.py run <source>     runs <source> as main.py; stdin is the program's stdin
   python3 -I harness.py constructs       reads a JSON list of sources on stdin, prints the constructs of each
+  python3 -I harness.py server_modules   reads a JSON list of sources on stdin, prints the server-only modules each imports
 
 The run follows the PyLab run conventions (see src/define.ts): input("prompt") does not write its prompt.
 """
@@ -122,12 +123,40 @@ def constructs(source: str) -> list[str] | None:
     return sorted(found)
 
 
+# Modules Pyodide cannot run: asyncio.run needs WebAssembly stack switching and threads never start.
+SERVER_MODULES = ("asyncio", "threading", "concurrent.futures", "_thread")
+
+
+def server_modules(source: str) -> list[str] | None:
+    """The server-only modules a program imports (import x, import x.y, from x import y, from x.y import z)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            names.append(node.module)
+            names.extend(f"{node.module}.{alias.name}" for alias in node.names)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "__import__":
+            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                names.append(node.args[0].value)
+    found = {m for m in SERVER_MODULES for name in names if name == m or name.startswith(m + ".")}
+    return sorted(found)
+
+
 def main() -> int:
     if sys.argv[1] == "run":
         return run(sys.argv[2])
     if sys.argv[1] == "constructs":
         sources = json.load(sys.stdin)
         print(json.dumps([constructs(source) for source in sources]))
+        return 0
+    if sys.argv[1] == "server_modules":
+        sources = json.load(sys.stdin)
+        print(json.dumps([server_modules(source) for source in sources]))
         return 0
     raise SystemExit(f"unknown mode {sys.argv[1]}")
 

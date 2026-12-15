@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createServerRunner, sandboxCreateParams } from "../src/server/runner.ts";
 import { type VercelCredentials, vercelSandboxClient } from "../src/server/vercel-client.ts";
 import { DEFAULT_LIMITS } from "../src/types.ts";
+import { concurrencySuite } from "./support/concurrency-suite.ts";
 import { securitySuite } from "./support/security-suite.ts";
 
 const live = process.env.SANDBOX_LIVE === "1";
@@ -23,6 +24,7 @@ describe.skipIf(!live)("Vercel Sandbox (live)", () => {
     // at timeoutMs (the test checks status "timeout").
     overheadMs: 10_000,
   });
+  concurrencySuite("vercel", () => runner, { timeoutMs: DEFAULT_LIMITS.timeoutMs, overheadMs: 10_000 });
 
   it("has no network below Python either (deny-all policy)", async () => {
     const sandbox = await client.create(sandboxCreateParams(DEFAULT_LIMITS));
