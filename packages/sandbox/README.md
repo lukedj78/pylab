@@ -55,6 +55,12 @@ The comparison happens in TypeScript: expected outputs never enter the Python pr
 await runner.run({ code, cases: item.tests.map((t) => ({ name: t.name, stdin: t.stdin, stdout: t.stdout })) });
 ```
 
+**Required constructs** (`requires`): the constructs the learner's code must use, an item's `requires` (for example `["open", "with", "append_mode"]` in a file exercise, so that printing the expected text without writing the file does not pass). The harness finds them with Python's `ast` in the source text, before the code runs, with the same rules as `packages/curriculum/test/harness.py` (which checks the reference solutions; keep the two in sync). A run that misses any of them lists them in `missing` and is never `allPassed`, even when every test is green; a name the harness does not know is always missing. `pnpm items:eval` runs every reference solution with its `requires`.
+
+```ts
+await runner.run({ code, cases, requires: ["open", "with"] }); // result.missing: ["with"] if the code never uses with
+```
+
 **Test functions** (`tests`): plain functions named plain functions named `test_*`, run in definition order. The learner's module is importable as `solution` (and runs with `__name__ == "solution"`, so its `if __name__ == "__main__":` block does not run). Prefer the helpers to bare `assert ... == ...`:
 
 ```python

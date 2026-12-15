@@ -7,7 +7,7 @@ import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { type Lang, typeCode } from "./invitee";
 
-/** The steps a level exam e2e shares (exam.e2e.ts for P1, exam-p2.e2e.ts for P2). */
+/** The steps a level exam e2e shares (exam.e2e.ts for P1, exam-p2.e2e.ts for P2, exam-p3.e2e.ts for P3). */
 
 export async function sql<T>(query: string, values: unknown[] = []): Promise<T[]> {
   const client = new pg.Client({ connectionString: databaseUrl });

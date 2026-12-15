@@ -117,6 +117,7 @@ export function CodeItem({
         const result = await context.python.run({
           code,
           cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+          requires: [...item.requires],
         });
         for (const test of result.tests) received[test.name] = test.stdout ?? "";
         error = result.error;
@@ -133,6 +134,7 @@ export function CodeItem({
           results: result.tests.map((test) => ({ name: test.name, passed: test.passed })),
           errorKind: result.status !== "ok" ? (result.error?.type ?? result.status) : (failing?.errorType ?? null),
           durationMs: result.durationMs,
+          missing: result.missing,
         };
       } catch {
         browser = null;
@@ -149,11 +151,13 @@ export function CodeItem({
         hidden: false,
       }));
       const passedCount = tests.filter((test) => test.passed).length;
+      const missing = run.missing ?? [];
       const local: CheckOutcome = {
-        passed: !run.errorKind && passedCount === tests.length && tests.length > 0,
+        passed: !run.errorKind && passedCount === tests.length && tests.length > 0 && missing.length === 0,
         tests,
         passedCount,
         total: tests.length,
+        missing,
         runner: "browser",
         server: null,
         newMilestones: [],
@@ -175,7 +179,12 @@ export function CodeItem({
 
   const outcome = checked?.outcome ?? null;
   const verdict = outcome
-    ? verdictOf({ passedCount: outcome.passedCount, total: outcome.total, error: Boolean(checked?.error) })
+    ? verdictOf({
+        passedCount: outcome.passedCount,
+        total: outcome.total,
+        error: Boolean(checked?.error),
+        missing: outcome.missing.length,
+      })
     : null;
   const passed = verdict === "passed";
   const canMoveOn = passed || solved || solutionShown;
@@ -350,7 +359,13 @@ export function CodeItem({
             </span>
             <p className="m-0">
               <b className={passed ? "text-success" : "text-destructive"}>{t(`verdict.${verdict}.title`)}</b>{" "}
-              {t(`verdict.${verdict}.text`, { passed: outcome?.passedCount ?? 0, total: outcome?.total ?? 0 })}
+              {t(`verdict.${verdict}.text`, {
+                passed: outcome?.passedCount ?? 0,
+                total: outcome?.total ?? 0,
+                constructs: (outcome?.missing ?? [])
+                  .map((name) => (t.has(`construct.${name}`) ? t(`construct.${name}`) : name))
+                  .join(", "),
+              })}
             </p>
           </div>
         ) : null}

@@ -2,7 +2,7 @@ import { roleCan } from "@pylab/auth/access";
 import { fillTemplate, ITEMS, type Item } from "@pylab/curriculum";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
-import { serverRunner } from "./sandbox.ts";
+import { gradingRequest, serverRunner } from "./sandbox.ts";
 
 /**
  * The item bank for the admin pages (I3): a read-only list for editors, and for authors a console that runs an item's
@@ -62,6 +62,8 @@ export type ItemRunReport = {
   status: RunStatus;
   tests: ItemRunTest[];
   allPassed: boolean;
+  /** Constructs the item requires that the reference solution does not use. */
+  missing: string[];
   durationMs: number;
   /** The reference solution's own error, when it raised one. */
   error: string | null;
@@ -77,10 +79,7 @@ export async function runItemReference(
   const item = ITEMS.find((candidate) => candidate.id === itemId);
   if (!item || !isCodeItem(item)) return null;
   const code = item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
-  const result = await (runner ?? serverRunner()).run({
-    code,
-    cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
-  });
+  const result = await (runner ?? serverRunner()).run(gradingRequest(item, code));
   const tests = item.tests.map((test): ItemRunTest => {
     const run = result.tests.find((r) => r.name === test.name);
     const passed = run?.passed === true;
@@ -96,6 +95,7 @@ export async function runItemReference(
     status: result.status,
     tests,
     allPassed: result.allPassed,
+    missing: result.missing,
     durationMs: result.durationMs,
     error: result.error ? `${result.error.type}: ${result.error.message}` : null,
   };

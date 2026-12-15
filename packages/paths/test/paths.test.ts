@@ -4,6 +4,7 @@ import {
   isProject,
   lessonPages,
   moduleSteps,
+  nearestPathWithContent,
   PATHS,
   pathForBand,
   pathHasContent,
@@ -22,6 +23,15 @@ describe("paths from the curriculum", () => {
     expect(PATHS).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
   });
 
+  it("P3→P4 is the five P3 modules in order, so a P4 or P5 estimate starts there", () => {
+    expect(pathModules("P3_P4").map((m) => m.id)).toEqual(["p3-m1", "p3-m2", "p3-m3", "p3-m4", "p3-m5"]);
+    expect(pathSteps("P3_P4")[0]?.id).toBe("p3-m1-l1");
+    expect(pathOfStep("p3-m4-l2")).toBe("P3_P4");
+    expect(nearestPathWithContent("P3_P4")).toBe("P3_P4");
+    expect(nearestPathWithContent("P4_P5")).toBe("P3_P4");
+    expect(nearestPathWithContent("P1_P2")).toBe("P1_P2");
+  });
+
   it("P1→P2 is the P1 modules in order, each lessons then project", () => {
     const modules = pathModules("P1_P2");
     expect(modules.map((m) => m.id)).toEqual(MODULES.filter((m) => m.band === "P1").map((m) => m.id));
@@ -32,7 +42,8 @@ describe("paths from the curriculum", () => {
     expect(steps.slice(0, -1).every((s) => !isProject(s))).toBe(true);
     expect(pathSteps("P1_P2")[0]?.id).toBe("p1-m1-l1");
     expect(pathHasContent("P1_P2")).toBe(true);
-    expect(pathHasContent("P3_P4")).toBe(false);
+    expect(pathHasContent("P3_P4")).toBe(true);
+    expect(pathHasContent("P4_P5")).toBe(false);
   });
 
   it("places a step on its path", () => {

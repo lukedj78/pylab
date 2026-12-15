@@ -57,7 +57,7 @@ import {
   type PracticeOptions,
   statusError,
 } from "./practice.ts";
-import { serverRunner } from "./sandbox.ts";
+import { gradingRequest, serverRunner } from "./sandbox.ts";
 import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
 
 /**
@@ -630,10 +630,7 @@ export async function answerExam(
     // When the sandbox itself fails, run() throws: nothing is recorded and the hand-in can be tried again. A
     // "crashed" result is the learner's own program dying (os._exit, the memory limit): a failed hand-in like any other.
     const runner = options.runner ?? serverRunner();
-    const result: RunResult = await runner.run({
-      code: answer.code,
-      cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
-    });
+    const result: RunResult = await runner.run(gradingRequest(item, answer.code));
     const results = item.tests.map((test) => ({
       name: test.name,
       passed: result.tests.find((run) => run.name === test.name)?.passed === true,
@@ -650,6 +647,7 @@ export async function answerExam(
       results,
       durationMs: result.durationMs,
       errorKind: result.status === "ok" ? null : (result.error?.type ?? statusError(result.status)),
+      missing: result.missing,
     });
     await trackProductEvent("exercise_submitted", learner.userId, {
       itemId: item.id,

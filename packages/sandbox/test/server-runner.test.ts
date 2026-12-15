@@ -30,7 +30,7 @@ function fakeClient(
 }
 
 function okLine(nonce: string) {
-  return `${nonce}${JSON.stringify({ v: 1, status: "ok", stdout: "", stderr: "", testOutput: "", outputTruncated: false, error: null, testsRan: true, tests: [{ name: "test_a", passed: true, message: null, errorType: null }] })}`;
+  return `${nonce}${JSON.stringify({ v: 1, status: "ok", stdout: "", stderr: "", testOutput: "", outputTruncated: false, error: null, testsRan: true, tests: [{ name: "test_a", passed: true, message: null, errorType: null }], missing: [] })}`;
 }
 
 describe("server runner", () => {

@@ -27,6 +27,17 @@ test("the phone bottom bar moves between Today, Path, Review and Account", async
     await expect(page).toHaveURL(url);
     await expect(bar.getByRole("link", { name: say("en", `App.${key}`) })).toHaveAttribute("aria-current", "page");
     await expect(bar.locator('[aria-current="page"]')).toHaveCount(1);
+    // The URL and the bar change before the new page is drawn: check it once its main heading is there.
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    // The page fades in: read its colours once every animation has ended.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    );
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   }

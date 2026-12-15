@@ -9,6 +9,10 @@ type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
 const isCodeItem = (item: Item): item is CodeItem => item.kind !== "multiple_choice" && item.kind !== "predict_output";
 
+/** The constructs a learner's program must use, enforced by the sandbox: the reference solution must use them too. */
+const requiresOf = (item: CodeItem) =>
+  item.kind === "code_exercise" && item.requires ? [...item.requires] : undefined;
+
 /** The program that must pass the tests: the reference solution (in its template, for complete_line). */
 function referenceProgram(item: CodeItem): string {
   return item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
@@ -29,6 +33,7 @@ const practice = ITEMS.filter(isCodeItem).map((item) => ({
   ...(item.runner === "server" ? { serverOnly: true } : {}),
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+  requires: requiresOf(item),
 }));
 
 // The placement bank: graded on the server sandbox only, so it is checked there, hidden tests included.
@@ -38,6 +43,7 @@ const placement = PLACEMENT_ITEMS.filter(isCodeItem).map((item) => ({
   serverOnly: true,
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+  requires: requiresOf(item),
 }));
 
 // The exam bank: also server-only (hidden tests), grouped by the version of the exam each item belongs to.
@@ -54,6 +60,7 @@ const exam = EXAM_ITEMS.filter(isCodeItem).map((item) => ({
   serverOnly: true,
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+  requires: requiresOf(item),
 }));
 
 process.stdout.write(JSON.stringify([...practice, ...placement, ...exam]));

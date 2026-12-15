@@ -6,8 +6,9 @@ import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
 /**
  * The P2 level exam (#145, boards E1–E4) on the desktop: a learner who earned P2 and did every step of P2→P3 finds the
- * exam ready on Today, sits the version drawn for them and, all right, becomes P3 (E3); P3 has no lessons yet, so E1
- * and Today show the level earned. A learner who gets everything wrong is not promoted (E4) and keeps P2.
+ * exam ready on Today, sits the version drawn for them and, all right, becomes P3 (E3) and moves on to the P3 lessons
+ * (#146): E1 shows the P3 exam closed until they are done, Today offers the first P3 lesson. A learner who gets
+ * everything wrong is not promoted (E4) and keeps P2.
  */
 const lang: Lang = "en";
 
@@ -60,13 +61,15 @@ async function sit(page: Page, form: NonNullable<ReturnType<typeof examForm>>, r
   await page.waitForURL(/\/en\/app\/exam\/result$/, { timeout: 60_000 });
 }
 
-test("a learner at the end of P2→P3 passes the P2 exam and becomes P3", async ({ page }) => {
+test("a learner at the end of P2→P3 passes the P2 exam, becomes P3 and moves on to the P3 lessons", async ({
+  page,
+}) => {
   test.setTimeout(300_000);
   const userId = await readyP2Learner(page, "exam-p2");
   const form = await startFromToday(page, userId);
   await sit(page, form, true);
 
-  // E3: promoted to P3, every part passed; the P3 path is not written yet.
+  // E3: promoted to P3, every part passed.
   await expect(page.getByTestId("exam-result-title")).toHaveText("Promoted: you are now P3 · Intermediate");
   await expect(page.getByTestId("exam-earned-band")).toHaveText("P3");
   await expect(page.getByTestId("exam-result-part-1")).toContainText("100%");
@@ -75,12 +78,15 @@ test("a learner at the end of P2→P3 passes the P2 exam and becomes P3", async 
   await expect(page.getByTestId("header-band")).toHaveText("P3");
   await axe(page);
 
-  // E1 says the level is earned, and Today shows it instead of the exam (#99).
+  // E1 now leads to the P3 exam, closed until the lessons of the P3 path are done.
   await page.goto("/en/app/exam");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are P3 · Intermediate");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exam P3 · Intermediate");
+  await expect(page.getByTestId("exam-not-ready")).toBeVisible();
+
+  // Today offers the P3 path's first lesson, not an exam.
   await page.goto("/en/app");
-  await expect(page.getByTestId("today-exam-passed")).toBeVisible();
-  await expect(page.getByTestId("today-earned-band")).toContainText("P3");
+  await expect(page.getByTestId("header-band")).toHaveText("P3");
+  await expect(page.getByRole("heading", { name: "A list in one line" })).toBeVisible();
   await expect(page.getByTestId("today-exam")).toHaveCount(0);
 });
 

@@ -43,8 +43,29 @@ export type Construct =
   | "split_join"
   | "format_spec" // {value:.2f}
   | "open"
+  | "append_mode" // open(..., "a"): writing after what the file already holds
   | "with"
-  | "try";
+  | "try"
+  // Band P3
+  | "list_comp" // [x for x in items]
+  | "comp_filter" // a comprehension with an if: [x for x in items if x > 0]
+  | "dict_comp" // {k: v for ...}
+  | "set_comp" // {x for ...}
+  | "lambda"
+  | "except_as" // except ValueError as error
+  | "except_tuple" // except (KeyError, IndexError)
+  | "try_else"
+  | "finally"
+  | "raise"
+  | "import" // import math
+  | "from_import" // from collections import Counter
+  | "main_guard" // if __name__ == "__main__":
+  | "class"
+  | "init" // def __init__
+  | "method" // a def inside a class, other than a double-underscore one
+  | "dunder" // __str__, __eq__, __len__ ...: a double-underscore method other than __init__
+  | "inherit" // class Child(Parent):
+  | "assert";
 
 /** A minimal piece of evidence an objective needs before it counts as mastered. */
 export type EvidenceCheck =

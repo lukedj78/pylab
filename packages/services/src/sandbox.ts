@@ -1,5 +1,6 @@
 import { localSandboxInProduction, readSandboxEnv } from "@pylab/config";
-import type { SandboxRunner } from "@pylab/sandbox";
+import type { Item } from "@pylab/curriculum";
+import type { RunRequest, SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, localProcessClient, vercelSandboxClient } from "@pylab/sandbox/server";
 
 const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner };
@@ -31,4 +32,19 @@ export function serverRunner(): SandboxRunner {
 /** For tests: replace (or forget, with undefined) the cached runner. */
 export function setServerRunner(runner: SandboxRunner | undefined) {
   g.__pylabServerRunner = runner;
+}
+
+type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
+
+/**
+ * How the sandbox grades a code item: every test (hidden ones included) as an output case, whose expected output never
+ * enters Python, and the constructs the code must use (`requires`, e.g. `open` in a file exercise). Same request in
+ * practice, placement, exams and the author console.
+ */
+export function gradingRequest(item: CodeItem, code: string): RunRequest {
+  return {
+    code,
+    cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
+    ...(item.kind === "code_exercise" && item.requires?.length ? { requires: [...item.requires] } : {}),
+  };
 }

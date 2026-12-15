@@ -14,18 +14,21 @@ export type NewCodeSubmission = {
   results: SubmissionTestResult[];
   durationMs?: number | null;
   errorKind?: string | null;
+  /** Constructs the item requires that the code does not use (an item's `requires`): the run cannot be a pass. */
+  missing?: readonly string[];
 };
 
 export const codeSubmissionRepository = {
   /**
-   * Stores a run. Passed only when there was at least one test, every test passed and the run ended without an
-   * error: the count and the verdict come from the results, never from the caller.
+   * Stores a run. Passed only when there was at least one test, every test passed, the run ended without an error and
+   * no required construct is missing: the count and the verdict come from the results, never from the caller.
    */
   record: (db: Db, userId: string, input: NewCodeSubmission) =>
     withUser(db, userId, async (tx) => {
       const testsTotal = input.results.length;
       const testsPassed = input.results.filter((r) => r.passed).length;
-      const passed = testsTotal > 0 && testsPassed === testsTotal && !input.errorKind;
+      const passed =
+        testsTotal > 0 && testsPassed === testsTotal && !input.errorKind && (input.missing?.length ?? 0) === 0;
       const [row] = await tx
         .insert(codeSubmissions)
         .values({

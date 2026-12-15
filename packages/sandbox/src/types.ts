@@ -50,6 +50,15 @@ export const runRequestSchema = z.object({
     .min(1)
     .max(50)
     .optional(),
+  /**
+   * Constructs the learner's code must use (an item's `requires`, e.g. `open` and `with` in a file exercise), found
+   * with Python's `ast` before the code runs. A run that misses any of them is never `allPassed` and lists them in
+   * `missing`. Names follow `Construct` in @pylab/curriculum; a name the harness does not know is always missing.
+   */
+  requires: z
+    .array(z.string().regex(/^[a-z_]{1,40}$/))
+    .max(40)
+    .optional(),
   /** Text served to `input()`. `input("prompt")` never writes its prompt, so prompts do not change graded output. */
   stdin: z.string().max(100_000).optional(),
   limits: sandboxLimitsSchema.partial().optional(),
@@ -105,7 +114,9 @@ export const runResultSchema = z.object({
   /** Whether the test module was loaded. False when there were no tests or the learner's code failed first. */
   testsRan: z.boolean(),
   tests: z.array(testResultSchema),
-  /** True only when the code ran, tests ran, there is at least one test and every test passed. */
+  /** The constructs in `requires` the code does not use, in request order. Empty without `requires`. */
+  missing: z.array(z.string()),
+  /** True only when the code ran, tests ran, there is at least one test, every test passed and nothing is `missing`. */
   allPassed: z.boolean(),
   durationMs: z.number(),
 });
@@ -124,6 +135,7 @@ export const publicRunResultSchema = z.object({
   tests: z.array(z.object({ name: z.string(), passed: z.boolean() })),
   passedCount: z.number().int(),
   total: z.number().int(),
+  missing: z.array(z.string()),
   allPassed: z.boolean(),
 });
 export type PublicRunResult = z.infer<typeof publicRunResultSchema>;

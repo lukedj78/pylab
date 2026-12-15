@@ -17,6 +17,8 @@ export const batchSchema = z
         .array(z.object({ name: z.string().min(1), stdin: z.string().optional(), stdout: z.string() }))
         .min(1)
         .max(50),
+      /** Constructs the program must use (the item's `requires`), enforced as for a learner. */
+      requires: z.array(z.string()).optional(),
       /**
        * Graded on the server sandbox only (the placement and exam banks): not run in Pyodide, which has no threads and
        * runs its own event loop. Practice items run on both.
@@ -31,7 +33,10 @@ export interface BatchFailure {
   readonly id: string;
   readonly group: string;
   readonly runner: string;
-  /** What went wrong: `wrong output`, `error (ExceptionClass)`, `timeout`, `memory` or `crashed`. */
+  /**
+   * What went wrong: `wrong output`, `error (ExceptionClass)`, `missing (construct, ...)`, `timeout`, `memory` or
+   * `crashed`.
+   */
   readonly status: string;
   readonly passed: number;
   readonly total: number;
@@ -61,11 +66,14 @@ function failureOf(entry: Batch[number], runner: string, result: RunResult): Bat
   const passed = result.tests.filter((test) => test.passed).length;
   // Exception class names only: messages can quote the program or its input.
   const errorType = result.error?.type ?? result.tests.find((test) => !test.passed && test.errorType)?.errorType;
+  const allTestsPassed = result.tests.length > 0 && passed === result.tests.length;
   const status =
     result.status === "ok" || result.status === "error"
       ? errorType
         ? `error (${errorType})`
-        : "wrong output"
+        : allTestsPassed && result.missing.length > 0
+          ? `missing (${result.missing.join(", ")})`
+          : "wrong output"
       : result.status;
   return { id: entry.id, group: entry.group, runner, status, passed, total: entry.cases.length };
 }
@@ -86,7 +94,7 @@ export async function runBatch(
     const entries = runner.kind === "pyodide" ? batch.filter((entry) => !entry.serverOnly) : batch;
     await pool(entries, options.concurrency ?? 4, async (entry) => {
       try {
-        const result = await runner.run({ code: entry.code, cases: entry.cases });
+        const result = await runner.run({ code: entry.code, cases: entry.cases, requires: entry.requires });
         const failure = failureOf(entry, runner.kind, result);
         if (failure) failures.push(failure);
       } catch (error) {

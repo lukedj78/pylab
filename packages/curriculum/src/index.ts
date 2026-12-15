@@ -6,6 +6,10 @@ import { P2_ITEMS } from "./p2/items/index.ts";
 import { P2_MISTAKES } from "./p2/mistakes.ts";
 import { P2_MODULES } from "./p2/modules/index.ts";
 import { P2_OBJECTIVES } from "./p2/objectives.ts";
+import { P3_ITEMS } from "./p3/items/index.ts";
+import { P3_MISTAKES } from "./p3/mistakes.ts";
+import { P3_MODULES } from "./p3/modules/index.ts";
+import { P3_OBJECTIVES } from "./p3/objectives.ts";
 import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
 
 export * from "./define.ts";
@@ -22,16 +26,29 @@ export {
 export { getPlacementItem, PLACEMENT_ITEMS } from "./placement/index.ts";
 export type * from "./types.ts";
 export * from "./vocabulary.ts";
-export { P1_ITEMS, P1_MISTAKES, P1_MODULES, P1_OBJECTIVES, P2_ITEMS, P2_MISTAKES, P2_MODULES, P2_OBJECTIVES };
+export {
+  P1_ITEMS,
+  P1_MISTAKES,
+  P1_MODULES,
+  P1_OBJECTIVES,
+  P2_ITEMS,
+  P2_MISTAKES,
+  P2_MODULES,
+  P2_OBJECTIVES,
+  P3_ITEMS,
+  P3_MISTAKES,
+  P3_MODULES,
+  P3_OBJECTIVES,
+};
 
 /** Every objective, in path order. */
-export const OBJECTIVES: readonly Objective[] = [...P1_OBJECTIVES, ...P2_OBJECTIVES];
+export const OBJECTIVES: readonly Objective[] = [...P1_OBJECTIVES, ...P2_OBJECTIVES, ...P3_OBJECTIVES];
 /** Every module, in path order. */
-export const MODULES: readonly Module[] = [...P1_MODULES, ...P2_MODULES];
+export const MODULES: readonly Module[] = [...P1_MODULES, ...P2_MODULES, ...P3_MODULES];
 /** The practice item bank. */
-export const ITEMS: readonly Item[] = [...P1_ITEMS, ...P2_ITEMS];
+export const ITEMS: readonly Item[] = [...P1_ITEMS, ...P2_ITEMS, ...P3_ITEMS];
 /** Every beginner mistake that a fix_bug item can plant. */
-export const MISTAKES: readonly Mistake[] = [...P1_MISTAKES, ...P2_MISTAKES];
+export const MISTAKES: readonly Mistake[] = [...P1_MISTAKES, ...P2_MISTAKES, ...P3_MISTAKES];
 
 const objectivesById = new Map(OBJECTIVES.map((objective) => [objective.id, objective]));
 const itemsById = new Map(ITEMS.map((item) => [item.id, item]));

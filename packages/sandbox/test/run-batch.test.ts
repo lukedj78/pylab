@@ -66,6 +66,7 @@ describe("run-batch", () => {
       error: null,
       testsRan: true,
       tests: (request.cases ?? []).map((c) => ({ name: c.name, passed: true, message: null, errorType: null })),
+      missing: [],
       allPassed: true,
       durationMs: 1,
     }),
@@ -101,6 +102,24 @@ describe("run-batch", () => {
     expect(seen).toEqual(["local"]);
     expect(outcome.failures).toEqual([]);
     expect(outcome.groups).toEqual([{ group: "m1", entries: 1, passed: 1 }]);
+  });
+
+  it("passes an entry's requires to the runner and names what is missing", async () => {
+    const strict = (kind: "pyodide" | "local"): SandboxRunner => ({
+      ...passing(kind),
+      run: async (request) => {
+        const result = await passing(kind).run(request);
+        return { ...result, missing: request.requires ?? [], allPassed: (request.requires ?? []).length === 0 };
+      },
+    });
+    const outcome = await runBatch(
+      [{ ...batch[0], requires: ["open", "with"] } as Batch[number]],
+      [strict("pyodide"), strict("local")],
+    );
+    expect(outcome.failures.map((f) => [f.runner, f.status])).toEqual([
+      ["local", "missing (open, with)"],
+      ["pyodide", "missing (open, with)"],
+    ]);
   });
 
   it("reports a clean batch with no failure table", async () => {

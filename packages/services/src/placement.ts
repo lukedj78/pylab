@@ -16,7 +16,7 @@ import {
   placementRepository,
   profileRepository,
 } from "@pylab/db";
-import { pathForBand, pathHasContent } from "@pylab/paths";
+import { nearestPathWithContent, pathForBand, pathHasContent } from "@pylab/paths";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
@@ -28,7 +28,7 @@ import {
   type PracticeOptions,
   statusError,
 } from "./practice.ts";
-import { serverRunner } from "./sandbox.ts";
+import { gradingRequest, serverRunner } from "./sandbox.ts";
 import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
 
 /**
@@ -224,10 +224,7 @@ export async function answerPlacement(
     const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
     if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
     const runner = options.runner ?? serverRunner();
-    const result: RunResult = await runner.run({
-      code: answer.code,
-      cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
-    });
+    const result: RunResult = await runner.run(gradingRequest(item, answer.code));
     const results = item.tests.map((test) => ({
       name: test.name,
       passed: result.tests.find((run) => run.name === test.name)?.passed === true,
@@ -244,6 +241,7 @@ export async function answerPlacement(
       results,
       durationMs: result.durationMs,
       errorKind: result.status === "ok" ? null : (result.error?.type ?? statusError(result.status)),
+      missing: result.missing,
     });
     await trackProductEvent("exercise_submitted", learner.userId, {
       itemId: item.id,
@@ -306,7 +304,7 @@ export type PlacementOutcome = {
    */
   readonly path: LearningPath;
   readonly pathReady: boolean;
-  /** The path "Start" gives: `path`, or P1→P2 while `path` has no lessons. */
+  /** The path "Start" gives: `path`, or the nearest earlier one with lessons while `path` has none. */
   readonly startPath: LearningPath;
   /** The path the learner is on now, if any. */
   readonly currentPath: LearningPath | null;
@@ -351,7 +349,7 @@ export async function getPlacementOutcome(
     weakest: result.weakest,
     path,
     pathReady: ready,
-    startPath: ready ? path : "P1_P2",
+    startPath: ready ? path : nearestPathWithContent(path),
     currentPath: profile?.currentPath ?? null,
     earnedBand: profile?.earnedBand ?? null,
     retakeOpen: Boolean(open && !open.finished),
@@ -360,7 +358,8 @@ export async function getPlacementOutcome(
 
 /**
  * "Start the path" on B4: the path the last test points to becomes the learner's, by their choice. While its lessons
- * are not written yet, P1→P2 instead (the page says so), so Today always has a lesson to offer.
+ * are not written yet, the nearest earlier path with lessons instead (the page says so), so Today always has a lesson
+ * to offer.
  */
 export async function startPlacementPath(
   learner: Learner,

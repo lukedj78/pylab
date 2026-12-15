@@ -58,7 +58,8 @@ describe("the exam bank", () => {
   it("gives every written exam three versions that share no item and ask every skill", () => {
     expect(hasExam("P1")).toBe(true);
     expect(hasExam("P2")).toBe(true);
-    expect(hasExam("P3")).toBe(false);
+    expect(hasExam("P3")).toBe(true);
+    expect(hasExam("P4")).toBe(false);
     for (const [band, forms] of Object.entries(EXAM_FORMS)) {
       expect(forms?.map((form) => form.version)).toEqual([1, 2, 3]);
       const seen = new Set<string>();

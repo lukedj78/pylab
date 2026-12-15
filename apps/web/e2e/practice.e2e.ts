@@ -1,5 +1,7 @@
+import { getItem } from "@pylab/curriculum";
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { freshEmail, say, signUpWithInvite, typeCode } from "./invitee";
 import { signInWithCode } from "./outbox";
 
 /**
@@ -96,3 +98,37 @@ test.describe
       await expect(page.getByRole("heading", { name: "Variables" })).toBeVisible();
     });
   });
+
+test("an exercise that prints the answer without what it asks to use is not solved, and says what is missing", async ({
+  page,
+}) => {
+  await signUpWithInvite(page, "en", freshEmail("requires"));
+  await page.getByRole("button", { name: say("en", "Today.startP1") }).click();
+  // Lesson 3 of P1: two closed items, then ex-p1-02, which asks for // and % (requires: arithmetic).
+  await page.goto("/en/app/lesson/p1-m1-l3");
+  await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled({ timeout: 45_000 });
+  await page.getByTestId("next-step").click();
+  for (const id of ["out-p1-03", "out-p1-04"]) {
+    const item = getItem(id);
+    if (!item || !("answer" in item)) throw new Error(`${id} is not closed`);
+    await page.getByRole("radio").nth(item.answer).click();
+    await page.getByTestId("check").click();
+    await expect(page.getByTestId("closed-feedback")).toBeVisible();
+    await page.getByTestId("next-step").click();
+  }
+  await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+  await typeCode(page, "en", 'minutes = 135\nprint("2 15")');
+  await page.getByTestId("check").click();
+  const verdict = page.getByTestId("verdict");
+  await expect(verdict).toHaveAttribute("data-verdict", "missing");
+  await expect(verdict).toContainText(
+    "The output is right, but the exercise asks you to use: arithmetic (+, -, *, /).",
+  );
+  await expect(page.getByTestId("next-step")).toHaveCount(0);
+
+  const exercise = getItem("ex-p1-02");
+  if (!exercise || !("solution" in exercise)) throw new Error("ex-p1-02 is not a code item");
+  await typeCode(page, "en", exercise.solution);
+  await page.getByTestId("check").click();
+  await expect(verdict).toHaveAttribute("data-verdict", "passed");
+});

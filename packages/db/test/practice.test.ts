@@ -80,10 +80,21 @@ describe("practice history", () => {
       code: "print('Hello')",
       results: [{ name: "prints_two_lines", passed: true }],
     });
+    // Every test green but a required construct missing (an item's requires): not a pass.
+    const missing = await codeSubmissionRepository.record(db, USER_A, {
+      itemId: "ex-p2-24",
+      context: "practice",
+      runner: "server",
+      code: "print('Day 1')\nprint(input())",
+      results: [{ name: "second_day", passed: true }],
+      missing: ["append_mode"],
+    });
+    expect(missing).toMatchObject({ passed: false, testsPassed: 1, testsTotal: 1 });
     const outcomes = await practiceHistoryRepository.outcomesSince(db, USER_A, at("2000-01-01T00:00:00Z"));
     expect(outcomes.map((o) => [o.itemId, o.passed, o.verified])).toEqual([
       ["mc-p1-01", false, true],
       ["ex-p1-01", true, false],
+      ["ex-p2-24", false, true],
     ]);
     await lessonProgressRepository.advance(db, USER_A, "p1-m1-l1", 5, true, at("2026-12-10T09:00:00Z"));
     await lessonProgressRepository.advance(db, USER_A, "p1-m1-l2", 5, true, at("2026-12-11T09:00:00Z"));

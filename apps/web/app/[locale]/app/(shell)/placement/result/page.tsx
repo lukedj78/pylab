@@ -105,7 +105,7 @@ export default async function PlacementResultPage({ params }: Props) {
 
       {outcome.pathReady ? null : (
         <p className="m-0 rounded-(--radius-surface) bg-warning-soft p-3 text-sm" data-testid="placement-not-ready">
-          {t("notReady", { path: pathFrom })}
+          {t("notReady", { path: pathFrom, start: pathBands(outcome.startPath).from })}
         </p>
       )}
 
@@ -125,7 +125,7 @@ export default async function PlacementResultPage({ params }: Props) {
               ? t("switchPath", { path: pathBands(outcome.startPath).from })
               : outcome.pathReady
                 ? t("startPath", { path: pathFrom })
-                : t("startP1")
+                : t("startFallback", { path: pathBands(outcome.startPath).from })
         }
       />
     </main>

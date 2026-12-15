@@ -77,7 +77,7 @@ describe("the P5 path", () => {
     expect(project.kind === "lesson" && project.place.step.id).toBe("p5-m1-project");
     const after = nextStep("P5_TOP", [...lessons, done("p5-m1-project")]);
     expect(after.kind === "lesson" && after.place.step.id).toBe("p5-m2-l1");
-    expect(examReadiness("P5_TOP", [...lessons, done("p5-m1-project")])).toMatchObject({
+    expect(examReadiness("P5_TOP", [...lessons, done("p5-m1-project")], new Set())).toMatchObject({
       modules: { done: 1, total: 2 },
       ready: false,
     });
@@ -86,7 +86,9 @@ describe("the P5 path", () => {
   it("with every step done, the P5 exam is next and open", () => {
     const all = pathSteps("P5_TOP").map((step) => done(step.id));
     expect(nextStep("P5_TOP", all)).toEqual({ kind: "exam", path: "P5_TOP" });
-    expect(examReadiness("P5_TOP", all)).toEqual({
+    // Every objective of the path verified by server-graded attempts (#174).
+    const verified = new Set(pathSteps("P5_TOP").flatMap((step) => step.objectives));
+    expect(examReadiness("P5_TOP", all, verified)).toEqual({
       objectives: { covered: 2, total: 2 },
       modules: { done: 2, total: 2 },
       ready: true,

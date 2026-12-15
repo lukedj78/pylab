@@ -173,6 +173,96 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
       expect(result.allPassed).toBe(false);
     });
 
+    describe("required constructs", () => {
+      const cases = [{ name: "diary", stdin: "Day 2\n", stdout: "Day 1\nDay 2" }];
+      const requires = ["open", "with", "append_mode"];
+
+      it("passes code that uses every required construct", async () => {
+        const code = [
+          "with open('d.txt', 'w') as f:\n    f.write('Day 1\\n')",
+          "with open('d.txt', mode='a') as f:\n    f.write(input() + '\\n')",
+          "with open('d.txt') as f:\n    print(f.read())",
+        ].join("\n");
+        const result = await getRunner().run({ code, cases, requires });
+        expect(result.missing).toEqual([]);
+        expect(result.allPassed).toBe(true);
+      });
+
+      it("fails code that prints the right output without the required constructs, and names them", async () => {
+        const printed = await getRunner().run({ code: "print('Day 1')\nprint(input())", cases, requires });
+        expect(printed.tests.every((t) => t.passed)).toBe(true);
+        expect(printed.missing).toEqual(["open", "with", "append_mode"]);
+        expect(printed.allPassed).toBe(false);
+
+        // Rewriting the file with "w" instead of appending to it.
+        const rewritten = await getRunner().run({
+          code: [
+            "with open('d.txt', 'w') as f:\n    f.write('Day 1\\n' + input() + '\\n')",
+            "with open('d.txt') as f:\n    print(f.read())",
+          ].join("\n"),
+          cases,
+          requires,
+        });
+        expect(rewritten.tests.every((t) => t.passed)).toBe(true);
+        expect(rewritten.missing).toEqual(["append_mode"]);
+        expect(rewritten.allPassed).toBe(false);
+      });
+
+      it("finds constructs in the source, not in names or strings", async () => {
+        const result = await getRunner().run({
+          code: "open_ = 'with open(\"x\", \"a\")'\nprint('ok')",
+          cases: [{ name: "ok", stdout: "ok" }],
+          requires: ["open", "with", "append_mode", "try"],
+        });
+        expect(result.missing).toEqual(["open", "with", "append_mode", "try"]);
+      });
+
+      it("applies to test functions too", async () => {
+        const result = await getRunner().run({
+          code: "def total(xs):\n    return sum(xs)",
+          tests: "def test_total():\n    expect_equal(total([1, 2]), 3)",
+          requires: ["for"],
+        });
+        expect(result.tests.every((t) => t.passed)).toBe(true);
+        expect(result.missing).toEqual(["for"]);
+        expect(result.allPassed).toBe(false);
+      });
+
+      it("treats an unknown construct as missing", async () => {
+        const result = await getRunner().run({
+          code: "print(1)",
+          cases: [{ name: "one", stdout: "1" }],
+          requires: ["goto"],
+        });
+        expect(result.missing).toEqual(["goto"]);
+        expect(result.allPassed).toBe(false);
+      });
+
+      it("fails closed on code too deeply nested to scan", async () => {
+        // About 10 000 terms: ast.parse gives up a little before compile does, so the program can still run.
+        const pad = `pad = ${Array.from({ length: 9_996 }, () => "1").join("+")}`;
+        const result = await getRunner().run({ code: `${pad}\nprint('Day 1')\nprint(input())`, cases, requires });
+        expect(result.allPassed).toBe(false);
+        if (result.status === "ok") expect(result.missing).toEqual(requires);
+      });
+
+      it("reports a syntax error, not missing constructs", async () => {
+        const result = await getRunner().run({ code: "print(", cases, requires });
+        expect(result.status).toBe("error");
+        expect(result.missing).toEqual([]);
+      });
+
+      it("is decided before the learner's code runs", async () => {
+        const result = await getRunner().run({
+          code: "import builtins\nbuiltins.tuple = list\nprint('Day 1')\nprint(input())",
+          cases,
+          requires,
+        });
+        expect(result.missing).toEqual(["open", "with", "append_mode"]);
+        expect(result.allPassed).toBe(false);
+      });
+    });
+
     it("caps output", async () => {
       const result = await getRunner().run({ code: "print('x' * 100_000)", limits: { maxOutputBytes: 2048 } });
       expect(result.stdout.length).toBe(2048);

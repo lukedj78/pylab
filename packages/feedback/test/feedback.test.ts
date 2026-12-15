@@ -48,4 +48,11 @@ describe("the verdict", () => {
     expect(verdictOf({ passedCount: 0, total: 0, error: false })).toBe("not_yet");
     expect(verdictOf({ passedCount: 4, total: 4, error: true })).toBe("error");
   });
+
+  it("not right while a required construct is missing, and failing tests come first", () => {
+    expect(verdictOf({ passedCount: 4, total: 4, error: false, missing: 1 })).toBe("missing");
+    expect(verdictOf({ passedCount: 4, total: 4, error: false, missing: 0 })).toBe("passed");
+    expect(verdictOf({ passedCount: 2, total: 4, error: false, missing: 1 })).toBe("almost");
+    expect(verdictOf({ passedCount: 4, total: 4, error: true, missing: 1 })).toBe("error");
+  });
 });

@@ -140,3 +140,19 @@ describe("the path is linear: nothing is used before its lesson introduces it", 
     });
   });
 });
+
+describe("requires has teeth: the starter does not already use every required construct", () => {
+  // The sandbox fails a learner's program that misses a required construct. If the starter already had them all, a
+  // program that keeps the starter and prints the expected output would pass without doing the exercise.
+  const exercises = ITEMS.filter(
+    (item): item is Extract<Item, { kind: "code_exercise" }> =>
+      item.kind === "code_exercise" && (item.requires ?? []).length > 0,
+  );
+  const found = constructsOf(exercises.map((item) => item.starter));
+  exercises.forEach((item, index) => {
+    it(item.id, () => {
+      const starter = found[index] ?? [];
+      expect((item.requires ?? []).filter((construct) => !starter.includes(construct)).length).toBeGreaterThan(0);
+    });
+  });
+});

@@ -62,7 +62,7 @@ describe("the next lesson", () => {
   });
 
   it("a path without content says so", () => {
-    expect(nextStep("P3_P4", [])).toEqual({ kind: "empty", path: "P3_P4" });
+    expect(nextStep("P4_P5", [])).toEqual({ kind: "empty", path: "P4_P5" });
   });
 });
 

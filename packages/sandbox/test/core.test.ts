@@ -22,6 +22,7 @@ const payload = {
     { name: "test_a", passed: true, message: null, errorType: null },
     { name: "test_b", passed: false, message: "expected 42, got 41", errorType: "AssertionError" },
   ],
+  missing: [],
 };
 
 describe("normalizeRequest", () => {
@@ -54,6 +55,18 @@ describe("parseHarnessOutput", () => {
     expect(parseHarnessOutput(nonce + JSON.stringify(green), nonce, "local", 1)?.allPassed).toBe(true);
     const none = { ...payload, tests: [] };
     expect(parseHarnessOutput(nonce + JSON.stringify(none), nonce, "local", 1)?.allPassed).toBe(false);
+  });
+
+  it("is never all passed with a required construct missing, and keeps only names that were required", () => {
+    const green = { ...payload, tests: [payload.tests[0]], missing: ["open", "goto"] };
+    const line = nonce + JSON.stringify(green);
+    const result = parseHarnessOutput(line, nonce, "local", 1, { code: "", requires: ["open", "with"] });
+    expect(result?.missing).toEqual(["open"]);
+    expect(result?.allPassed).toBe(false);
+    expect(parseHarnessOutput(line, nonce, "local", 1)?.missing).toEqual([]);
+    // A line without the check's answer is not trusted.
+    const { missing: _missing, ...unchecked } = green;
+    expect(parseHarnessOutput(nonce + JSON.stringify(unchecked), nonce, "local", 1)).toBeNull();
   });
 
   it("ignores lines without the nonce", () => {
@@ -92,6 +105,7 @@ describe("toPublicResult", () => {
       ],
       passedCount: 1,
       total: 2,
+      missing: [],
       allPassed: false,
     });
     expect(JSON.stringify(pub)).not.toContain("42");

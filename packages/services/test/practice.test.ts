@@ -222,6 +222,70 @@ describe("checking code", () => {
     expect(wrong.passed).toBe(false);
   }, 60_000);
 
+  it("a program that prints the right output without the required constructs does not pass, and says why", async () => {
+    const db = await database();
+    const runner = spyRunner();
+    // The diary (ex-p2-24): rewriting the file with "w" prints the same diary as appending to it.
+    const rewrite = [
+      'with open("diary.txt", "w") as f:',
+      '    f.write("Day 1\\n" + input() + "\\n")',
+      'with open("diary.txt") as f:',
+      "    print(f.read())",
+    ].join("\n");
+    const visible = [
+      { name: "second_day", passed: true },
+      { name: "longer_entry", passed: true },
+    ];
+    const where = { lessonId: "p2-m5-l3", itemId: "ex-p2-24" };
+    const server = await checkPracticeCode(
+      anna,
+      { ...where, code: rewrite, browser: { results: visible, errorKind: null } },
+      { db, runner, log: quiet },
+    );
+    expect(runner.requests[0]?.requires).toEqual(["open", "with", "append_mode"]);
+    expect(server).toMatchObject({ passed: false, runner: "server", passedCount: 3, total: 3 });
+    expect(server.missing).toEqual(["append_mode"]);
+    expect(server.server?.missing).toEqual(["append_mode"]);
+
+    // The browser found it first: it decides, without the server; names the item does not require are dropped.
+    const browser = await checkPracticeCode(
+      anna,
+      { ...where, code: rewrite, browser: { results: visible, errorKind: null, missing: ["append_mode", "goto"] } },
+      { db, runner, log: quiet },
+    );
+    expect(runner.requests).toHaveLength(1);
+    expect(browser).toMatchObject({ passed: false, runner: "browser", missing: ["append_mode"] });
+    const rows = await codeSubmissionRepository.listRecent(db, anna.userId);
+    expect(rows.filter((row) => row.runner === "browser")).toMatchObject([{ passed: false }]);
+
+    const solution = getItem("ex-p2-24");
+    if (!solution || !("solution" in solution)) throw new Error("ex-p2-24");
+    const right = await checkPracticeCode(
+      anna,
+      { ...where, code: solution.solution, browser: { results: visible, errorKind: null, missing: [] } },
+      { db, runner, log: quiet },
+    );
+    expect(right).toMatchObject({ passed: true, runner: "server", missing: [] });
+  }, 60_000);
+
+  it("a browser report without the requires check does not decide an item that requires constructs", async () => {
+    const db = await database();
+    const runner = spyRunner();
+    // ex-p1-02 has no hidden tests, so a complete browser report would decide; this one predates the check.
+    const out = await checkPracticeCode(
+      anna,
+      {
+        lessonId: "p1-m1-l3",
+        itemId: "ex-p1-02",
+        code: 'minutes = 135\nprint("2 15")',
+        browser: { results: [{ name: "prints_hours_and_minutes", passed: true }], errorKind: null },
+      },
+      { db, runner, log: quiet },
+    );
+    expect(runner.requests[0]?.requires).toEqual(["arithmetic"]);
+    expect(out).toMatchObject({ passed: false, runner: "server", missing: ["arithmetic"] });
+  }, 60_000);
+
   it("Python not starting in the browser: the server runs it, within the daily cap", async () => {
     const db = await database();
     const env = { AI_DAILY_LIMIT_SERVER_RUN: "2" };
@@ -262,6 +326,7 @@ describe("checking code", () => {
           error: null,
           testsRan: false,
           tests: [],
+          missing: [],
           allPassed: false,
           durationMs: 5000,
         };

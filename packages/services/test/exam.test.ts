@@ -67,6 +67,12 @@ async function readyP2Learner(db: Db, learner = anna) {
   for (const step of pathSteps("P2_P3")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
 }
 
+/** A learner who earned P3 and did every step of P3→P4: the P3 exam is open. */
+async function readyP3Learner(db: Db, learner = anna) {
+  await profileRepository.upsert(db, learner.userId, { overallBand: "P3", earnedBand: "P3", currentPath: "P3_P4" });
+  for (const step of pathSteps("P3_P4")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
+}
+
 function answerTo(attemptId: string, itemId: string, right: boolean): ExamAnswer {
   const item = getExamItem(itemId);
   if (!item) throw new Error(itemId);
@@ -96,11 +102,11 @@ describe("the exam's gate", () => {
   it("opens only on a path whose every step is done and whose band has an exam", async () => {
     const db = await database();
     expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_path" });
-    await profileRepository.upsert(db, anna.userId, { currentPath: "P3_P4" });
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P3" });
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P4_P5" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P4" });
     // Only the band of this path counts as earned: a lower band does not.
-    await profileRepository.upsert(db, anna.userId, { earnedBand: "P2" });
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P3" });
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P3" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "no_exam", band: "P4" });
     await profileRepository.upsert(db, anna.userId, { earnedBand: null });
     await profileRepository.upsert(db, anna.userId, { currentPath: "P1_P2" });
     const notReady = await getExamStatus(anna, { db });
@@ -184,14 +190,24 @@ describe("the exam card (D1, C1)", () => {
     expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P2", earned: "P3", completed: false });
   });
 
-  it("keeps the card locked on a path with no lessons yet, and shows the level once earned", async () => {
+  it("opens the P3 exam at the end of P3→P4, and shows the level once earned", async () => {
     const db = await database();
-    // P3 has neither lessons nor an exam yet, so nothing is ready. "soon" (lessons done, exam not written) comes back
-    // with the P3 lessons (#146), before the P3 exam (#147).
     await profileRepository.upsert(db, anna.userId, { currentPath: "P3_P4" });
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P3" });
-    await profileRepository.upsert(db, anna.userId, { earnedBand: "P3" });
-    expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P3", completed: false });
+    for (const step of pathSteps("P3_P4")) await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
+    // The P3 exam is written (#147): the card opens it.
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P3", retake: false });
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P4" });
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P4", completed: false });
+  });
+
+  it("keeps the card locked on a path with no lessons yet, and shows the level once earned", async () => {
+    const db = await database();
+    // P4 has neither lessons nor an exam yet, so nothing is ready.
+    await profileRepository.upsert(db, anna.userId, { currentPath: "P4_P5" });
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P4" });
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P4" });
+    expect(await getExamCard(anna, { db })).toEqual({ kind: "passed", band: "P4", earned: "P4", completed: false });
   });
 });
 
@@ -561,7 +577,7 @@ describe("an exam attempt", () => {
 });
 
 describe("the P2 exam", () => {
-  it("opens at the end of P2→P3 and, all right, promotes to P3, where the learner sees the level earned", async () => {
+  it("opens at the end of P2→P3 and, all right, promotes to P3 and moves the learner to the P3 lessons", async () => {
     const db = await database();
     await readyP2Learner(db);
     expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P2", intro: { target: "P3" } });
@@ -571,10 +587,10 @@ describe("the P2 exam", () => {
     const seen = await sit(db, attemptId);
     expect(seen).toHaveLength(18);
     const outcome = await getExamOutcome(anna, { db });
-    // P3 has no lessons yet: the learner stays on P2→P3 with P3 earned, and the next path is not ready.
-    expect(outcome).toMatchObject({ attemptId, band: "P2", target: "P3", promoted: true, nextPathReady: false });
-    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P3", currentPath: "P2_P3" });
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P2", earned: "P3", completed: false });
+    // P3 has lessons (#146): the learner moves on to P3→P4, whose exam waits for its lessons.
+    expect(outcome).toMatchObject({ attemptId, band: "P2", target: "P3", promoted: true, nextPathReady: true });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P3", currentPath: "P3_P4" });
+    expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "not_ready", band: "P3", intro: { target: "P4" } });
   }, 120_000);
 
   it("with both bugs left in: not promoted, P2 stays the earned band", async () => {
@@ -590,5 +606,38 @@ describe("the P2 exam", () => {
     expect(outcome).toMatchObject({ band: "P2", target: "P3", promoted: false });
     expect(outcome?.parts.map((part) => part.passed)).toEqual([true, true, false]);
     expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBe("P2");
+  }, 120_000);
+});
+
+describe("the P3 exam", () => {
+  it("opens at the end of P3→P4 and, all right, promotes to P4, where the learner sees the level earned", async () => {
+    const db = await database();
+    await readyP3Learner(db);
+    expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P3", intro: { target: "P4" } });
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const attempt = await examRepository.get(db, anna.userId, attemptId);
+    expect(attempt).toMatchObject({ band: "P3" });
+    const seen = await sit(db, attemptId);
+    expect(seen).toHaveLength(18);
+    const outcome = await getExamOutcome(anna, { db });
+    // P4 has no lessons yet: the learner stays on P3→P4 with P4 earned, and the next path is not ready.
+    expect(outcome).toMatchObject({ attemptId, band: "P3", target: "P4", promoted: true, nextPathReady: false });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P4", currentPath: "P3_P4" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P4", completed: false });
+  }, 120_000);
+
+  it("with both bugs left in: not promoted, P3 stays the earned band", async () => {
+    const db = await database();
+    await readyP3Learner(db);
+    const { attemptId } = await startExam(anna, { db, seed: 0 });
+    const attempt = await examRepository.get(db, anna.userId, attemptId);
+    const form = examForm("P3", attempt?.version ?? 0);
+    if (!form) throw new Error("no form");
+    const debug = new Set(form.items.debug);
+    await sit(db, attemptId, (id) => debug.has(id));
+    const outcome = await getExamOutcome(anna, { db });
+    expect(outcome).toMatchObject({ band: "P3", target: "P4", promoted: false });
+    expect(outcome?.parts.map((part) => part.passed)).toEqual([true, true, false]);
+    expect((await profileRepository.get(db, anna.userId))?.earnedBand).toBe("P3");
   }, 120_000);
 });

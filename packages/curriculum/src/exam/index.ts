@@ -4,6 +4,8 @@ import { EXAM_P1_CONCEPTS, EXAM_P1_READ_CODE } from "./p1-closed.ts";
 import { EXAM_P1_DEBUG, EXAM_P1_WRITE_CODE } from "./p1-code.ts";
 import { EXAM_P2_CONCEPTS, EXAM_P2_READ_CODE } from "./p2-closed.ts";
 import { EXAM_P2_DEBUG, EXAM_P2_WRITE_CODE } from "./p2-code.ts";
+import { EXAM_P3_CONCEPTS, EXAM_P3_READ_CODE } from "./p3-closed.ts";
+import { EXAM_P3_DEBUG, EXAM_P3_WRITE_CODE } from "./p3-code.ts";
 
 /**
  * The level-up exams' item bank (PRD §Regole dell'esame): items written for the exam alone, never in a lesson or in
@@ -20,6 +22,10 @@ export const EXAM_ITEMS: readonly Item[] = [
   ...EXAM_P2_CONCEPTS,
   ...EXAM_P2_WRITE_CODE,
   ...EXAM_P2_DEBUG,
+  ...EXAM_P3_READ_CODE,
+  ...EXAM_P3_CONCEPTS,
+  ...EXAM_P3_WRITE_CODE,
+  ...EXAM_P3_DEBUG,
 ];
 
 /** The three parts of an exam, in order (board E1): reading code and concepts, writing code, debugging. */
@@ -64,10 +70,22 @@ const p2Form = (version: number): ExamForm => ({
   },
 });
 
+const p3Form = (version: number): ExamForm => ({
+  band: "P3",
+  version,
+  items: {
+    read_code: block(EXAM_P3_READ_CODE, version, 6),
+    concepts: block(EXAM_P3_CONCEPTS, version, 6),
+    write_code: block(EXAM_P3_WRITE_CODE, version, 4),
+    debug: block(EXAM_P3_DEBUG, version, 2),
+  },
+});
+
 /** Every exam written so far, by band: a band with no forms has no exam yet (its path ends without one). */
 export const EXAM_FORMS: Readonly<Partial<Record<Band, readonly ExamForm[]>>> = {
   P1: [p1Form(1), p1Form(2), p1Form(3)],
   P2: [p2Form(1), p2Form(2), p2Form(3)],
+  P3: [p3Form(1), p3Form(2), p3Form(3)],
 };
 
 const examById = new Map(EXAM_ITEMS.map((item) => [item.id, item]));

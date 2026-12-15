@@ -141,14 +141,17 @@ export function explainCommonError(error: PythonErrorInfo): { code: string; expl
   return null;
 }
 
-export type Verdict = "passed" | "almost" | "not_yet" | "error";
+export type Verdict = "passed" | "missing" | "almost" | "not_yet" | "error";
 
 /**
  * The one-sentence verdict of a check (PRD §Principio guida, "feedback in one sentence"): right only when every test
- * passed; "almost" when some did; "not yet" when none did; "error" when Python stopped.
+ * passed and the code uses every construct the exercise requires; "missing" when the tests pass without one of them
+ * (printing the answer instead of writing the file); "almost" when some tests passed; "not yet" when none did; "error"
+ * when Python stopped.
  */
-export function verdictOf(outcome: { passedCount: number; total: number; error: boolean }): Verdict {
+export function verdictOf(outcome: { passedCount: number; total: number; error: boolean; missing?: number }): Verdict {
   if (outcome.error) return "error";
-  if (outcome.total > 0 && outcome.passedCount === outcome.total) return "passed";
+  if (outcome.total > 0 && outcome.passedCount === outcome.total)
+    return (outcome.missing ?? 0) > 0 ? "missing" : "passed";
   return outcome.passedCount > 0 ? "almost" : "not_yet";
 }

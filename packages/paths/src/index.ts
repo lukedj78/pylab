@@ -37,9 +37,21 @@ export function pathSteps(path: LearningPath): readonly PathStep[] {
   return pathModules(path).flatMap(moduleSteps);
 }
 
-/** Whether the path has any content yet (only P1 is written so far; later bands arrive lot by lot). */
+/** Whether the path has any content yet (P1, P2 and P3 are written; later bands arrive lot by lot). */
 export function pathHasContent(path: LearningPath): boolean {
   return pathModules(path).length > 0;
+}
+
+/**
+ * Where a learner starts when the path their level points to has no lessons yet: the nearest earlier path that has
+ * some (a P4 or P5 estimate starts on P3→P4), and P1→P2 when none has.
+ */
+export function nearestPathWithContent(path: LearningPath): LearningPath {
+  for (let index = PATHS.indexOf(path); index >= 0; index--) {
+    const candidate = PATHS[index];
+    if (candidate && pathHasContent(candidate)) return candidate;
+  }
+  return "P1_P2";
 }
 
 export function isProject(step: PathStep): step is ModuleProject {

@@ -29,7 +29,7 @@ import { trackProductEvent } from "./analytics.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
 import { loadReviewCards, todaysReview } from "./review-cards.ts";
-import { serverRunner } from "./sandbox.ts";
+import { gradingRequest, serverRunner } from "./sandbox.ts";
 import { consumeDailyQuota, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
 
 /**
@@ -183,6 +183,8 @@ export type ClientItem =
       readonly starter: string;
       readonly tests: readonly ClientTest[];
       readonly hiddenTests: number;
+      /** Constructs the code must use (code exercises only): the browser checks them as the server does. */
+      readonly requires: readonly string[];
       /** Async or threaded code (#163): "Run" and "Check" go to the server sandbox, never to Pyodide. */
       readonly serverOnly: boolean;
     };
@@ -219,6 +221,7 @@ export function clientItem(item: Item): ClientItem {
         starter,
         tests,
         hiddenTests: item.tests.length - tests.length,
+        requires: item.kind === "code_exercise" ? (item.requires ?? []) : [],
         serverOnly: item.runner === "server",
       };
     }
@@ -418,6 +421,8 @@ export type BrowserRun = {
   /** The exception type when the code did not run to the end (SyntaxError, TimeoutError…), else null. */
   readonly errorKind: string | null;
   readonly durationMs?: number;
+  /** Required constructs the code does not use, as the browser sandbox found them. */
+  readonly missing?: readonly string[];
 };
 
 export type CheckOutcome = {
@@ -426,6 +431,8 @@ export type CheckOutcome = {
   readonly tests: readonly { name: string; passed: boolean; hidden: boolean }[];
   readonly passedCount: number;
   readonly total: number;
+  /** Constructs the item requires that the code does not use: never passed while any is missing. */
+  readonly missing: readonly string[];
   /** Where the verdict was decided. */
   readonly runner: "browser" | "server";
   /** The server run's public result, when the server ran the code (its error, its output). */
@@ -439,11 +446,6 @@ function codeItem(item: Item) {
     throw new PracticeError("bad_request", "not a code item");
   }
   return item;
-}
-
-/** All of an item's tests as output cases for the sandbox: expected outputs stay on the server. */
-function casesOf(item: ReturnType<typeof codeItem>) {
-  return item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout }));
 }
 
 export type CheckOptions = PracticeOptions & QuotaOptions & { runner?: SandboxRunner };
@@ -470,10 +472,18 @@ export async function checkPracticeCode(
   let outcome: Omit<CheckOutcome, "newMilestones">;
   // A server-only item (#163) is always graded on the server: a browser run of it cannot be trusted.
   const browser = item.runner === "server" ? null : input.browser;
+  const required: readonly string[] = item.kind === "code_exercise" ? (item.requires ?? []) : [];
+  const reportedMissing = browser && Array.isArray(browser.missing) ? (browser.missing as unknown[]) : null;
+  // A report without the requires check (an older page) cannot decide an item that requires constructs.
   const browserComplete =
-    browser !== null && visible.every((test) => browser.results.some((result) => result.name === test.name));
+    browser !== null &&
+    visible.every((test) => browser.results.some((result) => result.name === test.name)) &&
+    (required.length === 0 || reportedMissing !== null);
+  // Only names the item requires: the report comes from the browser.
+  const browserMissing = required.filter((name) => reportedMissing?.includes(name));
   const browserFailed =
-    browserComplete && (browser.errorKind !== null || browser.results.some((result) => !result.passed));
+    browserComplete &&
+    (browser.errorKind !== null || browser.results.some((result) => !result.passed) || browserMissing.length > 0);
 
   if (browser && browserComplete && (browserFailed || hidden === 0)) {
     const results = visible.map((test) => ({
@@ -488,14 +498,16 @@ export async function checkPracticeCode(
       results,
       durationMs: browser.durationMs ?? null,
       errorKind: browser.errorKind,
+      missing: browserMissing,
     });
     const tests = results.map((result) => ({ ...result, hidden: false }));
     const passedCount = tests.filter((test) => test.passed).length;
     outcome = {
-      passed: !browser.errorKind && passedCount === tests.length && tests.length > 0,
+      passed: !browser.errorKind && passedCount === tests.length && tests.length > 0 && browserMissing.length === 0,
       tests,
       passedCount,
       total: tests.length,
+      missing: browserMissing,
       runner: "browser",
       server: null,
     };
@@ -504,7 +516,7 @@ export async function checkPracticeCode(
     const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
     if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
     const runner = options.runner ?? serverRunner();
-    const result: RunResult = await runner.run({ code: input.code, cases: casesOf(item) });
+    const result: RunResult = await runner.run(gradingRequest(item, input.code));
     const hiddenNames = new Set(item.tests.filter((test) => test.hidden).map((test) => test.name));
     const results = item.tests.map((test) => ({
       name: test.name,
@@ -519,6 +531,7 @@ export async function checkPracticeCode(
       results,
       durationMs: result.durationMs,
       errorKind,
+      missing: result.missing,
     });
     // Hidden tests are named only as hidden, in order: their names can hint at their inputs.
     const tests = results.map((test) =>
@@ -527,10 +540,11 @@ export async function checkPracticeCode(
     const passedCount = tests.filter((test) => test.passed).length;
     const server = toPublicResult(result);
     outcome = {
-      passed: result.allPassed && passedCount === tests.length,
+      passed: result.allPassed && passedCount === tests.length && result.missing.length === 0,
       tests,
       passedCount,
       total: tests.length,
+      missing: result.missing,
       runner: "server",
       // The output of runs on hidden inputs stays on the server too.
       server: { ...server, stdout: "", tests: tests.map(({ name, passed }) => ({ name, passed })) },

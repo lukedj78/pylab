@@ -60,7 +60,14 @@ def attribute_constructs(attr: str) -> str | None:
     return None
 
 
+def open_mode(call: ast.Call) -> str | None:
+    """The mode of an open() call when it is written as a literal, else None."""
+    mode = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "mode"), None)
+    return mode.value if isinstance(mode, ast.Constant) and isinstance(mode.value, str) else None
+
+
 def constructs(source: str) -> list[str] | None:
+    """Keep in sync with `_constructs` in packages/sandbox/src/harness/harness.py, which checks the learner's code."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -89,12 +96,55 @@ def constructs(source: str) -> list[str] | None:
             found.add("with")
         elif isinstance(node, ast.Try):
             found.add("try")
+            if node.orelse:
+                found.add("try_else")
+            if node.finalbody:
+                found.add("finally")
+            for handler in node.handlers:
+                if handler.name is not None:
+                    found.add("except_as")
+                if isinstance(handler.type, ast.Tuple):
+                    found.add("except_tuple")
+        elif isinstance(node, ast.Raise):
+            found.add("raise")
+        elif isinstance(node, ast.Assert):
+            found.add("assert")
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            if isinstance(node, ast.ListComp):
+                found.add("list_comp")
+            elif isinstance(node, ast.SetComp):
+                found.add("set_comp")
+            elif isinstance(node, ast.DictComp):
+                found.add("dict_comp")
+            if any(generator.ifs for generator in node.generators):
+                found.add("comp_filter")
+        elif isinstance(node, ast.Lambda):
+            found.add("lambda")
+        elif isinstance(node, ast.Import):
+            found.add("import")
+        elif isinstance(node, ast.ImportFrom):
+            found.add("from_import")
+        elif isinstance(node, ast.ClassDef):
+            found.add("class")
+            if node.bases:
+                found.add("inherit")
+            for member in node.body:
+                if isinstance(member, ast.FunctionDef):
+                    if member.name == "__init__":
+                        found.add("init")
+                    elif member.name.startswith("__") and member.name.endswith("__"):
+                        found.add("dunder")
+                    else:
+                        found.add("method")
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name):
                 if node.func.id in CALLS:
                     found.add(CALLS[node.func.id])
                 if node.func.id == "open":
                     found.add("open")
+                    mode = open_mode(node)
+                    if mode is not None and "a" in mode:
+                        found.add("append_mode")
                 if node.keywords and node.func.id not in KEYWORD_BUILTINS and node.func.id not in CALLS:
                     found.add("keyword_arg")
             elif isinstance(node.func, ast.Attribute):
@@ -106,6 +156,16 @@ def constructs(source: str) -> list[str] | None:
                 found.add("membership" if isinstance(op, (ast.In, ast.NotIn)) else "comparison")
         elif isinstance(node, ast.If):
             found.add("if")
+            test = node.test
+            if (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name)
+                and test.left.id == "__name__"
+                and len(test.comparators) == 1
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value == "__main__"
+            ):
+                found.add("main_guard")
             if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
                 found.add("elif")
         elif isinstance(node, ast.BoolOp) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)):

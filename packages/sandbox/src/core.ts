@@ -20,6 +20,8 @@ export interface HarnessConfig {
   tests: string | null;
   /** Output tests: the stdin of each run. Expected outputs are not sent. */
   cases: string[] | null;
+  /** Constructs the code must use, checked with `ast` before it runs. */
+  requires: string[];
   stdin: string;
   timeoutMs: number;
   memoryMb: number;
@@ -41,6 +43,7 @@ const harnessPayloadSchema = z.object({
     .array(z.object({ stdout: z.string(), stderr: z.string(), error: pythonErrorSchema.nullable() }))
     .nullable()
     .default(null),
+  missing: z.array(z.string()),
 });
 
 /**
@@ -92,6 +95,7 @@ export function buildHarnessConfig(
     code: request.code,
     tests: request.tests && request.tests.trim() !== "" ? request.tests : null,
     cases: request.cases ? request.cases.map((c) => c.stdin ?? "") : null,
+    requires: request.requires ?? [],
     stdin: request.stdin ?? "",
     timeoutMs: limits.timeoutMs,
     memoryMb: limits.memoryMb,
@@ -117,6 +121,7 @@ export function emptyResult(
     error: null,
     testsRan: false,
     tests: [],
+    missing: [],
     allPassed: false,
     durationMs,
   };
@@ -141,7 +146,10 @@ export function parseHarnessOutput(
   } catch {
     return null;
   }
-  const { v: _v, cases: caseRuns, ...rest } = payload;
+  const { v: _v, cases: caseRuns, missing: reported, ...rest } = payload;
+  // Only names that were asked for: anything else in the line did not come from the check.
+  const required = request?.requires ?? [];
+  const missing = reported.filter((name) => required.includes(name));
   let tests = rest.tests;
   let testsRan = rest.testsRan;
   if (request?.cases) {
@@ -149,8 +157,9 @@ export function parseHarnessOutput(
     tests = gradeCases(request.cases, caseRuns ?? []);
     testsRan = (caseRuns?.length ?? 0) > 0;
   }
-  const allPassed = rest.status === "ok" && testsRan && tests.length > 0 && tests.every((t) => t.passed);
-  return { runner, ...rest, tests, testsRan, allPassed, durationMs };
+  const allPassed =
+    rest.status === "ok" && testsRan && tests.length > 0 && tests.every((t) => t.passed) && missing.length === 0;
+  return { runner, ...rest, tests, testsRan, missing, allPassed, durationMs };
 }
 
 type CaseRun = { stdout: string; stderr: string; error: z.infer<typeof pythonErrorSchema> | null };
@@ -188,6 +197,7 @@ export function toPublicResult(result: RunResult): PublicRunResult {
     tests,
     passedCount: tests.filter((t) => t.passed).length,
     total: tests.length,
+    missing: result.missing,
     allPassed: result.allPassed,
   };
 }

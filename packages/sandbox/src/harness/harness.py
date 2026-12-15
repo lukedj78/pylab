@@ -25,6 +25,7 @@ Tests are plain functions named ``test_*``. They can ``from solution import
 to a bare ``==`` so that objects with a rigged ``__eq__`` cannot pass.
 """
 
+import ast
 import builtins
 import io
 import json
@@ -281,6 +282,175 @@ def _run_cases(code, stdins, limit, runs):
             entry["stderr"] = err.getvalue()
 
 
+# Constructs a program uses, found with `ast` before the program runs: an item's `requires` lists the ones the
+# learner's code must contain (a loop exercise needs a loop, a file exercise must open a file). Same vocabulary and
+# rules as `constructs` in packages/curriculum/test/harness.py, which checks the reference solutions: keep them in sync
+# (`pnpm items:eval` runs every reference solution here with its `requires`).
+_ARITHMETIC = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
+_CALLS = {"len": "len", "input": "input", "range": "range", "int": "conversion", "float": "conversion", "str": "conversion"}
+_KEYWORD_BUILTINS = frozenset({"print", "sorted", "open", "max", "min", "round", "sum", "enumerate", "dict", "list", "set", "zip"})
+_LIST_METHODS = frozenset({"insert", "pop", "remove", "sort", "reverse", "extend", "copy", "clear"})
+_DICT_METHODS = frozenset({"get", "items", "keys", "values", "setdefault", "update"})
+_STR_METHODS = frozenset(
+    {
+        "upper", "lower", "strip", "lstrip", "rstrip", "replace", "find", "count", "startswith", "endswith",
+        "title", "capitalize", "isdigit", "isalpha",
+    }
+)
+
+
+def _attribute_construct(attr):
+    if attr == "append":
+        return "append"
+    if attr in _LIST_METHODS:
+        return "list_method"
+    if attr in _DICT_METHODS:
+        return "dict_method"
+    if attr in _STR_METHODS:
+        return "str_method"
+    if attr in ("split", "join"):
+        return "split_join"
+    return None
+
+
+def _open_mode(call):
+    """The mode of an open() call when it is written as a literal, else None."""
+    mode = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "mode"), None)
+    return mode.value if isinstance(mode, ast.Constant) and isinstance(mode.value, str) else None
+
+
+def _constructs(source):
+    """The constructs `source` uses; None when it does not parse, an empty set when it is too deep to scan."""
+    try:
+        tree = ast.parse(source, STUDENT_FILE)
+    except (SyntaxError, ValueError):
+        return None
+    except (RecursionError, MemoryError):
+        # Nesting that ast gives up on can still compile and run: fail closed, every required construct is missing.
+        return set()
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, _ARITHMETIC):
+            found.add("arithmetic")
+        elif isinstance(node, ast.JoinedStr):
+            found.add("f_string")
+            if any(isinstance(v, ast.FormattedValue) and v.format_spec is not None for v in node.values):
+                found.add("format_spec")
+        elif isinstance(node, ast.FunctionDef):
+            found.add("def")
+            if node.args.defaults or node.args.kw_defaults:
+                found.add("default_arg")
+        elif isinstance(node, ast.Return):
+            found.add("return")
+        elif isinstance(node, ast.List):
+            found.add("list")
+        elif isinstance(node, ast.Dict):
+            found.add("dict")
+        elif isinstance(node, ast.Subscript):
+            found.add("slice" if isinstance(node.slice, ast.Slice) else "index")
+        elif isinstance(node, ast.With):
+            found.add("with")
+        elif isinstance(node, ast.Try):
+            found.add("try")
+            if node.orelse:
+                found.add("try_else")
+            if node.finalbody:
+                found.add("finally")
+            for handler in node.handlers:
+                if handler.name is not None:
+                    found.add("except_as")
+                if isinstance(handler.type, ast.Tuple):
+                    found.add("except_tuple")
+        elif isinstance(node, ast.Raise):
+            found.add("raise")
+        elif isinstance(node, ast.Assert):
+            found.add("assert")
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            if isinstance(node, ast.ListComp):
+                found.add("list_comp")
+            elif isinstance(node, ast.SetComp):
+                found.add("set_comp")
+            elif isinstance(node, ast.DictComp):
+                found.add("dict_comp")
+            if any(generator.ifs for generator in node.generators):
+                found.add("comp_filter")
+        elif isinstance(node, ast.Lambda):
+            found.add("lambda")
+        elif isinstance(node, ast.Import):
+            found.add("import")
+        elif isinstance(node, ast.ImportFrom):
+            found.add("from_import")
+        elif isinstance(node, ast.ClassDef):
+            found.add("class")
+            if node.bases:
+                found.add("inherit")
+            for member in node.body:
+                if isinstance(member, ast.FunctionDef):
+                    if member.name == "__init__":
+                        found.add("init")
+                    elif member.name.startswith("__") and member.name.endswith("__"):
+                        found.add("dunder")
+                    else:
+                        found.add("method")
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                name = node.func.id
+                if name in _CALLS:
+                    found.add(_CALLS[name])
+                if name == "open":
+                    found.add("open")
+                    mode = _open_mode(node)
+                    if mode is not None and "a" in mode:
+                        found.add("append_mode")
+                if node.keywords and name not in _KEYWORD_BUILTINS and name not in _CALLS:
+                    found.add("keyword_arg")
+            elif isinstance(node.func, ast.Attribute):
+                kind = _attribute_construct(node.func.attr)
+                if kind is not None:
+                    found.add(kind)
+        elif isinstance(node, ast.Compare):
+            for op in node.ops:
+                found.add("membership" if isinstance(op, (ast.In, ast.NotIn)) else "comparison")
+        elif isinstance(node, ast.If):
+            found.add("if")
+            test = node.test
+            if (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name)
+                and test.left.id == "__name__"
+                and len(test.comparators) == 1
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value == "__main__"
+            ):
+                found.add("main_guard")
+            if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
+                found.add("elif")
+        elif isinstance(node, ast.BoolOp) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)):
+            found.add("bool_op")
+        elif isinstance(node, ast.For):
+            found.add("for")
+        elif isinstance(node, ast.While):
+            found.add("while")
+        elif isinstance(node, ast.AugAssign):
+            found.add("augmented_assignment")
+        elif isinstance(node, ast.Break):
+            found.add("break")
+        elif isinstance(node, ast.Continue):
+            found.add("continue")
+    return found
+
+
+def _missing_constructs(code, requires):
+    """The required constructs the code does not use, in the order given. Empty when the code does not parse: the
+    syntax error is reported on its own. Names the detector does not know are always missing (fail closed)."""
+    if not requires:
+        return ()
+    found = _constructs(code)
+    if found is None:
+        return ()
+    return tuple(name for name in dict.fromkeys(requires) if name not in found)
+
+
 def _wait_for_threads():
     """Wait for the program's threads, as Python does when a program ends.
 
@@ -328,6 +498,7 @@ def run_request(config_json):
     code = cfg["code"]
     tests = cfg.get("tests")
     cases = cfg.get("cases")
+    requires = [name for name in cfg.get("requires") or () if isinstance(name, str)]
     limit = int(cfg.get("maxOutputBytes", 64 * 1024))
     enforce = bool(cfg.get("enforceLimits", True))
     encode = _encode
@@ -345,6 +516,7 @@ def run_request(config_json):
     results = []
     tests_ran = False
     case_runs = None
+    missing = ()
     real_input = builtins.input
     builtins.input = _quiet_input
     cancel_timer = _set_limits(cfg) if enforce else (lambda: None)
@@ -354,6 +526,8 @@ def run_request(config_json):
 
     namespace = {"__name__": "solution" if tests else "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__}
     try:
+        # Checked on the source text, before the learner's code runs.
+        missing = _missing_constructs(code, requires)
         if cases is not None:
             # A syntax error is reported once, as the program's error. Runs finished before a timeout are kept.
             case_runs = []
@@ -423,6 +597,7 @@ def run_request(config_json):
         "testsRan": tests_ran,
         "tests": results,
         "cases": case_runs,
+        "missing": list(missing),
     }
     return nonce + encode(payload)
 

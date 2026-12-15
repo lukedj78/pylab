@@ -133,7 +133,7 @@ describe("the exam that completes the scale", () => {
     const db = await database();
     await readyOnP5(db, "P5");
     expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P5", intro: { target: "P5" } });
-    expect(await getExamCard(anna, { db })).toEqual({ kind: "ready", band: "P5", retake: false });
+    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P5", retake: false });
     // A promoted P4 attempt (what earned P5) is not a P5 attempt: the scale is still open.
     const { attempt } = await examRepository.start(db, anna.userId, {
       band: "P4",
