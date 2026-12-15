@@ -1,7 +1,7 @@
-// Production deploys in batches (.github/workflows/deploy.yml, hourly and by hand, on a GitHub-hosted runner: it works
-// with Luca's Mac off). Git pushes do not deploy (apps/web/vercel.json: deploymentEnabled false). This script takes the
+// Production deploys in batches (hourly, run by Claude on Luca's Mac with the Vercel CLI already signed in there: no token
+// is stored on GitHub; VERCEL_CLI points at that CLI, VERCEL_ORG_ID and VERCEL_PROJECT_ID pick the project). Git pushes do not deploy (apps/web/vercel.json: deploymentEnabled false). This script takes the
 // newest commit on main whose full CI suite passed (the "CI" workflow on a push to main) and, when production does not
-// have it yet, deploys it with the Vercel CLI (`vercel deploy --prod`, signed in with the VERCEL_TOKEN secret), then
+// have it yet, deploys it with the Vercel CLI (`vercel deploy --prod`, signed in on the Mac), then
 // moves the `production` branch there. That branch is only a marker of what is live: nothing builds from it. With DEPLOY_HEAD=true the script
 // takes main's newest commit instead, without waiting for the suite (a hotfix). The very first run, with no marker yet,
 // deploys the newest green commit and sets the marker there.
@@ -13,7 +13,9 @@
 // The marker only ever moves forward along main (a plain push, never a force-push): if production is ahead of the
 // candidate, nothing happens; if it is not on main's history, the run fails for a person to look at.
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -72,13 +74,19 @@ async function main() {
   if (decision.action !== "push") return;
   // Deploy exactly that commit, from a clean checkout: the CLI uploads the working tree and Vercel builds it (the
   // project's settings apply: root apps/web, and the build applies pending migrations first).
-  git("checkout", "--quiet", "--detach", target);
-  git("clean", "-ffdxq");
-  // The pinned CLI through npx (a GitHub-hosted runner has none). It reads the VERCEL_TOKEN secret from its environment
-  // (not a --token argument, which would show in the process list and in an error message); the GitHub token stays out.
+  // In a throwaway worktree, never in the current folder: run from a person's clone, a clean there would delete
+  // .env.local, .vercel and node_modules.
+  const dir = mkdtempSync(join(tmpdir(), "pylab-deploy-"));
+  git("worktree", "add", "--quiet", "--detach", dir, target);
+  // The CLI named by VERCEL_CLI (the one signed in on the Mac), else the pinned one through npx (VERCEL_TOKEN in the
+  // environment, never a --token argument); the GitHub token stays out.
   const cli = process.env.VERCEL_CLI ? [process.env.VERCEL_CLI] : ["npx", "--yes", "vercel@65.0.0"];
   const { GH_TOKEN: _github, ...cliEnv } = process.env;
-  execFileSync(cli[0], [...cli.slice(1), "deploy", "--prod", "--yes"], { stdio: "inherit", env: cliEnv });
+  try {
+    execFileSync(cli[0], [...cli.slice(1), "deploy", "--prod", "--yes"], { stdio: "inherit", env: cliEnv, cwd: dir });
+  } finally {
+    git("worktree", "remove", "--force", dir);
+  }
   git("push", "origin", `${target}:refs/heads/production`);
   console.log(`[deploy] production is now ${target}`);
 }

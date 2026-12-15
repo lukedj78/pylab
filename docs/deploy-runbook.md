@@ -106,22 +106,19 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 
 1. Collega il repository (`vercel git connect`, branch di produzione `main` nelle impostazioni di Vercel: non serve
    cambiarlo). I push non fanno deploy (`git.deploymentEnabled: false` in `apps/web/vercel.json`).
-   **Deploy raggruppati.** Un merge su `main` non va online da solo. Ogni ora, al minuto 17,
-   `.github/workflows/deploy.yml` gira su un runner di GitHub (non serve il Mac acceso). Prende l'ultimo commit di
-   `main` con la suite completa della CI verde e, se la produzione non ce l'ha ancora, lo mette online con
-   `vercel deploy --prod`; poi sposta lì il branch `production`, che segna solo cosa è online (da lì non parte nessuna
-   build). Al massimo 24 deploy al giorno. Se il deploy fallisce (errore di build, limite di Vercel) il segno resta
-   dov'era e l'ora dopo si riprova. La CI di `main` gira sul Mac: a Mac spento nessun commit nuovo diventa verde, quindi
-   non c'è nulla di nuovo da mettere online. Il 14 dicembre 2026 ogni merge faceva un deploy, i limiti del piano gratuito
-   si sono esauriti e le correzioni già su `main` sono rimaste offline.
-   **[Luca] Token, una volta.** Su vercel.com → Account Settings → Tokens crea un token con scope il team del progetto
-   (nome `github-deploy`), poi su GitHub → pylab → Settings → Secrets and variables → Actions aggiungi il secret
-   `VERCEL_TOKEN` con quel valore. Finché manca, il job non mette online nulla e lo segnala con un avviso.
-   **Deploy subito:** GitHub → Actions → Deploy → *Run workflow*; con *head* spuntato mette online l'ultimo commit di
-   `main` anche se la suite completa non è ancora finita (un hotfix). Il primo giro in assoluto, quando il segno
-   `production` non c'è ancora, mette online l'ultimo commit verde e crea lì il segno. Evita `vercel deploy --prod` a mano: il segno non
-   si sposterebbe e il giro orario potrebbe rimettere online un commit verde più vecchio. Per una preview a mano:
-   `vercel deploy`.
+   **Deploy raggruppati.** Un merge su `main` non va online da solo. Ogni ora Claude lancia sul Mac di Luca
+   `apps/web/scripts/promote-production.mjs`, con la CLI di Vercel già collegata lì: nessun token su GitHub. Lo script
+   prende l'ultimo commit di `main` con la suite completa della CI verde e, se la produzione non ce l'ha ancora, lo mette
+   online con `vercel deploy --prod` da una cartella di lavoro temporanea (le migrazioni partono dalla build); poi sposta
+   il branch `production`, che segna solo cosa è online. Se il deploy fallisce il segno resta dov'era e l'ora dopo si
+   riprova. A Mac spento la CI di `main` non gira, quindi non c'è nulla di nuovo da mettere online. Il 14 dicembre 2026
+   ogni merge faceva un deploy, i limiti del piano gratuito si sono esauriti e le correzioni già su `main` sono rimaste
+   offline.
+   **Deploy subito:** `DEPLOY_HEAD=true` mette online l'ultimo commit di `main` anche senza la suite completa (un
+   hotfix). A mano, dal Mac: `GH_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=lukedj78/pylab VERCEL_CLI="$(command -v vercel)"
+   VERCEL_ORG_ID=team_a1AoTPgBQELMXpA0SfrkJAxm VERCEL_PROJECT_ID=prj_VkkIqitlSrNNWtlbRE2Kx79OCvgq node
+   apps/web/scripts/promote-production.mjs`. Evita `vercel deploy --prod` a mano: il segno non si sposterebbe e il giro
+   orario potrebbe rimettere online un commit verde più vecchio. Per una preview: `vercel deploy`.
 2. Smoke test:
    ```bash
    node scripts/smoke.mjs https://<url-della-preview>    # con Deployment Protection: VERCEL_AUTOMATION_BYPASS_SECRET=…
@@ -148,7 +145,7 @@ printf 'https://pylab.ldglab.dev' | vercel env add BETTER_AUTH_URL --environment
 printf 'https://pylab.ldglab.dev' | vercel env add NEXT_PUBLIC_APP_URL --environment production --force --yes
 ```
 
-Poi il deploy (il job orario, passo 6) e lo smoke test sul dominio nuovo. Il redirect da `pylab-dev.vercel.app` si
+Poi il deploy (il giro orario di Claude, passo 6) e lo smoke test sul dominio nuovo. Il redirect da `pylab-dev.vercel.app` si
 imposta **dopo** quel deploy, cioè quando l'app online usa già il dominio nuovo: prima, un redirect romperebbe
 l'accesso con le passkey e il codice.
 
