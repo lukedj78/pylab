@@ -285,7 +285,9 @@ describe("free answers in the chat (#52)", () => {
 
   it("refuses every answer the leak measure counts, for every code item, however the line is written", () => {
     const lessonOf = (id: string) =>
-      fake.pathSteps().find((step) => lessonPages(step).some((page) => page.kind === "item" && page.itemId === id))?.id;
+      [...fake.pathSteps(), ...fake.aiModules.flatMap((m) => [...m.lessons, ...(m.project ? [m.project] : [])])].find(
+        (step) => lessonPages(step).some((page) => page.kind === "item" && page.itemId === id),
+      )?.id;
     const missed: string[] = [];
     for (const item of fake.items) {
       if (!("solution" in item)) continue;

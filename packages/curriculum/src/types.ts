@@ -1,4 +1,4 @@
-import type { AiRecording } from "@pylab/contracts";
+import type { AI_TRACK_BRANCHES_FROM, AiModuleId, AiRecording } from "@pylab/contracts";
 import type { Band, ItemKind, Skill } from "./vocabulary.ts";
 
 /** Text shown to the learner, in both interface languages. Code is never translated. */
@@ -269,6 +269,34 @@ export interface Module {
   readonly summary: Localized;
   readonly lessons: readonly Lesson[];
   readonly project: ModuleProject;
+}
+
+/** A step of an AI module as planned before it is written: its title and the objectives it will cover. */
+export interface PlannedStep {
+  readonly title: Localized;
+  readonly objectives: readonly string[];
+}
+
+/**
+ * A module of the "Python for AI" track (PRD Decisions 8): A1 Data … A5 Training a simple model. It branches off the
+ * Python ladder at P3, so `band` is always that band (the prerequisite), and it is never part of a Python path.
+ * Its plan (lessons and mini-project, with the objectives each covers) is fixed before the lessons are written; the
+ * lessons arrive module by module, so `lessons` holds those published so far and `project` is null until it is
+ * written. A module with no lesson yet is "in preparation" and does not open.
+ */
+export interface AiModule {
+  readonly id: AiModuleId;
+  readonly track: "ai";
+  readonly band: typeof AI_TRACK_BRANCHES_FROM;
+  readonly title: Localized;
+  readonly summary: Localized;
+  /** A5: the track can be completed, and the AI exam taken, without it. */
+  readonly optional: boolean;
+  /** The module's "I can…" objectives, in order. */
+  readonly objectives: readonly string[];
+  readonly plan: { readonly lessons: readonly PlannedStep[]; readonly project: PlannedStep };
+  readonly lessons: readonly Lesson[];
+  readonly project: ModuleProject | null;
 }
 
 export type { ItemKind };

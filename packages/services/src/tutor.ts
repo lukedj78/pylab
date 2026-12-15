@@ -2,7 +2,7 @@ import { type AiPurpose, aiCall } from "@pylab/agent-kit";
 import { type Curriculum, type Item, type Localized, visibleTests } from "@pylab/curriculum";
 import { getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
-import { lessonPages, pathOfStep, placeOf } from "@pylab/paths";
+import { lessonPages } from "@pylab/paths";
 import { generateText } from "ai";
 import { trackProductEvent } from "./analytics.ts";
 import { type ContentOptions, loadCurriculum } from "./content.ts";
@@ -45,8 +45,8 @@ export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt, u
 export type TutorOptions = PracticeOptions & QuotaOptions & { model?: TutorModel };
 
 function codeItemIn(curriculum: Curriculum, lessonId: string, itemId: string) {
-  const path = pathOfStep(curriculum, lessonId);
-  const step = path ? placeOf(curriculum, path, lessonId)?.step : undefined;
+  // A lesson of either track: the Python ladder or the AI track.
+  const step = curriculum.getLesson(lessonId);
   if (!step) throw new PracticeError("not_found", `no lesson ${lessonId}`);
   if (!lessonPages(step).some((page) => page.kind === "item" && page.itemId === itemId)) {
     throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
@@ -219,8 +219,7 @@ function learnerCode(prompt: string): string {
 /** The code items of the lesson the context names: the browser says which one is open, and it can say anything. */
 function lessonItems(curriculum: Curriculum, prompt: string): string[] {
   const lessonId = /in lesson (\S+) of PyLab/.exec(prompt)?.[1];
-  const path = lessonId ? pathOfStep(curriculum, lessonId) : undefined;
-  const step = path && lessonId ? placeOf(curriculum, path, lessonId)?.step : undefined;
+  const step = lessonId ? curriculum.getLesson(lessonId) : undefined;
   if (!step) return [];
   return lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
 }

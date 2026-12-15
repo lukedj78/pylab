@@ -5,7 +5,7 @@
 // Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
 // It runs on the fake curriculum, or on the real one with PYLAB_CONTENT_FILE=<export.json> (scripts/content-under-test.ts).
 import { fillTemplate, type Item } from "../src/index.ts";
-import { EXAM_FORMS, EXAM_ITEMS, ITEMS, MODULES, PLACEMENT_ITEMS } from "./content-under-test.ts";
+import { AI_MODULES, EXAM_FORMS, EXAM_ITEMS, ITEMS, MODULES, PLACEMENT_ITEMS } from "./content-under-test.ts";
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
@@ -28,6 +28,11 @@ for (const module of MODULES) {
   for (const lesson of module.lessons)
     for (const id of [...lesson.practice, ...lesson.check]) moduleOf.set(id, module.id);
   moduleOf.set(module.project.item, module.id);
+}
+for (const module of AI_MODULES) {
+  for (const lesson of module.lessons)
+    for (const id of [...lesson.practice, ...lesson.check]) moduleOf.set(id, module.id);
+  if (module.project) moduleOf.set(module.project.item, module.id);
 }
 
 const practice = ITEMS.filter(isCodeItem).map((item) => ({

@@ -1,6 +1,7 @@
-import { type AiRecording, aiRecordingsSchema } from "@pylab/contracts";
+import { AI_TRACK_BRANCHES_FROM, type AiRecording, aiModuleIdSchema, aiRecordingsSchema } from "@pylab/contracts";
 import { z } from "zod";
 import type {
+  AiModule,
   CodeExerciseItem,
   CompleteLineItem,
   Construct,
@@ -17,7 +18,14 @@ import type {
   PredictOutputItem,
   Runner,
 } from "../types.ts";
-import { bandSchema, itemIdSchema, lessonIdSchema, objectiveIdSchema, type skillSchema } from "../vocabulary.ts";
+import {
+  bandSchema,
+  itemIdSchema,
+  lessonIdSchema,
+  objectiveIdSchema,
+  pythonModuleIdSchema,
+  type skillSchema,
+} from "../vocabulary.ts";
 
 /**
  * The curriculum as it is stored in the database (content_entries and content_keys, issue #206): one Zod schema per
@@ -66,8 +74,11 @@ const hiddenTest = visibleTest;
 const itemBase = {
   id: itemIdSchema,
   band: bandSchema,
-  /** A practice objective id (`P1.LOP.3`), or the area a placement or exam item samples (`P3.EXC`). */
-  objective: z.string().regex(/^P[1-5]\.[A-Z]{3}(\.[1-9]\d*)?$/),
+  /**
+   * A practice objective id (`P1.LOP.3`, `A1.DAT.2` on the AI track), or the area a placement or exam item samples
+   * (`P3.EXC`).
+   */
+  objective: z.string().regex(/^(P|A)[1-5]\.[A-Z]{3}(\.[1-9]\d*)?$/),
   runner: runner.optional(),
   title: localized,
   prompt: localized,
@@ -199,7 +210,7 @@ export const lessonEntrySchema = z.union([lessonSchema, moduleProjectSchema]);
 
 /** A module refers to its lessons and project by id, in order; each is an entry of its own. */
 export const moduleEntrySchema = z.strictObject({
-  id: z.string().regex(/^p[1-5]-m\d+$/),
+  id: pythonModuleIdSchema,
   band: bandSchema,
   title: localized,
   summary: localized,
@@ -207,6 +218,60 @@ export const moduleEntrySchema = z.strictObject({
   project: lessonIdSchema,
 });
 export type ModuleEntry = z.infer<typeof moduleEntrySchema>;
+
+const plannedStep = z.strictObject({ title: localized, objectives: z.array(objectiveIdSchema).min(1) });
+
+/**
+ * A module of the "Python for AI" track (`a1`…`a5`, types.ts `AiModule`): stored as a `module` entry like a Python
+ * one, told apart by `track`. Its band is the one the track branches from. The lessons and project written so far
+ * are referred to by id; the plan holds the whole module (4 to 6 lessons and a project) before they are written.
+ */
+export const aiModuleEntrySchema = z
+  .strictObject({
+    id: aiModuleIdSchema,
+    track: z.literal("ai"),
+    band: z.literal(AI_TRACK_BRANCHES_FROM),
+    title: localized,
+    summary: localized,
+    optional: z.boolean(),
+    objectives: z.array(objectiveIdSchema).min(1).max(6),
+    plan: z.strictObject({ lessons: z.array(plannedStep).min(1).max(6), project: plannedStep }),
+    lessons: z.array(lessonIdSchema),
+    project: lessonIdSchema.nullable(),
+  })
+  .superRefine((module, ctx) => {
+    const prefix = `${module.id.toUpperCase()}.`;
+    for (const id of module.objectives) {
+      if (!id.startsWith(prefix)) ctx.addIssue({ code: "custom", message: `objective ${id} is not of ${module.id}` });
+    }
+    const covered = new Set([...module.plan.lessons, module.plan.project].flatMap((step) => step.objectives));
+    for (const id of module.objectives) {
+      if (!covered.has(id)) ctx.addIssue({ code: "custom", message: `no planned lesson covers ${id}` });
+    }
+    for (const id of covered) {
+      if (!module.objectives.includes(id)) {
+        ctx.addIssue({ code: "custom", message: `the plan covers ${id}, not an objective of ${module.id}` });
+      }
+    }
+    module.lessons.forEach((id, index) => {
+      if (id !== `${module.id}-l${index + 1}`) ctx.addIssue({ code: "custom", message: `lesson ${id} out of order` });
+    });
+    if (module.lessons.length > module.plan.lessons.length) {
+      ctx.addIssue({ code: "custom", message: "more lessons than planned" });
+    }
+    if (module.project !== null && module.project !== `${module.id}-project`) {
+      ctx.addIssue({ code: "custom", message: `project ${module.project} is not ${module.id}-project` });
+    }
+  });
+export type AiModuleEntry = z.infer<typeof aiModuleEntrySchema>;
+
+/** A `module` entry: a Python module, or an AI one (it carries `track: "ai"`). */
+export const anyModuleEntrySchema = z.union([moduleEntrySchema, aiModuleEntrySchema]);
+
+/** Whether a module entry belongs to the AI track. */
+export function isAiModuleEntry(entry: ModuleEntry | AiModuleEntry): entry is AiModuleEntry {
+  return "track" in entry && entry.track === "ai";
+}
 
 /** One fixed version of a band's exam: item ids of the exam bank per skill, in the order they are asked. */
 export const examFormSchema = z.strictObject({
@@ -229,7 +294,7 @@ export function examFormId(form: { band: string; version: number }): string {
 
 /** The public part's schema for each entry type. */
 export const PUBLIC_SCHEMAS = {
-  module: moduleEntrySchema,
+  module: anyModuleEntrySchema,
   lesson: lessonEntrySchema,
   item: publicItemSchema,
   exam_item: publicItemSchema,
@@ -306,6 +371,13 @@ export type SchemaDriftChecks = [
   Assert<Same<keyof z.infer<typeof moduleEntrySchema>, keyof Module>>,
   Assert<
     Same<Omit<z.infer<typeof moduleEntrySchema>, "lessons" | "project">, Mutable<Omit<Module, "lessons" | "project">>>
+  >,
+  Assert<Same<keyof z.infer<typeof aiModuleEntrySchema>, keyof AiModule>>,
+  Assert<
+    Same<
+      Omit<z.infer<typeof aiModuleEntrySchema>, "lessons" | "project">,
+      Mutable<Omit<AiModule, "lessons" | "project">>
+    >
   >,
   Assert<Same<z.infer<typeof publicMultipleChoiceSchema>, Shown<MultipleChoiceItem>>>,
   Assert<Same<z.infer<typeof publicPredictOutputSchema>, Shown<PredictOutputItem>>>,

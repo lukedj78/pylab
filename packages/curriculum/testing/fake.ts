@@ -1,4 +1,5 @@
 import type {
+  AiModule,
   ContentData,
   ExamForm,
   Item,
@@ -315,13 +316,91 @@ function placementItems(): Item[] {
   });
 }
 
+// ── The "Python for AI" track: A1 with two lessons and its project, A2–A5 planned only (in preparation) ──────────────
+
+const AI_OBJECTIVE_IDS = ["A1.DAT.1", "A1.DAT.2", "A2.LLM.1", "A3.TLS.1", "A4.AGT.1", "A5.TRN.1"] as const;
+
+function aiObjective(id: (typeof AI_OBJECTIVE_IDS)[number]): Objective {
+  // `objective` takes a Python id only for its type; the band of every AI objective is P3, where the track branches.
+  return {
+    ...objective("P3.EXC.1"),
+    id,
+    band: "P3",
+    canDo: text(`Fake AI objective ${id}`, `Obiettivo AI finto ${id}`),
+    focus: text(`fake ${id}`, `finto ${id}`),
+    evidence: {
+      summary: "1 program solved",
+      checks: [{ kind: "solved_with_tests", skill: "write_code", minSolved: 1 }],
+    },
+  };
+}
+
+/** An AI item: the same fake shapes as the Python ones, with the module in the id (`ex-a1-01`) and band P3. */
+function aiItem(
+  make: (band: Band, id: number, objective: string, n: number) => Item,
+  module: string,
+  id: number,
+  objective: string,
+  n: number,
+): Item {
+  const item = make("P3", id, objective, n);
+  return { ...item, id: item.id.replace("-p3-", `-${module}-`) };
+}
+
+const aiItems: Item[] = [
+  aiItem(predict, "a1", 1, "A1.DAT.1", 100),
+  aiItem(exercise, "a1", 1, "A1.DAT.1", 101),
+  aiItem((band, id, objective) => choice(band, id, objective), "a1", 1, "A1.DAT.1", 0),
+  aiItem(bug, "a1", 1, "A1.DAT.2", 6),
+  aiItem((band, id, objective, n) => exercise(band, id, objective, n, { hidden: true }), "a1", 2, "A1.DAT.2", 102),
+];
+
+const planned = (title: string, objectives: string[]) => ({ title: text(title, `${title} (it)`), objectives });
+
+function aiModule(
+  id: AiModule["id"],
+  objectives: string[],
+  extra: Partial<Pick<AiModule, "optional" | "lessons" | "project">> = {},
+): AiModule {
+  return {
+    id,
+    track: "ai",
+    band: "P3",
+    title: text(`AI module ${id}`, `Modulo AI ${id}`),
+    summary: text(`A made-up AI module ${id}.`, `Un modulo AI inventato ${id}.`),
+    optional: extra.optional ?? false,
+    objectives,
+    plan: {
+      lessons: objectives.map((objectiveId, index) => planned(`Planned lesson ${index + 1} of ${id}`, [objectiveId])),
+      project: planned(`Planned project of ${id}`, objectives),
+    },
+    lessons: extra.lessons ?? [],
+    project: extra.project ?? null,
+  };
+}
+
+const aiModules: AiModule[] = [
+  aiModule("a1", ["A1.DAT.1", "A1.DAT.2"], {
+    lessons: [
+      lesson("a1-l1", ["A1.DAT.1"], ["out-a1-01", "ex-a1-01"], ["mc-a1-01"], ["import"]),
+      lesson("a1-l2", ["A1.DAT.2"], ["bug-a1-01"], ["ex-a1-01"]),
+    ],
+    project: project("a1-project", ["A1.DAT.1", "A1.DAT.2"], "ex-a1-02"),
+  }),
+  aiModule("a2", ["A2.LLM.1"]),
+  aiModule("a3", ["A3.TLS.1"]),
+  aiModule("a4", ["A4.AGT.1"]),
+  aiModule("a5", ["A5.TRN.1"], { optional: true }),
+];
+
 /** The whole fake curriculum, as the import would read it from the repository. */
 export function fakeContent(): ContentData {
   return {
-    objectives: OBJECTIVE_IDS.map(objective),
+    objectives: [...OBJECTIVE_IDS.map(objective), ...AI_OBJECTIVE_IDS.map(aiObjective)],
     mistakes: MISTAKES,
     modules,
-    items: practiceItems,
+    aiModules,
+    items: [...practiceItems, ...aiItems],
     examItems: BANDS_WITH_EXAM.flatMap(examBand),
     placementItems: placementItems(),
     examForms: examForms(),
