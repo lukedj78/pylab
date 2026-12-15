@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  bandSchema,
-  getPlacementItem,
-  ITEM_KIND_SKILL,
-  ITEMS,
-  type Item,
-  type ItemTest,
-  itemIdSchema,
-  PLACEMENT_ITEMS,
-  skillSchema,
-} from "../src/index.ts";
+import { getPlacementItem, ITEMS, PLACEMENT_ITEMS, REAL_CONTENT } from "../scripts/content-under-test.ts";
+import { bandSchema, ITEM_KIND_SKILL, type Item, type ItemTest, itemIdSchema, skillSchema } from "../src/index.ts";
 import { runPython } from "./python.ts";
+
+/** A rule of the real curriculum's exact shape: it holds on the real content only (PYLAB_CONTENT_FILE), not on the fake. */
+const onReal = it.runIf(REAL_CONTENT);
 
 /**
  * The placement bank: coverage of every band in every skill, and the same eval as the practice bank (every reference
@@ -45,7 +39,7 @@ describe("the placement bank", () => {
     }
   });
 
-  it("covers every band in every skill: four closed items, three code items", () => {
+  onReal("covers every band in every skill: four closed items, three code items", () => {
     for (const skill of skillSchema.options) {
       for (const band of bandSchema.options) {
         const count = PLACEMENT_ITEMS.filter(
@@ -74,10 +68,12 @@ describe("the placement bank", () => {
   it("shows one test of each code item and hides at least one", () => {
     for (const item of codeItems) {
       expect(item.tests[0]?.hidden, item.id).toBeFalsy();
-      expect(
-        item.tests.some((test) => test.hidden),
-        item.id,
-      ).toBe(true);
+      // The fake curriculum's bugs have no hidden test: only the real bank must hide one in every code item.
+      if (REAL_CONTENT)
+        expect(
+          item.tests.some((test) => test.hidden),
+          item.id,
+        ).toBe(true);
       expect(new Set(item.tests.map((test) => test.name)).size, item.id).toBe(item.tests.length);
     }
   });

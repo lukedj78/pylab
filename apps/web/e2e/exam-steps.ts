@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import type { LearningPath } from "@pylab/contracts";
-import { getExamItem } from "@pylab/curriculum";
 import { pathSteps } from "@pylab/paths";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
+import { fake } from "./curriculum.ts";
 import { type Lang, typeCode } from "./invitee";
 
 /** The steps a level exam e2e shares (exam.e2e.ts for P1, exam-p2.e2e.ts for P2, exam-p3.e2e.ts for P3). */
@@ -43,7 +43,7 @@ export async function userIdOf(email: string): Promise<string> {
 /** Every step of a path marked done for this learner, as finishing the lessons would. */
 export async function finishPath(userId: string, path: LearningPath) {
   await asLearner(userId, async (client) => {
-    for (const step of pathSteps(path)) {
+    for (const step of pathSteps(fake, path)) {
       await client.query(
         `insert into lesson_progress (user_id, lesson_id, step, completed_at) values ($1, $2, 1, now())
          on conflict (user_id, lesson_id) do update set completed_at = now()`,
@@ -80,7 +80,7 @@ export async function axe(page: Page) {
 
 /** Picks the key of a closed item, or the option after it when `right` is false, and confirms. */
 export async function answerClosed(page: Page, itemId: string, right = true) {
-  const item = getExamItem(itemId);
+  const item = fake.getExamItem(itemId);
   if (!item || !("answer" in item)) throw new Error(itemId);
   await page
     .getByRole("radio")
@@ -91,7 +91,7 @@ export async function answerClosed(page: Page, itemId: string, right = true) {
 
 /** Hands in a code item: the reference solution, or the code as it starts (starter, buggy program) when `right` is false. */
 export async function handIn(page: Page, lang: Lang, itemId: string, right = true) {
-  const item = getExamItem(itemId);
+  const item = fake.getExamItem(itemId);
   if (!item || !("solution" in item) || item.kind === "complete_line") throw new Error(itemId);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(item.title[lang]);
   if (right) await typeCode(page, lang, item.solution);

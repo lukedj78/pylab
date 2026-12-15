@@ -218,6 +218,8 @@ export const examFormSchema = z.strictObject({
     debug: z.array(itemIdSchema),
     concepts: z.array(itemIdSchema),
   }),
+  /** P4–P5: the final project, a code exercise of the exam bank asked after the debugging (#166). */
+  project: itemIdSchema.optional(),
 });
 
 /** The entry id of an exam form: `exam-p1-v2`. */

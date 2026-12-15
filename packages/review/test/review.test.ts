@@ -1,4 +1,4 @@
-import { getItem, getLesson } from "@pylab/curriculum";
+import { fakeCurriculum } from "@pylab/curriculum/testing";
 import { describe, expect, it } from "vitest";
 import {
   applyAnswer,
@@ -19,6 +19,9 @@ import {
   scheduleReview,
   timeThresholds,
 } from "../src/index.ts";
+
+const curriculum = fakeCurriculum();
+const { getItem, getLesson } = curriculum;
 
 const NOW = new Date("2026-12-10T08:00:00Z");
 const DAY = 86_400_000;
@@ -133,33 +136,33 @@ describe("automatic grading", () => {
 
 describe("cards from finished lessons", () => {
   it("asks only the lesson's closed items, the check's first", () => {
-    expect(reviewItems(LESSON).map((item) => item.id)).toEqual(["out-p1-01", "mc-p1-01"]);
-    for (const step of ["p1-m1-l2", "p1-m2-l3", "p1-m3-l4"]) {
-      const items = reviewItems(step);
+    expect(reviewItems(curriculum, LESSON).map((item) => item.id)).toEqual(["out-p1-01", "mc-p1-01"]);
+    for (const step of ["p1-m1-l2", "p1-m1-l3", "p2-m1-l1"]) {
+      const items = reviewItems(curriculum, step);
       expect(items.length).toBeGreaterThan(0);
       for (const item of items) expect(["predict_output", "multiple_choice"]).toContain(item.kind);
     }
     const withClosedCheck = "p1-m2-l1";
-    expect(reviewItems(withClosedCheck)[0]?.id).toBe(getLessonCheck(withClosedCheck));
+    expect(reviewItems(curriculum, withClosedCheck)[0]?.id).toBe(getLessonCheck(withClosedCheck));
   });
 
   it("has no card for a module's mini-project or an unknown lesson", () => {
-    expect(isReviewable(LESSON)).toBe(true);
-    expect(isReviewable("p1-m1-project")).toBe(false);
-    expect(isReviewable("nope")).toBe(false);
-    expect(itemFor(card({}, "nope"))).toBeNull();
+    expect(isReviewable(curriculum, LESSON)).toBe(true);
+    expect(isReviewable(curriculum, "p1-m1-project")).toBe(false);
+    expect(isReviewable(curriculum, "nope")).toBe(false);
+    expect(itemFor(curriculum, card({}, "nope"))).toBeNull();
   });
 
   it("turns to the next item at every review", () => {
-    expect(itemFor(card({ reps: 0 }))?.id).toBe("out-p1-01");
-    expect(itemFor(card({ reps: 1 }))?.id).toBe("mc-p1-01");
-    expect(itemFor(card({ reps: 2 }))?.id).toBe("out-p1-01");
+    expect(itemFor(curriculum, card({ reps: 0 }))?.id).toBe("out-p1-01");
+    expect(itemFor(curriculum, card({ reps: 1 }))?.id).toBe("mc-p1-01");
+    expect(itemFor(curriculum, card({ reps: 2 }))?.id).toBe("out-p1-01");
   });
 
   it("counts the lines of code to read", () => {
-    const item = itemFor(card());
+    const item = itemFor(curriculum, card());
     expect(item && codeLines(item)).toBeGreaterThan(0);
-    const noCode = reviewItems(LESSON).find((entry) => entry.kind === "multiple_choice" && !entry.code);
+    const noCode = reviewItems(curriculum, LESSON).find((entry) => entry.kind === "multiple_choice" && !entry.code);
     if (noCode) expect(codeLines(noCode)).toBe(0);
   });
 });
@@ -170,14 +173,14 @@ describe("answering a card", () => {
 
   it("grades the answer and schedules the card", async () => {
     const due = card({ dueAt: NOW });
-    const right = await applyAnswer(due, { itemId: item.id, choice: item.answer, responseMs: 8000 }, NOW);
+    const right = await applyAnswer(curriculum, due, { itemId: item.id, choice: item.answer, responseMs: 8000 }, NOW);
     expect(right).toMatchObject({ correct: true, answer: item.answer });
     expect(right.log.grade).toBe("good");
     expect(right.memory.reps).toBe(1);
     expect(right.memory.dueAt.getTime()).toBeGreaterThan(NOW.getTime());
 
     const wrongChoice = (item.answer + 1) % 4;
-    const wrong = await applyAnswer(due, { itemId: item.id, choice: wrongChoice, responseMs: 8000 }, NOW);
+    const wrong = await applyAnswer(curriculum, due, { itemId: item.id, choice: wrongChoice, responseMs: 8000 }, NOW);
     expect(wrong.correct).toBe(false);
     expect(wrong.log.grade).toBe("again");
     expect(wrong.memory.dueAt.getTime()).toBeLessThan(right.memory.dueAt.getTime());
@@ -185,13 +188,17 @@ describe("answering a card", () => {
 
   it("refuses an item the card does not ask now, and a choice that is not an option", async () => {
     const due = card({ dueAt: NOW });
-    await expect(applyAnswer(due, { itemId: "mc-p1-01", choice: 0, responseMs: 1 }, NOW)).rejects.toMatchObject({
+    await expect(
+      applyAnswer(curriculum, due, { itemId: "mc-p1-01", choice: 0, responseMs: 1 }, NOW),
+    ).rejects.toMatchObject({
       code: "stale_item",
     });
-    await expect(applyAnswer(due, { itemId: item.id, choice: 4, responseMs: 1 }, NOW)).rejects.toBeInstanceOf(
-      ReviewAnswerError,
-    );
-    await expect(applyAnswer(due, { itemId: item.id, choice: 0.5, responseMs: 1 }, NOW)).rejects.toMatchObject({
+    await expect(
+      applyAnswer(curriculum, due, { itemId: item.id, choice: 4, responseMs: 1 }, NOW),
+    ).rejects.toBeInstanceOf(ReviewAnswerError);
+    await expect(
+      applyAnswer(curriculum, due, { itemId: item.id, choice: 0.5, responseMs: 1 }, NOW),
+    ).rejects.toMatchObject({
       code: "bad_choice",
     });
   });

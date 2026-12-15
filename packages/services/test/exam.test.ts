@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { examForm, getExamItem, getItem, ITEMS } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type Db,
@@ -31,6 +30,7 @@ import {
   setAnalyticsAdapter,
   startExam,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -41,6 +41,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -58,23 +59,26 @@ afterEach(() => setAnalyticsAdapter(undefined));
 /** A learner on P1→P2 with every step of the path done: the exam is open. */
 async function readyLearner(db: Db, learner = anna) {
   await profileRepository.upsert(db, learner.userId, { overallBand: "P1", currentPath: "P1_P2" });
-  for (const step of pathSteps("P1_P2")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
+  for (const step of pathSteps(fake, "P1_P2"))
+    await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
 }
 
 /** A learner who earned P2 and did every step of P2→P3: the P2 exam is open. */
 async function readyP2Learner(db: Db, learner = anna) {
   await profileRepository.upsert(db, learner.userId, { overallBand: "P2", earnedBand: "P2", currentPath: "P2_P3" });
-  for (const step of pathSteps("P2_P3")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
+  for (const step of pathSteps(fake, "P2_P3"))
+    await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
 }
 
 /** A learner who earned P3 and did every step of P3→P4: the P3 exam is open. */
 async function readyP3Learner(db: Db, learner = anna) {
   await profileRepository.upsert(db, learner.userId, { overallBand: "P3", earnedBand: "P3", currentPath: "P3_P4" });
-  for (const step of pathSteps("P3_P4")) await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
+  for (const step of pathSteps(fake, "P3_P4"))
+    await lessonProgressRepository.advance(db, learner.userId, step.id, 1, true);
 }
 
 function answerTo(attemptId: string, itemId: string, right: boolean): ExamAnswer {
-  const item = getExamItem(itemId);
+  const item = fake.getExamItem(itemId);
   if (!item) throw new Error(itemId);
   if ("answer" in item)
     return { attemptId, itemId, kind: "choice", choice: right ? item.answer : (item.answer + 1) % 4 };
@@ -134,7 +138,7 @@ describe("the top of the scale", () => {
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P5" });
   });
 
-  it("passing the P4 exam earns P5 and moves the learner onto the P5 path", async () => {
+  it("passing the P4 exam earns P5 but leaves the path alone while the fake curriculum has no P5 lessons", async () => {
     const db = await database();
     await profileRepository.upsert(db, anna.userId, { overallBand: "P4", earnedBand: "P4", currentPath: "P4_P5" });
     const { attempt } = await examRepository.start(db, anna.userId, {
@@ -145,7 +149,7 @@ describe("the top of the scale", () => {
     });
     await examRepository.finish(db, anna.userId, attempt.id, { promoted: true, passedNow: [], verdict: {} });
     await getExamStatus(anna, { db });
-    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5", currentPath: "P5_TOP" });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5", currentPath: "P4_P5" });
     expect(analytics.events.filter((event) => event.event === "exam_passed")).toHaveLength(1);
   });
 });
@@ -159,7 +163,7 @@ describe("the exam card (D1, C1)", () => {
     expect(locked).toMatchObject({
       kind: "locked",
       band: "P1",
-      readiness: { ready: false, modules: { done: 0, total: 3 } },
+      readiness: { ready: false, modules: { done: 0, total: 2 } },
     });
     if (locked.kind !== "locked") throw new Error(locked.kind);
     expect(locked.readiness.objectives.covered).toBe(0);
@@ -168,7 +172,7 @@ describe("the exam card (D1, C1)", () => {
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P1", retake: false });
     const { attemptId } = await startExam(anna, { db, seed: 0 });
     expect(await getExamCard(anna, { db })).toEqual({ kind: "in_progress", band: "P1" });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     const debug = new Set(form.items.debug);
     await sit(db, attemptId, (id) => debug.has(id));
@@ -183,7 +187,8 @@ describe("the exam card (D1, C1)", () => {
     const db = await database();
     await profileRepository.upsert(db, anna.userId, { currentPath: "P2_P3" });
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P2" });
-    for (const step of pathSteps("P2_P3")) await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
+    for (const step of pathSteps(fake, "P2_P3"))
+      await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
     // The P2 exam is written (#145): the card opens it.
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P2", retake: false });
     await profileRepository.upsert(db, anna.userId, { earnedBand: "P3" });
@@ -194,7 +199,8 @@ describe("the exam card (D1, C1)", () => {
     const db = await database();
     await profileRepository.upsert(db, anna.userId, { currentPath: "P3_P4" });
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P3" });
-    for (const step of pathSteps("P3_P4")) await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
+    for (const step of pathSteps(fake, "P3_P4"))
+      await lessonProgressRepository.advance(db, anna.userId, step.id, 1, true);
     // The P3 exam is written (#147): the card opens it.
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P3", retake: false });
     await profileRepository.upsert(db, anna.userId, { earnedBand: "P4" });
@@ -217,10 +223,10 @@ describe("the exam card counts only server-verified results (PRD Decisions 6, #1
   /** Every item of every step of P1→P2 answered, then the step finished: how depends on `finish`. */
   async function finishPath(db: Db, finish: Finish) {
     await profileRepository.upsert(db, anna.userId, { overallBand: "P1", currentPath: "P1_P2" });
-    for (const step of pathSteps("P1_P2")) {
+    for (const step of pathSteps(fake, "P1_P2")) {
       for (const page of lessonPages(step)) {
         if (page.kind !== "item") continue;
-        const item = getItem(page.itemId);
+        const item = fake.getItem(page.itemId);
         if (!item) throw new Error(page.itemId);
         if ("answer" in item) {
           const choice = finish.closedRight ? item.answer : (item.answer + 1) % 4;
@@ -278,14 +284,14 @@ describe("the exam card counts only server-verified results (PRD Decisions 6, #1
   it("the locked card counts verified results before the modules are finished", async () => {
     const db = await database();
     await profileRepository.upsert(db, anna.userId, { currentPath: "P1_P2" });
-    const [first] = pathSteps("P1_P2");
+    const [first] = pathSteps(fake, "P1_P2");
     if (!first) throw new Error("no steps");
     const before = await getExamCard(anna, { db });
     if (before.kind !== "locked") throw new Error(before.kind);
     expect(before.readiness.objectives.covered).toBe(0);
     // Server-verified evidence for one objective, the lesson itself never finished.
     const objective = first.objectives[0];
-    const items = ITEMS.filter((item) => item.objective === objective);
+    const items = fake.items.filter((item) => item.objective === objective);
     for (const item of items) {
       if ("answer" in item) {
         await itemAnswerRepository.record(db, anna.userId, {
@@ -323,7 +329,7 @@ describe("an exam attempt", () => {
     expect(await getExamView(anna, { db })).toEqual(view);
     if (view.kind !== "item") throw new Error("no item");
     expect(view).toMatchObject({ part: 1, partIndex: 1, parts: 3, position: 1, answered: 0, total: 18 });
-    expect(view.item.id).toBe(examForm("P1", 2)?.items.read_code[0]);
+    expect(view.item.id).toBe(fake.examForm("P1", 2)?.items.read_code[0]);
     expect(view.endsAt.getTime() - (attempt?.startedAt.getTime() ?? 0)).toBe(15 * 60_000);
     expect(JSON.stringify(view)).not.toMatch(/"answer"|"solution"|"rationale"|"hidden"/);
     expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "in_progress", attemptId });
@@ -336,7 +342,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     const first = form.items.read_code[0] as string;
     await refused(answerExam(anna, answerTo(attemptId, form.items.debug[0] as string, true), options(db)), "conflict");
@@ -354,7 +360,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     for (const id of [...form.items.read_code, ...form.items.concepts]) {
       await answerExam(anna, answerTo(attemptId, id, true), options(db));
@@ -397,7 +403,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     const debug = new Set(form.items.debug);
     await sit(db, attemptId, (id) => debug.has(id));
@@ -420,7 +426,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     const writeCode = new Set(form.items.write_code.slice(0, 2));
     await sit(db, attemptId, (id) => writeCode.has(id));
@@ -435,7 +441,7 @@ describe("an exam attempt", () => {
       [false, 2, 4, 3],
       [true, 2, 2, 2],
     ]);
-    const missed = [...new Set([...writeCode].map((id) => getExamItem(id)?.objective))];
+    const missed = [...new Set([...writeCode].map((id) => fake.getExamItem(id)?.objective))];
     expect(outcome?.training?.missed.map((objective) => objective.id)).toEqual(missed);
     expect(outcome?.partialValidDays).toBe(30);
 
@@ -448,8 +454,8 @@ describe("an exam attempt", () => {
     expect(training?.retry?.opensOn.getTime()).toBe(finished.getTime() + 7 * 86_400_000);
 
     // Practice on another objective counts for nothing; on a missed one, one session a day.
-    const other = ITEMS.find((item) => item.kind === "multiple_choice" && !missed.includes(item.objective));
-    const onMissed = ITEMS.find((item) => item.kind === "multiple_choice" && missed.includes(item.objective));
+    const other = fake.items.find((item) => item.kind === "multiple_choice" && !missed.includes(item.objective));
+    const onMissed = fake.items.find((item) => item.kind === "multiple_choice" && missed.includes(item.objective));
     if (!other || !onMissed) throw new Error("no items");
     await itemAnswerRepository.record(db, anna.userId, {
       itemId: other.id,
@@ -496,7 +502,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     for (const skill of ["read_code", "concepts", "write_code", "debug"] as const) {
       for (const itemId of form.items[skill]) {
@@ -524,7 +530,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     for (const id of [...form.items.read_code, ...form.items.concepts]) {
       await answerExam(anna, answerTo(attemptId, id, true), options(db));
@@ -563,7 +569,7 @@ describe("an exam attempt", () => {
     const db = await database();
     await readyLearner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
-    const form = examForm("P1", 1);
+    const form = fake.examForm("P1", 1);
     if (!form) throw new Error("no form");
     for (const id of [...form.items.read_code, ...form.items.concepts]) {
       await answerExam(anna, answerTo(attemptId, id, true), options(db));
@@ -598,7 +604,7 @@ describe("the P2 exam", () => {
     await readyP2Learner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
     const attempt = await examRepository.get(db, anna.userId, attemptId);
-    const form = examForm("P2", attempt?.version ?? 0);
+    const form = fake.examForm("P2", attempt?.version ?? 0);
     if (!form) throw new Error("no form");
     const debug = new Set(form.items.debug);
     await sit(db, attemptId, (id) => debug.has(id));
@@ -620,11 +626,10 @@ describe("the P3 exam", () => {
     const seen = await sit(db, attemptId);
     expect(seen).toHaveLength(18);
     const outcome = await getExamOutcome(anna, { db });
-    // P4 has lessons: the learner moves on to P4→P5 with P4 earned.
-    expect(outcome).toMatchObject({ attemptId, band: "P3", target: "P4", promoted: true, nextPathReady: true });
-    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P4", currentPath: "P4_P5" });
-    // On P4→P5 the exam is the P4 one (#167, not written yet), and P4 is the level already earned.
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P4", earned: "P4", completed: false });
+    // P4 has no lessons in the fake curriculum: the learner stays on P3→P4 with P4 earned.
+    expect(outcome).toMatchObject({ attemptId, band: "P3", target: "P4", promoted: true, nextPathReady: false });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P4", currentPath: "P3_P4" });
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P4", completed: false });
   }, 120_000);
 
   it("with both bugs left in: not promoted, P3 stays the earned band", async () => {
@@ -632,7 +637,7 @@ describe("the P3 exam", () => {
     await readyP3Learner(db);
     const { attemptId } = await startExam(anna, { db, seed: 0 });
     const attempt = await examRepository.get(db, anna.userId, attemptId);
-    const form = examForm("P3", attempt?.version ?? 0);
+    const form = fake.examForm("P3", attempt?.version ?? 0);
     if (!form) throw new Error("no form");
     const debug = new Set(form.items.debug);
     await sit(db, attemptId, (id) => debug.has(id));

@@ -1,14 +1,12 @@
 import { py } from "../define.ts";
 import type { CodeExerciseItem } from "../types.ts";
 import type { ExamForm } from "./index.ts";
-import { EXAM_P2_CONCEPTS, EXAM_P2_READ_CODE } from "./p2-closed.ts";
-import { EXAM_P2_DEBUG, EXAM_P2_WRITE_CODE } from "./p2-code.ts";
 
 /**
  * A stand-in P4 exam for the end-to-end tests of the final project (#166), until the real P4 exam is written (#167).
- * Never part of the bank (`EXAM_ITEMS`) nor of `EXAM_FORMS`: @pylab/services reaches it only on the e2e server
- * (EXAM_FIXTURES_E2E=1, never on Vercel). Parts 1–3 reuse the P2 exam's first version (three of its four exercises,
- * as P4 asks); the project is the one item written here.
+ * Never part of a published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
+ * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 asks), which the
+ * e2e database holds from the fake curriculum (@pylab/curriculum/testing); the project is the one item written here.
  */
 export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
   id: "ex-p4-990",
@@ -104,16 +102,19 @@ export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
   ],
 };
 
+/** `count` P2 exam item ids of one kind, from 201: the numbering of every exam bank's first version. */
+const ids = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}-p2-${201 + i}`);
+
 /** The stand-in P4 exam's one version, P2 items in parts 1–3 and the project above. */
 export const EXAM_FIXTURE_FORMS: readonly ExamForm[] = [
   {
     band: "P4",
     version: 1,
     items: {
-      read_code: EXAM_P2_READ_CODE.slice(0, 6).map((item) => item.id),
-      concepts: EXAM_P2_CONCEPTS.slice(0, 6).map((item) => item.id),
-      write_code: EXAM_P2_WRITE_CODE.slice(0, 3).map((item) => item.id),
-      debug: EXAM_P2_DEBUG.slice(0, 2).map((item) => item.id),
+      read_code: ids("out", 6),
+      concepts: ids("mc", 6),
+      write_code: ids("ex", 3),
+      debug: ids("bug", 2),
     },
     project: EXAM_FIXTURE_PROJECT.id,
   },

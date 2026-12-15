@@ -3,7 +3,9 @@
 // into a log: the eval prints ids and numbers only.
 //
 // Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
-import { EXAM_FORMS, EXAM_ITEMS, fillTemplate, ITEMS, type Item, MODULES, PLACEMENT_ITEMS } from "../src/index.ts";
+// It runs on the fake curriculum, or on the real one with PYLAB_CONTENT_FILE=<export.json> (scripts/content-under-test.ts).
+import { fillTemplate, type Item } from "../src/index.ts";
+import { EXAM_FORMS, EXAM_ITEMS, ITEMS, MODULES, PLACEMENT_ITEMS } from "./content-under-test.ts";
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 

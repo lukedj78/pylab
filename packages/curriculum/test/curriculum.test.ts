@@ -1,26 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  getItem,
+  ITEMS,
+  MISTAKES,
+  MODULES,
+  nextStep,
+  OBJECTIVES,
+  pathSteps,
+  REAL_CONTENT,
+} from "../scripts/content-under-test.ts";
+import {
   BLANK,
   fillTemplate,
-  getItem,
   ITEM_KIND_PREFIX,
   ITEM_KIND_SKILL,
-  ITEMS,
   type Item,
   itemIdSchema,
   type Lesson,
   type Localized,
   lessonIdSchema,
-  MISTAKES,
-  MODULES,
-  nextStep,
   normalizeOutput,
-  OBJECTIVES,
   objectiveIdSchema,
-  pathSteps,
   py,
   visibleTests,
 } from "../src/index.ts";
+
+/** A rule of the real curriculum's exact shape: it holds on the real content only (PYLAB_CONTENT_FILE), not on the fake. */
+const onReal = it.runIf(REAL_CONTENT);
 
 const lessons: readonly Lesson[] = MODULES.flatMap((module) => module.lessons);
 const objectiveIds = new Set(OBJECTIVES.map((objective) => objective.id));
@@ -61,7 +67,7 @@ describe("ids", () => {
 });
 
 describe("path structure", () => {
-  it("has modules of 4 to 6 lessons, each closed by a project", () => {
+  onReal("has modules of 4 to 6 lessons, each closed by a project", () => {
     for (const module of MODULES) {
       expect(module.lessons.length, module.id).toBeGreaterThanOrEqual(4);
       expect(module.lessons.length, module.id).toBeLessThanOrEqual(6);
@@ -74,7 +80,7 @@ describe("path structure", () => {
     }
   });
 
-  it("keeps lessons short: Scopri, three Prova items, one or two Verifica items, Fatto", () => {
+  onReal("keeps lessons short: Scopri, three Prova items, one or two Verifica items, Fatto", () => {
     for (const lesson of lessons) {
       expect(lesson.minutes, lesson.id).toBeLessThanOrEqual(12);
       expect(lesson.practice, lesson.id).toHaveLength(3);
@@ -87,7 +93,7 @@ describe("path structure", () => {
     }
   });
 
-  it("uses every item exactly once, and projects use one code exercise", () => {
+  onReal("uses every item exactly once, and projects use one code exercise", () => {
     const used = [
       ...lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check]),
       ...MODULES.map((module) => module.project.item),
@@ -104,7 +110,7 @@ describe("path structure", () => {
     }
   });
 
-  it("varies the kinds of item inside each lesson", () => {
+  onReal("varies the kinds of item inside each lesson", () => {
     for (const lesson of lessons) {
       const kinds = new Set([...lesson.practice, ...lesson.check].map((id) => getItem(id)?.kind));
       expect(kinds.size, lesson.id).toBeGreaterThanOrEqual(3);
@@ -163,7 +169,7 @@ describe("objectives", () => {
   // A code check is graded on the server only when its item has a hidden test; the others are graded in the browser and
   // never count for the exam (PRD Decisions 6). So every code check can be met by server-graded items, or the exam card
   // could never show the objective as verified (#181).
-  it("can meet every code check with server-graded items", () => {
+  onReal("can meet every code check with server-graded items", () => {
     const onPath = new Set([
       ...lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check]),
       ...MODULES.map((module) => module.project.item),
@@ -211,7 +217,7 @@ describe("items", () => {
     }
   });
 
-  it("spread the right answer across positions (at most 40 % in one)", () => {
+  onReal("spread the right answer across positions (at most 40 % in one)", () => {
     const counts = [0, 0, 0, 0];
     for (const item of closed) counts[item.answer] = (counts[item.answer] ?? 0) + 1;
     for (const count of counts) expect(count / closed.length).toBeLessThanOrEqual(0.4);

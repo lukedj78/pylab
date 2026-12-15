@@ -1,12 +1,4 @@
-import {
-  type EvidenceCheck,
-  getItem,
-  getObjective,
-  ITEM_KIND_SKILL,
-  type Item,
-  OBJECTIVES,
-  type Objective,
-} from "@pylab/curriculum";
+import { type Curriculum, type EvidenceCheck, ITEM_KIND_SKILL, type Item, type Objective } from "@pylab/curriculum";
 
 /**
  * @pylab/learner-model — what a learner can do, read from their graded attempts (PRD §Learning model): each "so fare"
@@ -83,13 +75,14 @@ function checkMet(
  * `getExamEvidence`).
  */
 export function objectiveRecords(
+  curriculum: Pick<Curriculum, "getItem" | "objectives">,
   attempts: readonly Attempt[],
   solutionShown: ReadonlySet<string> = new Set(),
-  objectives: readonly Objective[] = OBJECTIVES,
+  objectives: readonly Objective[] = curriculum.objectives,
 ): ObjectiveRecord[] {
   const byObjective = new Map<string, { item: Item; attempt: Attempt }[]>();
   for (const attempt of [...attempts].sort((a, b) => a.at.getTime() - b.at.getTime())) {
-    const item = getItem(attempt.itemId);
+    const item = curriculum.getItem(attempt.itemId);
     if (!item) continue;
     const list = byObjective.get(item.objective) ?? [];
     list.push({ item, attempt });
@@ -118,13 +111,14 @@ export function objectiveRecords(
 
 /** The state of one objective. */
 export function objectiveState(
+  curriculum: Pick<Curriculum, "getItem" | "getObjective" | "objectives">,
   objectiveId: string,
   attempts: readonly Attempt[],
   solutionShown: ReadonlySet<string> = new Set(),
 ): ObjectiveState {
-  const objective = getObjective(objectiveId);
+  const objective = curriculum.getObjective(objectiveId);
   if (!objective) return "not_started";
-  return objectiveRecords(attempts, solutionShown, [objective])[0]?.state ?? "not_started";
+  return objectiveRecords(curriculum, attempts, solutionShown, [objective])[0]?.state ?? "not_started";
 }
 
 export interface ItemsSummary {

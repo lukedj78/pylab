@@ -42,7 +42,7 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
   const query = one(sp.q);
   const chosen = one(sp.item);
   const lang = locale === "it" ? "it" : "en";
-  const { rows, total, matching } = listItemBank(actor, { search: query });
+  const { rows, total, matching } = await listItemBank(actor, { search: query });
   const canRun = await callerCan({ itemBank: ["author"] });
   const selected = rows.find((row) => row.id === chosen);
 

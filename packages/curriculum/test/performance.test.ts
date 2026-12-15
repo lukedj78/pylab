@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { fillTemplate, ITEMS, type ItemTest, normalizeOutput } from "../src/index.ts";
+import { ITEMS, REAL_CONTENT } from "../scripts/content-under-test.ts";
+import { fillTemplate, type ItemTest, normalizeOutput } from "../src/index.ts";
+
+/** A rule of the real curriculum's exact shape: it holds on the real content only (PYLAB_CONTENT_FILE), not on the fake. */
+const onReal = it.runIf(REAL_CONTENT);
 
 /**
  * The performance items of band P5 (#169) are about speed without a clock: the reference solution must have a wide
@@ -75,7 +79,7 @@ function slow(item: CodeItem): string {
 const isHidden = (test: ItemTest) => test.hidden === true;
 
 describe("the performance items of P5", () => {
-  it("are the ones the lessons rely on", () => {
+  onReal("are the ones the lessons rely on", () => {
     expect(performanceItems.map((item) => item.id).sort()).toEqual([
       "bug-p5-12",
       "bug-p5-13",

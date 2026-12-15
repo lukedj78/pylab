@@ -1,7 +1,8 @@
 // Prints the item bank and the exam bank as numbers only (no item text), for pull request descriptions.
 //
 // Usage: pnpm --filter @pylab/curriculum items:report
-import { EXAM_FORMS, getExamItem, ITEM_KIND_SKILL, ITEMS, type Item, MODULES, OBJECTIVES } from "../src/index.ts";
+import { ITEM_KIND_SKILL, type Item } from "../src/index.ts";
+import { EXAM_FORMS, getExamItem, ITEMS, MODULES, OBJECTIVES } from "./content-under-test.ts";
 
 const kinds = ["multiple_choice", "predict_output", "complete_line", "code_exercise", "fix_bug"] as const;
 const row = (cells: readonly (string | number)[]) => `| ${cells.join(" | ")} |`;

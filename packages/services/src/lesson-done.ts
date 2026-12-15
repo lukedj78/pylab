@@ -1,9 +1,9 @@
 import type { Localized } from "@pylab/curriculum";
-import { getItem } from "@pylab/curriculum";
 import { codeSubmissionRepository, getDb, lessonProgressRepository, practiceHistoryRepository } from "@pylab/db";
 import { itemsSummary } from "@pylab/learner-model";
 import { isProject, lessonPages, moduleSteps, pathOfStep, placeOf } from "@pylab/paths";
 import { dayOf, type NextStep, nextStep, type WeekProgress, weekProgress } from "@pylab/progress-policy";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
 import { loadReviewCards } from "./review-cards.ts";
@@ -42,8 +42,9 @@ export async function getLessonDone(
   options: PracticeOptions = {},
 ): Promise<LessonDone | null> {
   const db = options.db ?? getDb();
-  const path = pathOfStep(lessonId);
-  const place = path ? placeOf(path, lessonId) : null;
+  const curriculum = await loadCurriculum({ ...options, db });
+  const path = pathOfStep(curriculum, lessonId);
+  const place = path ? placeOf(curriculum, path, lessonId) : null;
   if (!path || !place || isProject(place.step)) return null;
   const rows = await lessonProgressRepository.list(db, learner.userId);
   const row = rows.find((entry) => entry.lessonId === lessonId);
@@ -58,7 +59,7 @@ export async function getLessonDone(
 
   let mistake: LessonDone["mistake"] = null;
   for (const itemId of itemIds) {
-    const kind = getItem(itemId)?.kind;
+    const kind = curriculum.getItem(itemId)?.kind;
     if (!kind || kind === "multiple_choice" || kind === "predict_output" || shown.has(itemId)) continue;
     const runs = (await codeSubmissionRepository.listForItem(db, learner.userId, itemId, 50))
       .filter((run) => run.context === "practice" && run.code !== null)
@@ -84,7 +85,9 @@ export async function getLessonDone(
     MINUTES_MAX,
     Math.max(1, Math.round((row.updatedAt.getTime() - row.startedAt.getTime()) / 60_000)),
   );
-  const card = (await loadReviewCards(db, learner.userId, rows)).find((entry) => entry.lessonId === lessonId);
+  const card = (await loadReviewCards(curriculum, db, learner.userId, rows)).find(
+    (entry) => entry.lessonId === lessonId,
+  );
   const reviewInDays = card ? daysBetween(dayOf(now, timeZone), dayOf(card.dueAt, timeZone)) : null;
   return {
     lesson: { id: lessonId, title: place.step.title, position: place.position, of: place.of },
@@ -96,7 +99,7 @@ export async function getLessonDone(
     mistake,
     reviewInDays,
     moduleProgress: { done: steps.filter((step) => finished.has(step.id)).length, of: steps.length },
-    next: nextStep(path, records),
+    next: nextStep(curriculum, path, records),
     week: weekProgress(days, dayOf(now, timeZone)),
   };
 }

@@ -1,3 +1,4 @@
+import type { Curriculum } from "@pylab/curriculum";
 import { type Db, type LessonProgressRow, type ReviewCardRow, reviewRepository } from "@pylab/db";
 import { dayOf, type ReviewCard, reviewMix } from "@pylab/progress-policy";
 import { type FsrsMemory, isReviewable, itemFor, newCard, type ReviewCardRecord } from "@pylab/review";
@@ -9,6 +10,7 @@ import { type FsrsMemory, isReviewable, itemFor, newCard, type ReviewCardRecord 
  * read with nothing new writes nothing.
  */
 export async function loadReviewCards(
+  curriculum: Curriculum,
   db: Db,
   userId: string,
   lessons: readonly Pick<LessonProgressRow, "lessonId" | "completedAt">[],
@@ -16,7 +18,7 @@ export async function loadReviewCards(
   const cards = await reviewRepository.list(db, userId);
   const have = new Set(cards.map((card) => card.lessonId));
   const missing = lessons.flatMap((lesson) =>
-    lesson.completedAt && !have.has(lesson.lessonId) && isReviewable(lesson.lessonId)
+    lesson.completedAt && !have.has(lesson.lessonId) && isReviewable(curriculum, lesson.lessonId)
       ? [newCard(lesson.lessonId, lesson.completedAt)]
       : [],
   );
@@ -54,16 +56,17 @@ export function cardRecord(row: ReviewCardRow): ReviewCardRecord {
  * shows these, so "review first" never leads to an empty review.
  */
 export async function todaysReview(
+  curriculum: Curriculum,
   db: Db,
   userId: string,
   rows: readonly ReviewCardRow[],
   now: Date,
   timeZone: string,
 ): Promise<ReviewCard[]> {
-  const askable = rows.filter((row) => itemFor(cardRecord(row)) !== null);
+  const askable = rows.filter((row) => itemFor(curriculum, cardRecord(row)) !== null);
   // Two days back covers the start of today in any time zone; the day itself is the learner's.
   const answered = await reviewRepository.reviewedSince(db, userId, new Date(now.getTime() - 2 * 86_400_000));
   const today = dayOf(now, timeZone);
   const reviewedToday = answered.filter((at) => dayOf(at, timeZone) === today).length;
-  return reviewMix(askable, now, reviewedToday);
+  return reviewMix(curriculum, askable, now, reviewedToday);
 }

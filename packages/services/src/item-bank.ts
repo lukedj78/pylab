@@ -1,6 +1,7 @@
 import { roleCan } from "@pylab/auth/access";
-import { fillTemplate, ITEMS, type Item } from "@pylab/curriculum";
+import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
+import { loadCurriculum } from "./content.ts";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
 import { gradingRequest, serverRunner } from "./sandbox.ts";
 
@@ -38,10 +39,13 @@ const rowOf = (item: Item): ItemBankRow => ({
 });
 
 /** The practice items, in bank order; `search` matches the id or a title in either language, without case. */
-export function listItemBank(actor: Pick<AdminActor, "role">, { search = "" }: { search?: string } = {}): ItemBankPage {
+export async function listItemBank(
+  actor: Pick<AdminActor, "role">,
+  { search = "", curriculum }: { search?: string; curriculum?: Curriculum } = {},
+): Promise<ItemBankPage> {
   if (!roleCan(actor.role, { itemBank: ["read"] })) throw new NotAllowedError();
   const term = search.trim().toLowerCase().slice(0, 100);
-  const rows = ITEMS.map(rowOf);
+  const rows = (await loadCurriculum({ curriculum })).items.map(rowOf);
   const matching = term
     ? rows.filter((r) => [r.id, r.title.en, r.title.it].some((text) => text.toLowerCase().includes(term)))
     : rows;
@@ -74,9 +78,10 @@ export async function runItemReference(
   actor: Pick<AdminActor, "role">,
   itemId: string,
   runner?: SandboxRunner,
+  curriculum?: Curriculum,
 ): Promise<ItemRunReport | null> {
   if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
-  const item = ITEMS.find((candidate) => candidate.id === itemId);
+  const item = (await loadCurriculum({ curriculum })).getItem(itemId);
   if (!item || !isCodeItem(item)) return null;
   const code = item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
   const result = await (runner ?? serverRunner()).run(gradingRequest(item, code));

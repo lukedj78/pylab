@@ -1,7 +1,8 @@
-import { getLesson, type Localized } from "@pylab/curriculum";
+import type { Localized } from "@pylab/curriculum";
 import { getDb, lessonProgressRepository, profileRepository, reviewRepository } from "@pylab/db";
 import { type Day, dayOf, nextStep, upcomingReview } from "@pylab/progress-policy";
 import { applyAnswer, itemFor, ReviewAnswerError, reviewItems } from "@pylab/review";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
 import { type ClientItem, clientItem, DEFAULT_TIME_ZONE, PracticeError, type PracticeOptions } from "./practice.ts";
@@ -40,21 +41,23 @@ export async function getReviewSession(learner: Learner, options: PracticeOption
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
   const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
+  const curriculum = await loadCurriculum({ ...options, db });
   const [lessons, profile] = await Promise.all([
     lessonProgressRepository.list(db, learner.userId),
     profileRepository.get(db, learner.userId),
   ]);
-  const rows = await loadReviewCards(db, learner.userId, lessons);
-  const next = profile?.currentPath ? nextStep(profile.currentPath, lessons) : null;
+  const rows = await loadReviewCards(curriculum, db, learner.userId, lessons);
+  const next = profile?.currentPath ? nextStep(curriculum, profile.currentPath, lessons) : null;
   const byLesson = new Map(rows.map((row) => [row.lessonId, row]));
-  const cards = (await todaysReview(db, learner.userId, rows, now, timeZone)).flatMap(({ lessonId }) => {
+  const cards = (await todaysReview(curriculum, db, learner.userId, rows, now, timeZone)).flatMap(({ lessonId }) => {
     const row = byLesson.get(lessonId);
-    const lesson = getLesson(lessonId);
-    const item = row ? itemFor(cardRecord(row)) : null;
+    const lesson = curriculum.getLesson(lessonId);
+    const item = row ? itemFor(curriculum, cardRecord(row)) : null;
     if (!lesson || !item) return [];
     return [{ lessonId, lessonTitle: lesson.title, item: clientItem(item) as ReviewPrompt["item"] }];
   });
   const upcoming = upcomingReview(
+    curriculum,
     rows.map((row) => ({ lessonId: row.lessonId, dueAt: row.dueAt })),
     now,
     timeZone,
@@ -93,10 +96,11 @@ export async function answerReviewCard(
   if (!Number.isFinite(input.responseMs) || input.responseMs < 0) {
     throw new PracticeError("bad_request", "responseMs must be a time");
   }
+  const curriculum = await loadCurriculum({ ...options, db });
   const lessons = await lessonProgressRepository.list(db, learner.userId);
-  const rows = await loadReviewCards(db, learner.userId, lessons);
+  const rows = await loadReviewCards(curriculum, db, learner.userId, lessons);
   const row = rows.find((card) => card.lessonId === input.lessonId);
-  const lesson = getLesson(input.lessonId);
+  const lesson = curriculum.getLesson(input.lessonId);
   if (!row || !lesson) throw new PracticeError("not_found", `no review card for ${input.lessonId}`);
   if (row.dueAt.getTime() > now.getTime()) throw new PracticeError("conflict", "the card is not due");
   const card = cardRecord(row);
@@ -104,7 +108,7 @@ export async function answerReviewCard(
   const responseMs = Math.min(Math.round(input.responseMs), MAX_RESPONSE_MS);
   let applied: Awaited<ReturnType<typeof applyAnswer>>;
   try {
-    applied = await applyAnswer(card, { ...input, responseMs }, now);
+    applied = await applyAnswer(curriculum, card, { ...input, responseMs }, now);
   } catch (error) {
     if (error instanceof ReviewAnswerError) {
       throw new PracticeError(error.code === "stale_item" ? "conflict" : "bad_request", error.message);
@@ -143,7 +147,7 @@ export async function answerReviewCard(
     },
   );
   if (!saved) throw new PracticeError("conflict", "the card was answered already");
-  const item = reviewItems(input.lessonId).find((entry) => entry.id === input.itemId);
+  const item = reviewItems(curriculum, input.lessonId).find((entry) => entry.id === input.itemId);
   return {
     correct: applied.correct,
     answer: applied.answer,

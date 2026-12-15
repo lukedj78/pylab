@@ -1,4 +1,4 @@
-import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { and, eq, inArray, max, or, sql } from "drizzle-orm";
 import { type Db, withContentKeys } from "../client.ts";
 import { type ContentType, contentEntries, contentKeys, contentReleases } from "../schema/content.ts";
 import type { BANDS } from "../schema/enums.ts";
@@ -107,6 +107,71 @@ export const contentRepository = {
           .delete(contentKeys)
           .where(and(eq(contentKeys.entryId, draft.id), eq(contentKeys.version, draft.version)));
       }
+    });
+  },
+
+  /**
+   * Exact versions of entries, published, retired or draft, with their secret part: what grading an attempt that
+   * started on a version needs after a newer one was published. Entries not found are left out.
+   */
+  async readVersions(db: Db, wanted: readonly { id: string; version: number }[]): Promise<ContentRow[]> {
+    if (wanted.length === 0) return [];
+    return withContentKeys(db, async (tx) => {
+      const rows = await tx
+        .select({
+          id: contentEntries.id,
+          version: contentEntries.version,
+          type: contentEntries.type,
+          band: contentEntries.band,
+          position: contentEntries.position,
+          public: contentEntries.public,
+          secret: contentKeys.secret,
+        })
+        .from(contentEntries)
+        .leftJoin(
+          contentKeys,
+          and(eq(contentKeys.entryId, contentEntries.id), eq(contentKeys.version, contentEntries.version)),
+        )
+        .where(or(...wanted.map((w) => and(eq(contentEntries.id, w.id), eq(contentEntries.version, w.version)))));
+      return rows;
+    });
+  },
+
+  /**
+   * Writes many drafts and publishes them as one release, in one transaction: either the whole release exists or
+   * nothing does. The import script and the test databases use it; a hand-written change goes through `saveDraft`.
+   */
+  async importRelease(
+    db: Db,
+    input: { drafts: readonly NewContentDraft[]; publishedBy: string; note?: string },
+  ): Promise<number> {
+    return db.transaction(async (tx) => {
+      const database = tx as unknown as Db;
+      for (let from = 0; from < input.drafts.length; from += 200) {
+        const chunk = input.drafts.slice(from, from + 200);
+        await tx.insert(contentEntries).values(
+          chunk.map((draft) => ({
+            id: draft.id,
+            version: draft.version,
+            type: draft.type,
+            band: draft.band,
+            position: draft.position ?? 0,
+            public: draft.public,
+            createdBy: draft.createdBy,
+          })),
+        );
+        const keyed = chunk.filter((draft) => draft.secret);
+        if (keyed.length > 0) {
+          await tx
+            .insert(contentKeys)
+            .values(keyed.map((draft) => ({ entryId: draft.id, version: draft.version, secret: draft.secret ?? {} })));
+        }
+      }
+      return contentRepository.publish(database, {
+        entries: input.drafts.map((draft) => ({ id: draft.id, version: draft.version })),
+        publishedBy: input.publishedBy,
+        note: input.note,
+      });
     });
   },
 

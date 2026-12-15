@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { EXAM_ITEMS, ITEMS, PLACEMENT_ITEMS } from "../scripts/content-under-test.ts";
 import {
   AI_FIXTURE_ITEM,
   aiRecordingLeaks,
   assembleItem,
-  EXAM_ITEMS,
-  ITEMS,
   lessonSchema,
-  PLACEMENT_ITEMS,
   publicItemSchema,
   splitItem,
 } from "../src/index.ts";

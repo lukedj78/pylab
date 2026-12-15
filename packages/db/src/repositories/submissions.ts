@@ -16,6 +16,8 @@ export type NewCodeSubmission = {
   errorKind?: string | null;
   /** Constructs the item requires that the code does not use (an item's `requires`): the run cannot be a pass. */
   missing?: readonly string[];
+  /** The published version of the item that was run (content_entries); null for a run that did not note it. */
+  itemVersion?: number | null;
 };
 
 export const codeSubmissionRepository = {
@@ -43,6 +45,7 @@ export const codeSubmissionRepository = {
           passed,
           durationMs: input.durationMs ?? null,
           errorKind: input.errorKind ?? null,
+          itemVersion: input.itemVersion ?? null,
         })
         .returning();
       if (!row) throw new Error("code submission insert returned no row");

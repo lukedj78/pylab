@@ -1,4 +1,4 @@
-import { getItem, getLesson, type MultipleChoiceItem, type PredictOutputItem } from "@pylab/curriculum";
+import type { Curriculum, Item, MultipleChoiceItem, PredictOutputItem } from "@pylab/curriculum";
 import { type FsrsMemory, newMemory } from "./scheduler.ts";
 
 /**
@@ -23,19 +23,22 @@ export const FIRST_REVIEW_AFTER_DAYS = 1;
 
 const DAY_MS = 86_400_000;
 
-const isReviewItem = (item: ReturnType<typeof getItem>): item is ReviewItem =>
+/** What the review reads from the curriculum: lessons and practice items. */
+export type ReviewCurriculum = Pick<Curriculum, "getItem" | "getLesson">;
+
+const isReviewItem = (item: Item | undefined): item is ReviewItem =>
   item?.kind === "predict_output" || item?.kind === "multiple_choice";
 
 /** The closed items of a lesson a review can ask, the check's first (they were asked once only), then the practice's. */
-export function reviewItems(lessonId: string): ReviewItem[] {
-  const lesson = getLesson(lessonId);
+export function reviewItems(curriculum: ReviewCurriculum, lessonId: string): ReviewItem[] {
+  const lesson = curriculum.getLesson(lessonId);
   if (!lesson || !("practice" in lesson)) return [];
-  return [...lesson.check, ...lesson.practice].map((id) => getItem(id)).filter(isReviewItem);
+  return [...lesson.check, ...lesson.practice].map((id) => curriculum.getItem(id)).filter(isReviewItem);
 }
 
 /** Whether a finished lesson gets a card: a lesson (not a project) with at least one closed item. */
-export function isReviewable(lessonId: string): boolean {
-  return reviewItems(lessonId).length > 0;
+export function isReviewable(curriculum: ReviewCurriculum, lessonId: string): boolean {
+  return reviewItems(curriculum, lessonId).length > 0;
 }
 
 /** The fields of a new card for a lesson finished at `completedAt`, ready to insert. */
@@ -44,8 +47,11 @@ export function newCard(lessonId: string, completedAt: Date): { lessonId: string
 }
 
 /** The item the card asks now: the lesson's closed items in turn, one more at every review. */
-export function itemFor(card: Pick<ReviewCardRecord, "lessonId" | "memory">): ReviewItem | null {
-  const items = reviewItems(card.lessonId);
+export function itemFor(
+  curriculum: ReviewCurriculum,
+  card: Pick<ReviewCardRecord, "lessonId" | "memory">,
+): ReviewItem | null {
+  const items = reviewItems(curriculum, card.lessonId);
   return items[card.memory.reps % items.length] ?? null;
 }
 

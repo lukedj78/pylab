@@ -12,6 +12,7 @@ export {
   itemFor,
   newCard,
   type ReviewCardRecord,
+  type ReviewCurriculum,
   type ReviewItem,
   reviewItems,
 } from "./cards.ts";

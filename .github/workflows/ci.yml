@@ -64,7 +64,8 @@ jobs:
       - run: pnpm --filter @pylab/web eval
       # Every code item's reference solution against its tests on both runners behind the SandboxRunner port: Pyodide (in
       # a Node worker) and the server harness (local client: same harness and 5 s / 128 MB limits as Vercel Sandbox,
-      # no credentials). Report per module in the job summary; a broken item fails the job with its id, never its text.
+      # no credentials). In CI on the fake curriculum: the real one is never in the repository (#210, docs/content.md).
+      # Report per module in the job summary; a broken item fails the job with its id, never its text.
       - run: pnpm items:eval
         if: github.event_name != 'pull_request'
       # Runs every package's tests once, measures coverage, writes the per-package table to the job summary and fails

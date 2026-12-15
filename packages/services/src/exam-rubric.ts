@@ -1,4 +1,4 @@
-import type { ExamForm } from "@pylab/curriculum";
+import type { Curriculum, ExamForm } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type Db,
@@ -120,6 +120,7 @@ export async function projectSubmission(db: Db, learner: Learner, attempt: ExamA
  * learner handed in for it during this attempt, the code its tests passed on. Null when no such code is stored.
  */
 export async function rubricMessageOf(
+  curriculum: Curriculum,
   db: Db,
   learner: Learner,
   attempt: ExamAttemptRow,
@@ -127,7 +128,7 @@ export async function rubricMessageOf(
   lang: "en" | "it",
 ): Promise<{ code: string; brief: string; message: string } | null> {
   const projectId = projectIdOf(attempt, form);
-  const item = examItemOf(projectId);
+  const item = examItemOf(curriculum, projectId);
   if (item?.kind !== "code_exercise") throw new Error(`exam project ${projectId} is not a code exercise`);
   const handedIn = await projectSubmission(db, learner, attempt, projectId);
   if (!handedIn?.passed || !handedIn.code) return null;

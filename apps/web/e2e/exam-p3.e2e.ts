@@ -1,13 +1,14 @@
 import type { Page } from "@playwright/test";
-import { examForm } from "@pylab/curriculum";
+import type { ExamForm } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { answerClosed, asLearner, axe, finishPath, handIn, own, userIdOf } from "./exam-steps";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
 /**
  * The P3 level exam (#147, boards E1–E4) on the desktop: a learner who earned P3 and did every step of P3→P4 finds the
- * exam ready on Today, sits the version drawn for them and, all right, becomes P4 (E3) and moves on to the P4 lessons
- * (#165), whose exam (#167) waits for them. A learner who gets everything wrong is not promoted (E4) and keeps P3.
+ * exam ready on Today, sits the version drawn for them and, all right, becomes P4 (E3); P4 has no lessons yet, so E1
+ * and Today show the level earned. A learner who gets everything wrong is not promoted (E4) and keeps P3.
  */
 const lang: Lang = "en";
 
@@ -44,13 +45,13 @@ async function startFromToday(page: Page, userId: string) {
     "select band, version from exam_attempts where user_id = $1 and finished_at is null",
   );
   expect(attempt?.band).toBe("P3");
-  const form = examForm("P3", attempt?.version ?? 0);
+  const form = fake.examForm("P3", attempt?.version ?? 0);
   if (!form) throw new Error("no form");
   return form;
 }
 
 /** Answers every item of the form in order: right, or wrong everywhere (closed items off the key, code as it starts). */
-async function sit(page: Page, form: NonNullable<ReturnType<typeof examForm>>, right: boolean) {
+async function sit(page: Page, form: ExamForm, right: boolean) {
   await expect(page.getByTestId("exam-part")).toHaveText("Exam P3 · Part 1 of 3");
   for (const id of [...form.items.read_code, ...form.items.concepts]) await answerClosed(page, id, right);
   await expect(page.getByTestId("exam-part")).toHaveText("Exam P3 · Part 2 of 3");
@@ -60,15 +61,13 @@ async function sit(page: Page, form: NonNullable<ReturnType<typeof examForm>>, r
   await page.waitForURL(/\/en\/app\/exam\/result$/, { timeout: 60_000 });
 }
 
-test("a learner at the end of P3→P4 passes the P3 exam, becomes P4 and moves on to the P4 lessons", async ({
-  page,
-}) => {
+test("a learner at the end of P3→P4 passes the P3 exam and becomes P4", async ({ page }) => {
   test.setTimeout(300_000);
   const userId = await readyP3Learner(page, "exam-p3");
   const form = await startFromToday(page, userId);
   await sit(page, form, true);
 
-  // E3: promoted to P4, every part passed.
+  // E3: promoted to P4, every part passed; P4 has no lessons in the fake curriculum.
   await expect(page.getByTestId("exam-result-title")).toHaveText("Promoted: you are now P4 · Advanced");
   await expect(page.getByTestId("exam-earned-band")).toHaveText("P4");
   await expect(page.getByTestId("exam-result-part-1")).toContainText("100%");
@@ -77,15 +76,12 @@ test("a learner at the end of P3→P4 passes the P3 exam, becomes P4 and moves o
   await expect(page.getByTestId("header-band")).toHaveText("P4");
   await axe(page);
 
-  // E1 now leads to the P4 exam, closed until the lessons of the P4 path are done.
+  // E1 says the level is earned, and Today shows it instead of the exam (#99).
   await page.goto("/en/app/exam");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exam P4 · Advanced");
-  await expect(page.getByTestId("exam-not-ready")).toBeVisible();
-
-  // Today offers the P4 path's first lesson, not an exam.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are P4 · Advanced");
   await page.goto("/en/app");
-  await expect(page.getByTestId("header-band")).toHaveText("P4");
-  await expect(page.getByRole("heading", { name: "A function that pauses" })).toBeVisible();
+  await expect(page.getByTestId("today-exam-passed")).toBeVisible();
+  await expect(page.getByTestId("today-earned-band")).toContainText("P4");
   await expect(page.getByTestId("today-exam")).toHaveCount(0);
 });
 

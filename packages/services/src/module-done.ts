@@ -1,6 +1,7 @@
-import { getObjective, type Localized } from "@pylab/curriculum";
+import type { Localized } from "@pylab/curriculum";
 import { getDb, lessonProgressRepository } from "@pylab/db";
 import { isProject, moduleSteps, pathMap, pathOfStep, placeOf } from "@pylab/paths";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import type { PracticeOptions } from "./practice.ts";
 
@@ -45,19 +46,20 @@ export async function getModuleDone(
   lessonId: string,
   options: PracticeOptions = {},
 ): Promise<ModuleDone | null> {
-  const path = pathOfStep(lessonId);
-  const place = path ? placeOf(path, lessonId) : null;
+  const curriculum = await loadCurriculum(options);
+  const path = pathOfStep(curriculum, lessonId);
+  const place = path ? placeOf(curriculum, path, lessonId) : null;
   if (!path || !place || place.position !== place.of) return null;
   const rows = await lessonProgressRepository.list(options.db ?? getDb(), learner.userId);
   const completed = new Set(rows.filter((row) => row.completedAt).map((row) => row.lessonId));
   const steps = moduleSteps(place.module);
   if (!steps.every((step) => completed.has(step.id))) return null;
-  const map = pathMap(path, completed);
+  const map = pathMap(curriculum, path, completed);
   const mine = new Set(steps.map((step) => step.id));
   const lessons = place.module.lessons;
   const moduleRows = rows.filter((row) => mine.has(row.lessonId));
   const canDo = [...new Set(steps.flatMap((step) => step.objectives))].flatMap((id) => {
-    const objective = getObjective(id);
+    const objective = curriculum.getObjective(id);
     return objective ? [objective.canDo] : [];
   });
   const nextModule = map.modules.find((entry) => entry.status !== "done");

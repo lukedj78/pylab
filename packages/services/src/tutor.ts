@@ -1,22 +1,11 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
-import {
-  EXAM_ITEMS,
-  getItem,
-  getLesson,
-  getObjective,
-  ITEMS,
-  type Item,
-  type Localized,
-  MISTAKES,
-  PLACEMENT_ITEMS,
-  pathSteps,
-  visibleTests,
-} from "@pylab/curriculum";
+import { type Curriculum, type Item, type Localized, visibleTests } from "@pylab/curriculum";
 import { getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
 import { lessonPages, pathOfStep, placeOf } from "@pylab/paths";
 import { generateText } from "ai";
 import { trackProductEvent } from "./analytics.ts";
+import { type ContentOptions, loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { PracticeError, type PracticeOptions } from "./practice.ts";
 import { consumeTutorMessage, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
@@ -55,14 +44,14 @@ export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt, u
 
 export type TutorOptions = PracticeOptions & QuotaOptions & { model?: TutorModel };
 
-function codeItemIn(lessonId: string, itemId: string) {
-  const path = pathOfStep(lessonId);
-  const step = path ? placeOf(path, lessonId)?.step : undefined;
+function codeItemIn(curriculum: Curriculum, lessonId: string, itemId: string) {
+  const path = pathOfStep(curriculum, lessonId);
+  const step = path ? placeOf(curriculum, path, lessonId)?.step : undefined;
   if (!step) throw new PracticeError("not_found", `no lesson ${lessonId}`);
   if (!lessonPages(step).some((page) => page.kind === "item" && page.itemId === itemId)) {
     throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
   }
-  const item = getItem(itemId);
+  const item = curriculum.getItem(itemId);
   if (!item || item.kind === "multiple_choice" || item.kind === "predict_output") {
     throw new PracticeError("bad_request", "hints are for code items");
   }
@@ -118,13 +107,14 @@ export function containsCode(haystack: string, needle: string): boolean {
  * `exceptShown`, what the lessons show) give nothing away and are skipped. The leak measure of the live eval.
  */
 export function revealsSolution(
+  curriculum: Curriculum,
   text: string,
   solution: string,
   options: { given?: string; exceptShown?: boolean } = {},
 ): boolean {
   const haystack = canon(text);
   const given = canon(options.given ?? "");
-  const known = options.exceptShown ? shownLines() : new Set<string>();
+  const known = options.exceptShown ? guardData(curriculum).shown : new Set<string>();
   return solutionLines(solution).some((line) => {
     const needle = canon(line);
     return containsCode(haystack, needle) && !containsCode(given, needle) && !known.has(needle);
@@ -149,60 +139,59 @@ function codeLines(text: string): Set<string> {
 /** Solution lines a long way from generic: on their own they give an exercise away, whichever item is open. */
 const LONG_LINE = 25;
 
-let shown: Set<string> | undefined;
-let secrets: Map<string, string[]> | undefined;
-/** The exam's and the placement test's items: no agent answers them, so any of their solution lines is refused. */
-const TEST_ITEMS: readonly Item[] = [...EXAM_ITEMS, ...PLACEMENT_ITEMS];
-const testItemIds = new Set(TEST_ITEMS.map((item) => item.id));
 /**
  * Test items are guarded whatever is open, so a short or shared line (`count = 0`, `def __init__(self):`) cannot
  * count alone: one of the item's own lines at least this long does, or half of its solution.
  */
 const TEST_LINE = 20;
 
-/**
- * Every line the learner can already read in the lessons, canonical: concepts and examples, every item's prompt, a
- * starter, a fix-the-bug program, a complete-the-line template.
- */
-function shownLines(): Set<string> {
-  shown ??= codeLines([...pathSteps().flatMap(stringsOf), ...ITEMS.map(itemText)].join("\n"));
-  return shown;
-}
+/** What the guard knows about one release of the curriculum, worked out once per release. */
+type GuardData = {
+  /**
+   * Every line the learner can already read in the lessons, canonical: concepts and examples, every item's prompt,
+   * a starter, a fix-the-bug program, a complete-the-line template.
+   */
+  shown: Set<string>;
+  /**
+   * Each code item's significant solution lines, canonical, less those the learner already reads in the lessons:
+   * quoting what the page shows gives nothing away.
+   */
+  secrets: Map<string, string[]>;
+  /** Solution lines two or more items share (`count = 0`, `except ValueError:`): idioms, not one test item's answer. */
+  common: Set<string>;
+  /** The exam's and the placement test's items: no agent answers them, so any of their solution lines is refused. */
+  testItemIds: Set<string>;
+};
 
-/**
- * Each code item's significant solution lines, canonical, less those the learner already reads in the lessons:
- * quoting what the page shows gives nothing away.
- */
-function secretLines(): Map<string, string[]> {
-  if (secrets) return secrets;
-  const known = shownLines();
-  secrets = new Map(
-    [...ITEMS, ...TEST_ITEMS].flatMap((item) => {
+const guards = new WeakMap<Curriculum, GuardData>();
+
+function guardData(curriculum: Curriculum): GuardData {
+  const cached = guards.get(curriculum);
+  if (cached) return cached;
+  const testItems: readonly Item[] = [...curriculum.examItems, ...curriculum.placementItems];
+  const testItemIds = new Set(testItems.map((item) => item.id));
+  const shown = codeLines([...curriculum.pathSteps().flatMap(stringsOf), ...curriculum.items.map(itemText)].join("\n"));
+  const secrets = new Map(
+    [...curriculum.items, ...testItems].flatMap((item) => {
       if (!("solution" in item)) return [];
       // A test item's own page (its prompt, starter, buggy program) is read during the test: quoting it is no leak.
       const test = testItemIds.has(item.id);
       const page = test ? codeLines(itemText(item)) : new Set<string>();
       const lines = [...new Set(solutionLines(item.solution).map(canon))].filter(
-        (line) => !known.has(line) && !page.has(line),
+        (line) => !shown.has(line) && !page.has(line),
       );
       return lines.length > 0 ? [[item.id, lines] as const] : [];
     }),
   );
-  return secrets;
-}
-
-let common: Set<string> | undefined;
-
-/** Solution lines two or more items share (`count = 0`, `except ValueError:`): idioms, not one test item's answer. */
-function commonLines(): Set<string> {
-  if (common) return common;
   const seen = new Map<string, number>();
-  for (const item of [...ITEMS, ...TEST_ITEMS]) {
+  for (const item of [...curriculum.items, ...testItems]) {
     if (!("solution" in item)) continue;
     for (const line of new Set(solutionLines(item.solution).map(canon))) seen.set(line, (seen.get(line) ?? 0) + 1);
   }
-  common = new Set([...seen].filter(([, count]) => count >= 2).map(([line]) => line));
-  return common;
+  const common = new Set([...seen].filter(([, count]) => count >= 2).map(([line]) => line));
+  const data = { shown, secrets, common, testItemIds };
+  guards.set(curriculum, data);
+  return data;
 }
 
 /** The text an item's page shows: its prompt, a starter, a fix-the-bug program, a complete-the-line template. */
@@ -228,10 +217,10 @@ function learnerCode(prompt: string): string {
 }
 
 /** The code items of the lesson the context names: the browser says which one is open, and it can say anything. */
-function lessonItems(prompt: string): string[] {
+function lessonItems(curriculum: Curriculum, prompt: string): string[] {
   const lessonId = /in lesson (\S+) of PyLab/.exec(prompt)?.[1];
-  const path = lessonId ? pathOfStep(lessonId) : undefined;
-  const step = path && lessonId ? placeOf(path, lessonId)?.step : undefined;
+  const path = lessonId ? pathOfStep(curriculum, lessonId) : undefined;
+  const step = path && lessonId ? placeOf(curriculum, path, lessonId)?.step : undefined;
   if (!step) return [];
   return lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
 }
@@ -251,20 +240,21 @@ function lessonItems(prompt: string): string[] {
  * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
  * text the model was given, with the panel's context ("in lesson p1-m1-l1", "on item ex-p1-01", "Answer in Italian").
  */
-export function guardFreeAnswer(output: string, prompt: string): string | null {
+export function guardFreeAnswerWith(curriculum: Curriculum, output: string, prompt: string): string | null {
+  const { secrets, testItemIds, common } = guardData(curriculum);
   const written = codeLines(output);
   const text = canon(output);
   const given = canon(learnerCode(prompt));
   const open = /on item (\S+) \(/.exec(prompt)?.[1];
-  const strict = new Set([...(open ? [open] : []), ...lessonItems(prompt)]);
+  const strict = new Set([...(open ? [open] : []), ...lessonItems(curriculum, prompt)]);
   // A line the learner's own code holds is theirs to read back, wherever it appears.
   const fresh = (line: string) => !containsCode(given, line);
-  const leaks = [...secretLines()].some(([itemId, lines]) => {
+  const leaks = [...secrets].some(([itemId, lines]) => {
     const anywhere = lines.filter((line) => containsCode(text, line) && fresh(line));
     if (strict.has(itemId)) return anywhere.length > 0;
     if (testItemIds.has(itemId)) {
       // Half of a test item's solution, or one of its own lines long enough not to be an idiom, gives it away.
-      const own = anywhere.filter((line) => line.length >= TEST_LINE && !commonLines().has(line));
+      const own = anywhere.filter((line) => line.length >= TEST_LINE && !common.has(line));
       return anywhere.length >= Math.max(2, Math.ceil(lines.length / 2)) || own.length > 0;
     }
     const asLines = lines.filter((line) => written.has(line) && fresh(line));
@@ -272,13 +262,27 @@ export function guardFreeAnswer(output: string, prompt: string): string | null {
   });
   if (!leaks) return null;
   const lang: Lang = /Answer in Italian/.test(prompt) ? "it" : "en";
-  const item = open ? getItem(open) : undefined;
-  return item && "solution" in item ? fallbackHint(item, 1, null)[lang] : FREE_ANSWER_FALLBACK[lang];
+  const item = open ? curriculum.getItem(open) : undefined;
+  return item && "solution" in item ? fallbackHint(curriculum, item, 1, null)[lang] : FREE_ANSWER_FALLBACK[lang];
+}
+
+/** The same check as an agent's output guard: the curriculum is read from the database (kept in memory) first. */
+export async function guardFreeAnswer(
+  output: string,
+  prompt: string,
+  options: ContentOptions = {},
+): Promise<string | null> {
+  return guardFreeAnswerWith(await loadCurriculum(options), output, prompt);
 }
 
 /** The curriculum's own hints, used when no model answers: the objective, then the lesson's rule, then the mistake. */
-export function fallbackHint(item: Item, level: number, lessonRemember: Localized | null): Localized {
-  const focus = getObjective(item.objective)?.focus;
+export function fallbackHint(
+  curriculum: Curriculum,
+  item: Item,
+  level: number,
+  lessonRemember: Localized | null,
+): Localized {
+  const focus = curriculum.getObjective(item.objective)?.focus;
   if (level <= 1) {
     return {
       en: `Think about what you need here${focus ? `: ${focus.en}` : ""}. Run your code and compare its output with the expected one.`,
@@ -288,7 +292,8 @@ export function fallbackHint(item: Item, level: number, lessonRemember: Localize
   if (level === 2 && lessonRemember) {
     return { en: `Remember: ${lessonRemember.en}`, it: `Ricorda: ${lessonRemember.it}` };
   }
-  const mistake = item.kind === "fix_bug" ? MISTAKES.find((entry) => entry.code === item.mistake) : undefined;
+  const mistake =
+    item.kind === "fix_bug" ? curriculum.mistakes.find((entry) => entry.code === item.mistake) : undefined;
   if (mistake) return mistake.explanation;
   return {
     en: "Compare your output with the expected one line by line: the first difference tells you which line of your code to look at.",
@@ -316,14 +321,15 @@ export async function giveHint(
   options: TutorOptions = {},
 ): Promise<{ level: number; of: number; text: string; source: "model" | "fallback" }> {
   const db = options.db ?? getDb();
-  const { item } = codeItemIn(input.lessonId, input.itemId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
   const quota = await consumeTutorMessage(learner, { ...options, db });
   if (!quota.allowed) throw new DailyLimitError("tutor_message", quota.limit);
   const level = await hintRepository.next(db, learner.userId, input.lessonId, item.id, options.now);
   await trackProductEvent("hint_requested", learner.userId, { itemId: item.id, level });
-  const lesson = getLesson(input.lessonId);
+  const lesson = curriculum.getLesson(input.lessonId);
   const remember = lesson ? lesson.remember : null;
-  const fallback = fallbackHint(item, level, remember)[input.lang];
+  const fallback = fallbackHint(curriculum, item, level, remember)[input.lang];
   const prompt = [
     `Exercise (${item.kind}): ${item.prompt.en}`,
     `Expected behaviour, from the visible tests: ${visibleTests(item)
@@ -342,7 +348,7 @@ export async function giveHint(
       prompt,
       userId: learner.userId,
     });
-    if (!text || revealsSolution(text, item.solution))
+    if (!text || revealsSolution(curriculum, text, item.solution))
       return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
     return { level, of: MAX_HINTS, text, source: "model" };
   } catch (error) {
@@ -423,7 +429,8 @@ export async function revealSolution(
   options: PracticeOptions = {},
 ): Promise<{ solution: string }> {
   const db = options.db ?? getDb();
-  const { item } = codeItemIn(input.lessonId, input.itemId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
   const row = await lessonProgressRepository.get(db, learner.userId, input.lessonId);
   if ((row?.hints[item.id] ?? 0) < MAX_HINTS)
     throw new PracticeError("not_reachable", "the solution comes after the third hint");

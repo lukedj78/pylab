@@ -4,6 +4,7 @@ import { pathSteps } from "@pylab/paths";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
 /**
@@ -14,6 +15,10 @@ import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
  * Axe on D1-empty, D1 and D2.
  */
 const lang: Lang = "en";
+const p1 = fake.modules.filter((module) => module.band === "P1");
+const p2 = fake.modules.filter((module) => module.band === "P2");
+/** The Path page counts the lessons of a module (its project is a step of its own). */
+const stepsOf = (module: (typeof p1)[number]) => module.lessons.length;
 
 async function sql<T>(query: string, values: unknown[] = []): Promise<T[]> {
   const client = new pg.Client({ connectionString: databaseUrl });
@@ -88,12 +93,14 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await expect(page.getByRole("link", { name: say(lang, "App.path") })).toHaveAttribute("aria-current", "page");
   const modules = page.getByTestId("path-module");
   await expect(modules.first()).toHaveAttribute("data-status", "current");
-  await expect(modules.first()).toContainText("1/5 lessons");
+  await expect(modules.first()).toContainText(`1/${stepsOf(p1[0] as (typeof p1)[number])} lessons`);
   await expect(modules.nth(1)).toHaveAttribute("data-status", "upcoming");
   const current = page.locator("[data-testid=path-step][aria-current=step]");
   await expect(current).toContainText(say(lang, "Path.todayTag"));
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
-  await expect(page.getByTestId("path-exam-detail")).toHaveText("Opens when you have finished the 3 modules");
+  await expect(page.getByTestId("path-exam-detail")).toHaveText(
+    `Opens when you have finished the ${p1.length} modules`,
+  );
   await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^\d+\/\d+ objectives verified$/);
   await axe(page);
 
@@ -102,9 +109,9 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   const dialog = page.getByTestId("change-path-dialog");
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId("path-choice-P1_P2").getByRole("radio")).toBeChecked();
-  // Every band has lessons now: all five paths can be chosen.
-  await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeEnabled();
-  await expect(page.getByTestId("path-choice-P5_TOP").getByRole("radio")).toBeEnabled();
+  // The fake curriculum writes P1 to P3: the paths above have no lessons yet (a path without lessons is disabled).
+  await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeDisabled();
+  await expect(page.getByTestId("path-choice-P5_TOP").getByRole("radio")).toBeDisabled();
   await axe(page);
   await page.getByTestId("path-choice-P2_P3").click();
   await page.getByRole("button", { name: say(lang, "Path.cancel") }).click();
@@ -117,14 +124,14 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await page.getByTestId("change-path-confirm").click();
   await expect(page.getByTestId("change-path-dialog")).toBeHidden();
   await expect(page.getByTestId("path-title")).toHaveText("P2 · Basics");
-  await expect(modules.first()).toContainText("0/5 lessons");
+  await expect(modules.first()).toContainText(`0/${stepsOf(p2[0] as (typeof p2)[number])} lessons`);
 
   // Back to P1: the lesson done is still done.
   await page.getByTestId("change-path").click();
   await page.getByTestId("path-choice-P1_P2").click();
   await page.getByTestId("change-path-confirm").click();
   await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
-  await expect(modules.first()).toContainText("1/5 lessons");
+  await expect(modules.first()).toContainText(`1/${stepsOf(p1[0] as (typeof p1)[number])} lessons`);
   await expect(page.getByTestId("path-step").first()).toContainText(say(lang, "Path.stepStatus.done"));
 
   // Retaking the placement test (#18) starts from the Path page; on a path, B1 has no "Start from P1" to skip to.
@@ -142,7 +149,7 @@ test("with every module done the exam card opens, on the Path page and on Today"
   await page.waitForURL(/\/en\/app$/);
   await finishLessons(
     email,
-    pathSteps("P1_P2").map((step) => step.id),
+    pathSteps(fake, "P1_P2").map((step) => step.id),
   );
 
   // Today: the path is finished, the exam card is open and the whole path is a link away.
@@ -157,7 +164,7 @@ test("with every module done the exam card opens, on the Path page and on Today"
 
   // D1: every module done, the exam open. The lessons were finished without graded answers, so no objective is backed
   // by server-verified results yet (PRD Decisions 6).
-  await expect(page.locator("[data-testid=path-module][data-status=done]")).toHaveCount(3);
+  await expect(page.locator("[data-testid=path-module][data-status=done]")).toHaveCount(p1.length);
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "ready");
   await expect(page.getByTestId("path-exam-detail")).toHaveText(say(lang, "Path.examReady"));
   await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^0\/\d+ objectives verified$/);

@@ -1,6 +1,6 @@
 import type { LearningPath } from "@pylab/contracts";
-import { getLesson } from "@pylab/curriculum";
-import { lessonPages, type PathStep, pathMap, type StepPlace } from "@pylab/paths";
+import type { Curriculum } from "@pylab/curriculum";
+import { lessonPages, type PathCurriculum, type PathStep, pathMap, type StepPlace } from "@pylab/paths";
 import { POLICY } from "./config.ts";
 
 export { POLICY } from "./config.ts";
@@ -44,9 +44,9 @@ export function lessonStepCount(step: PathStep): number {
  * Rule 1, the next lesson: linear, the first step of the path not finished. An unfinished lesson is resumed where
  * it was left, never restarted.
  */
-export function nextStep(path: LearningPath, lessons: readonly LessonRecord[]): NextStep {
+export function nextStep(curriculum: PathCurriculum, path: LearningPath, lessons: readonly LessonRecord[]): NextStep {
   const completed = new Set(lessons.filter((lesson) => lesson.completedAt).map((lesson) => lesson.lessonId));
-  const map = pathMap(path, completed);
+  const map = pathMap(curriculum, path, completed);
   if (map.total === 0) return { kind: "empty", path };
   if (!map.current) return { kind: "exam", path };
   const place = map.current;
@@ -72,9 +72,9 @@ export interface ExamReadiness {
   readonly ready: boolean;
 }
 
-function modulesOf(path: LearningPath, lessons: readonly LessonRecord[]) {
+function modulesOf(curriculum: PathCurriculum, path: LearningPath, lessons: readonly LessonRecord[]) {
   const completed = new Set(lessons.filter((lesson) => lesson.completedAt).map((lesson) => lesson.lessonId));
-  const map = pathMap(path, completed);
+  const map = pathMap(curriculum, path, completed);
   const done = map.modules.filter((entry) => entry.status === "done").length;
   return { map, done, ready: map.modules.length > 0 && done === map.modules.length };
 }
@@ -86,11 +86,12 @@ function modulesOf(path: LearningPath, lessons: readonly LessonRecord[]) {
  * shown finishes the lesson but backs no objective. A path with no lessons yet is never ready.
  */
 export function examReadiness(
+  curriculum: PathCurriculum,
   path: LearningPath,
   lessons: readonly LessonRecord[],
   verified: ReadonlySet<string>,
 ): ExamReadiness {
-  const { map, done, ready } = modulesOf(path, lessons);
+  const { map, done, ready } = modulesOf(curriculum, path, lessons);
   const objectives = new Set(map.modules.flatMap(({ steps }) => steps.flatMap(({ step }) => step.objectives)));
   return {
     objectives: { covered: [...objectives].filter((id) => verified.has(id)).length, total: objectives.size },
@@ -100,8 +101,8 @@ export function examReadiness(
 }
 
 /** Rule 4 as a yes or no: the exam is open once every module of the band is finished. */
-export function examReady(path: LearningPath, lessons: readonly LessonRecord[]): boolean {
-  return modulesOf(path, lessons).ready;
+export function examReady(curriculum: PathCurriculum, path: LearningPath, lessons: readonly LessonRecord[]): boolean {
+  return modulesOf(curriculum, path, lessons).ready;
 }
 
 // ── Rule 2: the review mix ──────────────────────────────────────────────────────────────────────────────────────
@@ -127,9 +128,14 @@ const DAY_MS = 86_400_000;
  * so a backlog (lessons finished before the review existed, a week away) never holds every visit to the lesson back.
  * The rest stay due for the next day. Empty on the first day (no lesson finished, no card).
  */
-export function reviewMix(cards: readonly ScheduledCard[], now: Date, reviewedToday = 0): ReviewCard[] {
+export function reviewMix(
+  curriculum: Pick<Curriculum, "getLesson">,
+  cards: readonly ScheduledCard[],
+  now: Date,
+  reviewedToday = 0,
+): ReviewCard[] {
   return cards
-    .filter((card) => card.dueAt.getTime() <= now.getTime() && getLesson(card.lessonId))
+    .filter((card) => card.dueAt.getTime() <= now.getTime() && curriculum.getLesson(card.lessonId))
     .map((card) => ({
       lessonId: card.lessonId,
       overdueDays: Math.floor((now.getTime() - card.dueAt.getTime()) / DAY_MS),
@@ -145,11 +151,12 @@ export function reviewMix(cards: readonly ScheduledCard[], now: Date, reviewedTo
  * day with a card due after now, and how many cards are due that day. Null when there is no card to come.
  */
 export function upcomingReview(
+  curriculum: Pick<Curriculum, "getLesson">,
   cards: readonly ScheduledCard[],
   now: Date,
   timeZone: string,
 ): { readonly day: Day; readonly cards: number } | null {
-  const later = cards.filter((card) => card.dueAt.getTime() > now.getTime() && getLesson(card.lessonId));
+  const later = cards.filter((card) => card.dueAt.getTime() > now.getTime() && curriculum.getLesson(card.lessonId));
   if (later.length === 0) return null;
   const day = later.map((card) => dayOf(card.dueAt, timeZone)).sort()[0] as Day;
   return { day, cards: later.filter((card) => dayOf(card.dueAt, timeZone) === day).length };

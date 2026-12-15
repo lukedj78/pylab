@@ -241,6 +241,51 @@ describe("contentRepository", () => {
     await refusedWith(contentRepository.saveDraft(db, item(1, "Sneaky.")), /publish a new version/);
   });
 
+  it("imports a whole release in one transaction: a bad draft leaves nothing behind", async () => {
+    const { pg, db } = await testDatabase();
+    await pg.exec("reset role");
+    const release = await contentRepository.importRelease(db, {
+      drafts: [item(1), objective],
+      publishedBy: "import",
+      note: "first",
+    });
+    expect(release).toBe(1);
+    const { rows: keys } = await pg.query("select entry_id from content_keys");
+    expect(keys).toEqual([{ entry_id: "ex-p1-01" }]);
+    // The second release repeats an id and version that already exist: the whole of it is refused, the first stays.
+    await expect(
+      contentRepository.importRelease(db, {
+        drafts: [{ ...objective, id: "P1.BAS.2", public: { id: "P1.BAS.2" } }, item(1)],
+        publishedBy: "import",
+      }),
+    ).rejects.toThrow();
+    expect(await contentRepository.latestRelease(db)).toBe(1);
+    const { rows } = await pg.query("select id from content_entries order by id");
+    expect(rows).toEqual([{ id: "P1.BAS.1" }, { id: "ex-p1-01" }]);
+  });
+
+  it("reads exact versions with their secret, retired ones included", async () => {
+    const { pg, db } = await published();
+    await contentRepository.saveDraft(db, item(2, "Print hello twice."));
+    await contentRepository.publish(db, { entries: [{ id: "ex-p1-01", version: 2 }], publishedBy: "luca" });
+    const rows = await contentRepository.readVersions(db, [
+      { id: "ex-p1-01", version: 1 },
+      { id: "ex-p1-01", version: 2 },
+      { id: "ex-p1-01", version: 9 },
+      { id: "P1.BAS.1", version: 1 },
+    ]);
+    expect(rows.map((row) => `${row.id}@${row.version}`).sort()).toEqual(["P1.BAS.1@1", "ex-p1-01@1", "ex-p1-01@2"]);
+    expect(rows.find((row) => row.id === "ex-p1-01" && row.version === 1)?.secret).toMatchObject({
+      solution: 'print("hello")',
+    });
+    expect(rows.find((row) => row.id === "P1.BAS.1")?.secret ?? null).toBeNull();
+    expect(await contentRepository.readVersions(db, [])).toEqual([]);
+    // The server reads it as the application role through the keys door; a plain query of that role still cannot.
+    await pg.exec("set role app_rls");
+    expect(await contentRepository.readVersions(db, [{ id: "ex-p1-01", version: 1 }])).toHaveLength(1);
+    await expect(pg.query("select * from content_keys")).rejects.toThrow();
+  });
+
   it("lets exam answers and code submissions store the item version", async () => {
     const { pg } = await testDatabase();
     const { rows } = await pg.query<{ table_name: string; column_name: string }>(

@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { getItem, MODULES } from "@pylab/curriculum";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { freshEmail, say, signUpWithInvite, typeCode } from "./invitee";
 
 /**
@@ -12,7 +12,7 @@ import { freshEmail, say, signUpWithInvite, typeCode } from "./invitee";
  * it earned; Today shows the level trail and the Milestones card, and the milestones page (G3) lists all twelve.
  * Axe finds no violation on any of them, in the light and the dark scheme.
  */
-const first = MODULES.find(() => true) as (typeof MODULES)[number];
+const first = fake.modules.find(() => true) as (typeof fake.modules)[number];
 
 /** The lessons of the first module, finished straight in the database: the test is about the last step. */
 async function finishLessons(email: string) {
@@ -54,7 +54,7 @@ test("the mini-project closes the module: G4, then Today and the milestones page
   await expect(page.getByTestId("continue-lesson")).toBeVisible();
   await finishLessons(email);
 
-  const project = getItem(first.project.item);
+  const project = fake.getItem(first.project.item);
   if (!project || !("solution" in project)) throw new Error("the project item has no solution");
   await page.goto(`/en/app/lesson/${first.project.id}`);
   await page.getByTestId("next-step").click();
@@ -68,7 +68,7 @@ test("the mini-project closes the module: G4, then Today and the milestones page
   await expect(page.getByTestId("module-done-title")).toContainText(first.title.en);
   await expect(page.getByTestId("module-can-do").getByRole("listitem")).not.toHaveCount(0);
   await expect(page.getByTestId("module-milestone")).toContainText(say("en", "Milestones.names.first-module"));
-  const next = MODULES[1];
+  const next = fake.modules[1];
   if (next) {
     await expect(page.getByTestId("start-next-module")).toContainText(next.title.en);
     await expect(page.getByTestId("start-next-module")).toHaveAttribute("href", /\/en\/app\/lesson\/p1-m2-l1$/);

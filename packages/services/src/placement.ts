@@ -7,7 +7,7 @@ import {
   placementResult,
 } from "@pylab/assessment";
 import { type Band, bandOf, bandSchema, type LearningPath, type Skill } from "@pylab/contracts";
-import { getPlacementItem, ITEM_KIND_SKILL, type Item, PLACEMENT_ITEMS } from "@pylab/curriculum";
+import { type Curriculum, ITEM_KIND_SKILL, type Item } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   getDb,
@@ -19,6 +19,7 @@ import {
 import { nearestPathWithContent, pathForBand, pathHasContent } from "@pylab/paths";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import {
   type CheckOptions,
@@ -39,12 +40,22 @@ import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
  */
 
 /** The bank as the engine sees it: id, skill, band, and the options of a closed item. */
-const BANK: readonly AssessmentItem[] = PLACEMENT_ITEMS.map((item) => ({
-  id: item.id,
-  skill: ITEM_KIND_SKILL[item.kind],
-  band: item.band,
-  ...(item.kind === "multiple_choice" || item.kind === "predict_output" ? { options: item.options.length } : {}),
-}));
+const banks = new WeakMap<Curriculum, readonly AssessmentItem[]>();
+
+/** The placement bank of a release, as the engine reads it. Exported for the tests. */
+export function placementBank(curriculum: Curriculum): readonly AssessmentItem[] {
+  let bank = banks.get(curriculum);
+  if (!bank) {
+    bank = curriculum.placementItems.map((item) => ({
+      id: item.id,
+      skill: ITEM_KIND_SKILL[item.kind],
+      band: item.band,
+      ...(item.kind === "multiple_choice" || item.kind === "predict_output" ? { options: item.options.length } : {}),
+    }));
+    banks.set(curriculum, bank);
+  }
+  return bank;
+}
 
 const BANDS = bandSchema.options;
 
@@ -90,12 +101,15 @@ async function stateOf(learner: Learner, attempt: PlacementAttemptRow, options: 
     itemId: row.itemId,
     correct: row.correct,
   }));
-  const progress = placementProgress(BANK, attempt.id, responses, { memory: memoryOf(attempt) });
+  const curriculum = await loadCurriculum({ ...options, db });
+  const progress = placementProgress(placementBank(curriculum), attempt.id, responses, {
+    memory: memoryOf(attempt),
+  });
   return { rows, responses, progress };
 }
 
-function itemOrThrow(id: string): Item {
-  const item = getPlacementItem(id);
+function itemOrThrow(curriculum: Curriculum, id: string): Item {
+  const item = curriculum.getPlacementItem(id);
   if (!item) throw new Error(`placement item ${id} is missing`);
   return item;
 }
@@ -113,7 +127,8 @@ async function finishAttempt(
   const db = options.db ?? getDb();
   const finished = await placementRepository.finish(db, learner.userId, attempt.id);
   if (!finished) return;
-  const result = placementResult(BANK, responses, { memory: memoryOf(attempt) });
+  const curriculum = await loadCurriculum({ ...options, db });
+  const result = placementResult(placementBank(curriculum), responses, { memory: memoryOf(attempt) });
   const profile = await profileRepository.get(db, learner.userId);
   await profileRepository.upsert(db, learner.userId, {
     overallBand: placementBand(result.overall.band, profile?.earnedBand),
@@ -169,13 +184,14 @@ export async function startPlacement(learner: Learner, options: PlacementOptions
 export async function getPlacementView(learner: Learner, options: PlacementOptions = {}): Promise<PlacementView> {
   const open = await openAttempt(learner, options);
   if (!open) return { kind: "none" };
+  const curriculum = await loadCurriculum(options);
   const stage = open.state.progress.stage;
   if (stage.kind === "done") return { kind: "done", attemptId: open.attempt.id };
   const { progress } = open.state;
   return {
     kind: "item",
     attemptId: open.attempt.id,
-    item: clientItem(itemOrThrow(stage.item.id)),
+    item: clientItem(itemOrThrow(curriculum, stage.item.id)),
     skill: stage.skill,
     number: progress.answered + 1,
     total: progress.total,
@@ -199,12 +215,13 @@ export async function answerPlacement(
   options: CheckOptions & { locale?: string } = {},
 ): Promise<{ done: boolean }> {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const attempt = await placementRepository.get(db, learner.userId, answer.attemptId);
   if (!attempt || attempt.finishedAt) throw new PracticeError("not_found", "no open placement attempt");
   const { rows, responses, progress } = await stateOf(learner, attempt, { ...options, db });
   const stage = progress.stage;
   if (stage.kind === "done" || stage.item.id !== answer.itemId) throw new PracticeError("conflict", "stale answer");
-  const item = itemOrThrow(stage.item.id);
+  const item = itemOrThrow(curriculum, stage.item.id);
 
   let correct: boolean;
   let choice: number | null = null;
@@ -242,6 +259,7 @@ export async function answerPlacement(
       durationMs: result.durationMs,
       errorKind: result.status === "ok" ? null : (result.error?.type ?? statusError(result.status)),
       missing: result.missing,
+      itemVersion: curriculum.versionOf(item.id) ?? null,
     });
     await trackProductEvent("exercise_submitted", learner.userId, {
       itemId: item.id,
@@ -266,9 +284,14 @@ export async function answerPlacement(
     if (error instanceof PlacementConflictError) throw new PracticeError("conflict", "stale answer");
     throw error;
   }
-  const after = placementProgress(BANK, attempt.id, [...responses, { skill: stage.skill, itemId: item.id, correct }], {
-    memory: memoryOf(attempt),
-  });
+  const after = placementProgress(
+    placementBank(curriculum),
+    attempt.id,
+    [...responses, { skill: stage.skill, itemId: item.id, correct }],
+    {
+      memory: memoryOf(attempt),
+    },
+  );
   const done = after.stage.kind === "done";
   if (done) {
     await finishAttempt(learner, attempt, [...responses, { skill: stage.skill, itemId: item.id, correct }], {
@@ -289,7 +312,9 @@ export async function placementEstimate(
   const attempt = await placementRepository.get(db, learner.userId, attemptId);
   if (!attempt) throw new PracticeError("not_found", "no placement attempt");
   const { responses } = await stateOf(learner, attempt, { ...options, db });
-  return placementResult(BANK, responses, { memory: memoryOf(attempt) });
+  return placementResult(placementBank(await loadCurriculum({ ...options, db })), responses, {
+    memory: memoryOf(attempt),
+  });
 }
 
 /** B4: the last finished test, as the result page shows it: always an estimate. */
@@ -340,8 +365,9 @@ export async function getPlacementOutcome(
       overallBand: placementBand(result.overall.band, profile?.earnedBand),
     });
   }
+  const curriculum = await loadCurriculum({ ...options, db });
   const path = pathForBand(placementBand(result.overall.band, profile?.earnedBand));
-  const ready = pathHasContent(path);
+  const ready = pathHasContent(curriculum, path);
   return {
     attemptId: latest.id,
     overall: result.overall,
@@ -349,7 +375,7 @@ export async function getPlacementOutcome(
     weakest: result.weakest,
     path,
     pathReady: ready,
-    startPath: ready ? path : nearestPathWithContent(path),
+    startPath: ready ? path : nearestPathWithContent(curriculum, path),
     currentPath: profile?.currentPath ?? null,
     earnedBand: profile?.earnedBand ?? null,
     retakeOpen: Boolean(open && !open.finished),
@@ -374,6 +400,3 @@ export async function startPlacementPath(
   const path = outcome.startPath;
   return (await profileRepository.upsert(db, learner.userId, { currentPath: path })).currentPath ?? path;
 }
-
-/** For tests: the bank the engine runs on. */
-export const PLACEMENT_BANK = BANK;

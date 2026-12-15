@@ -135,7 +135,7 @@ export function buildContent(release: number, rows: readonly ContentRow[]): Curr
     }
   }
   for (const form of examForms) {
-    for (const id of Object.values(form.items).flat()) {
+    for (const id of [...Object.values(form.items).flat(), ...(form.project ? [form.project] : [])]) {
       if (!examItemIds.has(id)) problems.push(`${examFormId(form)}: no exam item ${id}`);
     }
   }

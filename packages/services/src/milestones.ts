@@ -1,5 +1,5 @@
 import { pathBands } from "@pylab/contracts";
-import { getItem } from "@pylab/curriculum";
+import type { Curriculum } from "@pylab/curriculum";
 import {
   type Db,
   getDb,
@@ -28,6 +28,7 @@ import {
   type WeekSummary,
   weekHistory,
 } from "@pylab/progress-policy";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
 
@@ -49,6 +50,7 @@ function practiceDaysOf(rows: readonly LessonRow[], outcomes: readonly ItemOutco
 
 /** The facts the rules read, from the stored history. Exported for the tests. */
 export function milestoneFacts(
+  curriculum: Curriculum,
   rows: readonly LessonRow[],
   outcomes: readonly ItemOutcome[],
   today: string,
@@ -60,7 +62,7 @@ export function milestoneFacts(
   const completed = new Set(rows.filter((row) => row.completedAt).map((row) => row.lessonId));
   // "First program" and "Error corrected" are about code: a right closed answer, or a closed item answered again, does not count.
   const codeOutcomes = outcomes.filter((outcome) => {
-    const kind = getItem(outcome.itemId)?.kind;
+    const kind = curriculum.getItem(outcome.itemId)?.kind;
     return kind !== undefined && kind !== "multiple_choice" && kind !== "predict_output";
   });
   const byItem = new Map<string, ItemOutcome[]>();
@@ -75,8 +77,8 @@ export function milestoneFacts(
   }
   let bestFirstTry = 0;
   for (const row of rows) {
-    const path = pathOfStep(row.lessonId);
-    const step = path ? placeOf(path, row.lessonId)?.step : undefined;
+    const path = pathOfStep(curriculum, row.lessonId);
+    const step = path ? placeOf(curriculum, path, row.lessonId)?.step : undefined;
     if (!step || isProject(step)) continue;
     const exercises = lessonPages(step).flatMap((page) =>
       page.kind === "item" && page.phase === "practice" ? [page.itemId] : [],
@@ -87,7 +89,7 @@ export function milestoneFacts(
     (row) =>
       row.completedAt && row.solutionShown.length === 0 && Object.values(row.hints).every((count) => count === 0),
   ).length;
-  const modulesCompleted = PATHS.flatMap((path) => pathModules(path)).filter((module) =>
+  const modulesCompleted = PATHS.flatMap((path) => pathModules(curriculum, path)).filter((module) =>
     moduleSteps(module).every((step) => completed.has(step.id)),
   ).length;
   const practiceDays = practiceDaysOf(rows, outcomes, timeZone);
@@ -124,7 +126,14 @@ const levelBandOf = (profile: ProfileRow | null | undefined) =>
 /** Every milestone but the level one: once all are stored, only a new band can earn anything. */
 const FIXED_KEYS = MILESTONE_IDS.filter((id) => id !== "level");
 
-async function load(db: Db, learner: Learner, now: Date, timeZone: string, profile: ProfileRow | null | undefined) {
+async function load(
+  curriculum: Curriculum,
+  db: Db,
+  learner: Learner,
+  now: Date,
+  timeZone: string,
+  profile: ProfileRow | null | undefined,
+) {
   const [rows, outcomes, reviews] = await Promise.all([
     lessonProgressRepository.list(db, learner.userId),
     practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
@@ -134,6 +143,7 @@ async function load(db: Db, learner: Learner, now: Date, timeZone: string, profi
   // Review cards remembered in a row, back from the latest answer ("Memoria in forma").
   const remembered = reviews.findIndex((correct) => !correct);
   const facts = milestoneFacts(
+    curriculum,
     rows,
     outcomes,
     today,
@@ -156,6 +166,7 @@ export async function earnMilestones(learner: Learner, options: PracticeOptions 
   try {
     const db = options.db ?? getDb();
     const now = options.now ?? new Date();
+    const curriculum = await loadCurriculum({ ...options, db });
     const [profile, stored] = await Promise.all([
       profileRepository.get(db, learner.userId),
       milestoneRepository.list(db, learner.userId),
@@ -163,7 +174,7 @@ export async function earnMilestones(learner: Learner, options: PracticeOptions 
     const keys = new Set(stored.map((row) => row.key));
     // A learner who has every milestone costs this one small read, not the whole history.
     if (FIXED_KEYS.every((id) => keys.has(id)) && keys.has(levelKey(levelBandOf(profile)))) return [];
-    const { statuses } = await load(db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
+    const { statuses } = await load(curriculum, db, learner, now, options.timeZone ?? DEFAULT_TIME_ZONE, profile);
     return await milestoneRepository.record(db, learner.userId, newlyEarned(statuses, keys), now);
   } catch (error) {
     console.warn("[milestones] could not evaluate", error instanceof Error ? error.message : error);
@@ -171,12 +182,12 @@ export async function earnMilestones(learner: Learner, options: PracticeOptions 
   }
 }
 
-async function milestoneViews(db: Db, learner: Learner, now: Date, timeZone: string) {
+async function milestoneViews(curriculum: Curriculum, db: Db, learner: Learner, now: Date, timeZone: string) {
   const [profile, stored] = await Promise.all([
     profileRepository.get(db, learner.userId),
     milestoneRepository.list(db, learner.userId),
   ]);
-  const { statuses, days, today } = await load(db, learner, now, timeZone, profile);
+  const { statuses, days, today } = await load(curriculum, db, learner, now, timeZone, profile);
   const fresh = newlyEarned(statuses, new Set(stored.map((row) => row.key)));
   // Catching up is a bonus: a failed write must not break the page that only reads.
   await milestoneRepository.record(db, learner.userId, fresh, now).catch((error: unknown) => {
@@ -202,8 +213,10 @@ async function milestoneViews(db: Db, learner: Learner, now: Date, timeZone: str
 
 /** Every milestone with its state, for the milestones page and Today. Catches up on any milestone earned meanwhile. */
 export async function getMilestones(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneView[]> {
+  const db = options.db ?? getDb();
   const { views } = await milestoneViews(
-    options.db ?? getDb(),
+    await loadCurriculum({ ...options, db }),
+    db,
     learner,
     options.now ?? new Date(),
     options.timeZone ?? DEFAULT_TIME_ZONE,
@@ -221,8 +234,10 @@ export interface MilestoneBoard {
 }
 
 export async function getMilestoneBoard(learner: Learner, options: PracticeOptions = {}): Promise<MilestoneBoard> {
+  const db = options.db ?? getDb();
   const { views, days, today } = await milestoneViews(
-    options.db ?? getDb(),
+    await loadCurriculum({ ...options, db }),
+    db,
     learner,
     options.now ?? new Date(),
     options.timeZone ?? DEFAULT_TIME_ZONE,

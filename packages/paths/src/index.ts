@@ -1,5 +1,5 @@
 import { type Band, type LearningPath, learningPathSchema, pathBands } from "@pylab/contracts";
-import { type Lesson, MODULES, type Module, type ModuleProject } from "@pylab/curriculum";
+import type { Curriculum, Lesson, Module, ModuleProject } from "@pylab/curriculum";
 
 /**
  * @pylab/paths — the learning paths (PRD §Solution overview, 4): P1→P2, P2→P3, P3→P4, P4→P5, each one band step,
@@ -10,6 +10,9 @@ import { type Lesson, MODULES, type Module, type ModuleProject } from "@pylab/cu
  */
 
 export const PATHS: readonly LearningPath[] = learningPathSchema.options;
+
+/** What the paths read from the curriculum: its modules, as published (the database holds the content). */
+export type PathCurriculum = Pick<Curriculum, "modules">;
 
 /** A lesson or a module's mini-project: one step of the path. */
 export type PathStep = Lesson | ModuleProject;
@@ -22,9 +25,9 @@ export function pathForBand(band: Band): LearningPath {
 }
 
 /** The modules a path is made of: those of its starting band, in curriculum order. */
-export function pathModules(path: LearningPath): readonly Module[] {
+export function pathModules(curriculum: PathCurriculum, path: LearningPath): readonly Module[] {
   const { from } = pathBands(path);
-  return MODULES.filter((module) => module.band === from);
+  return curriculum.modules.filter((module) => module.band === from);
 }
 
 /** A module's steps in order: its lessons, then its mini-project. */
@@ -33,23 +36,23 @@ export function moduleSteps(module: Module): readonly PathStep[] {
 }
 
 /** Every step of the path in order. */
-export function pathSteps(path: LearningPath): readonly PathStep[] {
-  return pathModules(path).flatMap(moduleSteps);
+export function pathSteps(curriculum: PathCurriculum, path: LearningPath): readonly PathStep[] {
+  return pathModules(curriculum, path).flatMap(moduleSteps);
 }
 
 /** Whether the path has any content yet (P1, P2 and P3 are written; later bands arrive lot by lot). */
-export function pathHasContent(path: LearningPath): boolean {
-  return pathModules(path).length > 0;
+export function pathHasContent(curriculum: PathCurriculum, path: LearningPath): boolean {
+  return pathModules(curriculum, path).length > 0;
 }
 
 /**
  * Where a learner starts when the path their level points to has no lessons yet: the nearest earlier path that has
  * some (a P4 or P5 estimate starts on P3→P4), and P1→P2 when none has.
  */
-export function nearestPathWithContent(path: LearningPath): LearningPath {
+export function nearestPathWithContent(curriculum: PathCurriculum, path: LearningPath): LearningPath {
   for (let index = PATHS.indexOf(path); index >= 0; index--) {
     const candidate = PATHS[index];
-    if (candidate && pathHasContent(candidate)) return candidate;
+    if (candidate && pathHasContent(curriculum, candidate)) return candidate;
   }
   return "P1_P2";
 }
@@ -70,8 +73,8 @@ export interface StepPlace {
 }
 
 /** The place of a step on a path, or null when the step is not on it. */
-export function placeOf(path: LearningPath, stepId: string): StepPlace | null {
-  const modules = pathModules(path);
+export function placeOf(curriculum: PathCurriculum, path: LearningPath, stepId: string): StepPlace | null {
+  const modules = pathModules(curriculum, path);
   for (const [moduleIndex, module] of modules.entries()) {
     const steps = moduleSteps(module);
     const index = steps.findIndex((step) => step.id === stepId);
@@ -83,8 +86,8 @@ export function placeOf(path: LearningPath, stepId: string): StepPlace | null {
 }
 
 /** The path a step belongs to, from the module's band. */
-export function pathOfStep(stepId: string): LearningPath | null {
-  for (const path of PATHS) if (placeOf(path, stepId)) return path;
+export function pathOfStep(curriculum: PathCurriculum, stepId: string): LearningPath | null {
+  for (const path of PATHS) if (placeOf(curriculum, path, stepId)) return path;
   return null;
 }
 
@@ -111,11 +114,11 @@ export interface PathMap {
  * The path as Today (C1) and the Path page (D1) draw it: every module and step with its status. Linear: the first
  * step not done is current, everything after it upcoming, even if a later lesson was opened by going back and forth.
  */
-export function pathMap(path: LearningPath, completed: ReadonlySet<string>): PathMap {
+export function pathMap(curriculum: PathCurriculum, path: LearningPath, completed: ReadonlySet<string>): PathMap {
   let current: StepPlace | null = null;
   let done = 0;
   let total = 0;
-  const modules = pathModules(path).map((module, moduleIndex): ModuleMap => {
+  const modules = pathModules(curriculum, path).map((module, moduleIndex): ModuleMap => {
     const steps = moduleSteps(module).map((step, index) => {
       total += 1;
       if (completed.has(step.id)) {

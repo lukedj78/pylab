@@ -1,5 +1,5 @@
-import { examForm } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { answerClosed, axe, finishPath, handIn, own, userIdOf } from "./exam-steps";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
@@ -35,7 +35,7 @@ test("a learner at the end of the path takes the level exam and is promoted", as
     userId,
     "select version from exam_attempts where user_id = $1 and finished_at is null",
   );
-  const form = examForm("P1", attempt?.version ?? 0);
+  const form = fake.examForm("P1", attempt?.version ?? 0);
   if (!form) throw new Error("no form");
   const closed = [...form.items.read_code, ...form.items.concepts];
 

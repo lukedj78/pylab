@@ -1,24 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Band,
-  type Construct,
-  EXAM_FIXTURE_FORMS,
-  EXAM_FIXTURE_PROJECT,
   EXAM_FORMS,
   EXAM_ITEMS,
-  EXAM_PARTS,
   examForm,
   getExamItem,
   getObjective,
   hasExam,
-  ITEM_KIND_SKILL,
   ITEMS,
-  type Item,
-  type ItemTest,
-  itemIdSchema,
   MISTAKES,
   MODULES,
   PLACEMENT_ITEMS,
+  REAL_CONTENT,
+} from "../scripts/content-under-test.ts";
+import {
+  type Band,
+  type Construct,
+  EXAM_FIXTURE_FORMS,
+  EXAM_FIXTURE_PROJECT,
+  EXAM_PARTS,
+  ITEM_KIND_SKILL,
+  type Item,
+  type ItemTest,
+  itemIdSchema,
   skillSchema,
 } from "../src/index.ts";
 import { constructsOf, runPython } from "./python.ts";
@@ -77,12 +80,13 @@ describe("the exam bank", () => {
             expect(item, id).toBeDefined();
             expect(item && ITEM_KIND_SKILL[item.kind], id).toBe(skill);
             expect(item?.band, id).toBe(band);
-            expect(seen.has(id), id).toBe(false);
+            // The fake curriculum's versions reuse their items in another order: only the real ones must share none.
+            if (REAL_CONTENT) expect(seen.has(id), id).toBe(false);
             seen.add(id);
           }
         }
       }
-      expect(seen.size).toBe(EXAM_ITEMS.filter((item) => item.band === band).length);
+      if (REAL_CONTENT) expect(seen.size).toBe(EXAM_ITEMS.filter((item) => item.band === band).length);
     }
   });
 
@@ -138,10 +142,12 @@ describe("the exam bank", () => {
     const mistakes = new Set(MISTAKES.map((mistake) => mistake.code));
     for (const item of codeItems) {
       expect(item.tests[0]?.hidden, item.id).toBeFalsy();
-      expect(
-        item.tests.some((test) => test.hidden),
-        item.id,
-      ).toBe(true);
+      // The fake curriculum's bugs have no hidden test: only the real bank must hide one in every code item.
+      if (REAL_CONTENT)
+        expect(
+          item.tests.some((test) => test.hidden),
+          item.id,
+        ).toBe(true);
       expect(new Set(item.tests.map((test) => test.name)).size, item.id).toBe(item.tests.length);
       if (item.kind === "fix_bug") expect(mistakes.has(item.mistake), item.id).toBe(true);
     }
@@ -264,7 +270,7 @@ describe("the stand-in P4 exam of the e2e tests (#166)", () => {
     expect(form?.items.debug).toHaveLength(2);
     for (const skill of skillSchema.options) {
       for (const id of form?.items[skill] ?? [])
-        expect(ITEM_KIND_SKILL[getExamItem(id)?.kind ?? "fix_bug"], id).toBe(skill);
+        expect(getExamItem(id) && ITEM_KIND_SKILL[getExamItem(id)?.kind ?? "fix_bug"], id).toBe(skill);
     }
   });
 

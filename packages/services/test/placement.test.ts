@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getPlacementItem } from "@pylab/curriculum";
 import { type Db, placementRepository, profileRepository, schema } from "@pylab/db";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
@@ -21,6 +20,7 @@ import {
   startPlacement,
   startPlacementPath,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -31,6 +31,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -50,7 +51,7 @@ afterEach(() => {
 
 /** The right answer to an item, as the learner would give it. */
 function rightAnswer(attemptId: string, itemId: string): PlacementAnswer {
-  const item = getPlacementItem(itemId);
+  const item = fake.getPlacementItem(itemId);
   if (!item) throw new Error(itemId);
   if ("answer" in item) return { attemptId, itemId, kind: "choice", choice: item.answer };
   return { attemptId, itemId, kind: "code", code: item.solution };
@@ -206,7 +207,7 @@ describe("the placement test", () => {
     expect(await getPlacementOutcome(anna, { db })).toMatchObject({ attemptId, retakeOpen: true });
   }, 120_000);
 
-  it("points a strong result to the P5 path, which has lessons, and starts it", async () => {
+  it("points a strong result to its path, and starts the nearest path with lessons while that path has none yet", async () => {
     const db = await database();
     const { attemptId } = await startPlacement(anna, { db });
     for (;;) {
@@ -215,10 +216,10 @@ describe("the placement test", () => {
       if ((await answerPlacement(anna, rightAnswer(attemptId, view.item.id), options(db))).done) break;
     }
     const outcome = await getPlacementOutcome(anna, { db });
-    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P5_TOP", pathReady: true, startPath: "P5_TOP" });
+    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P5_TOP", pathReady: false, startPath: "P3_P4" });
     expect((await getProfile(anna, { db }))?.overallBand).toBe("P5");
-    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P5_TOP");
-    expect((await getProfile(anna, { db }))?.currentPath).toBe("P5_TOP");
+    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P3_P4");
+    expect((await getProfile(anna, { db }))?.currentPath).toBe("P3_P4");
   }, 120_000);
 
   it("a retake never lowers the level earned by exam, and keeps every estimate (US-6)", async () => {

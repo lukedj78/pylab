@@ -1,5 +1,6 @@
 import type { AiRecording, LearningPath } from "@pylab/contracts";
-import { getItem, type Item, type Localized, type RunnableExample, visibleTests } from "@pylab/curriculum";
+import type { Curriculum, Item, Localized, RunnableExample } from "@pylab/curriculum";
+import { visibleTests } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type Db,
@@ -26,6 +27,7 @@ import {
 import type { PublicRunResult, RunResult, SandboxRunner } from "@pylab/sandbox";
 import { toPublicResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
+import { type ContentOptions, loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
 import { loadReviewCards, todaysReview } from "./review-cards.ts";
@@ -38,7 +40,7 @@ import { consumeDailyQuota, DailyLimitError, type QuotaOptions } from "./usage-l
  * answer key, a reference solution or a hidden test (PRD §Sandbox: hidden tests never reach the browser).
  */
 
-export type PracticeOptions = { db?: Db; now?: Date; timeZone?: string };
+export type PracticeOptions = ContentOptions & { now?: Date; timeZone?: string };
 
 /** Italian learners first: days and weeks are counted in Rome's time until a profile setting exists. */
 export const DEFAULT_TIME_ZONE = "Europe/Rome";
@@ -86,6 +88,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
   const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
+  const curriculum = await loadCurriculum({ ...options, db });
   const [profile, rows, outcomes, last] = await Promise.all([
     profileRepository.get(db, learner.userId),
     lessonProgressRepository.list(db, learner.userId),
@@ -93,7 +96,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     practiceHistoryRepository.lastCompleted(db, learner.userId),
   ]);
   const records = recordsOf(rows);
-  const cards = await loadReviewCards(db, learner.userId, rows);
+  const cards = await loadReviewCards(curriculum, db, learner.userId, rows);
   const today = dayOf(now, timeZone);
   const practiceDays = new Set([
     ...outcomes.filter((outcome) => outcome.context === "practice").map((outcome) => dayOf(outcome.at, timeZone)),
@@ -102,7 +105,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
   const path = profile?.currentPath ?? null;
   let lastResult: TodayOverview["lastResult"] = null;
   if (last) {
-    const step = placeOf(pathOfStep(last.lessonId) ?? "P1_P2", last.lessonId)?.step;
+    const step = placeOf(curriculum, pathOfStep(curriculum, last.lessonId) ?? "P1_P2", last.lessonId)?.step;
     if (step) {
       const itemIds = lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
       const summary = itemsSummary(itemIds, outcomes, new Set(last.solutionShown));
@@ -118,11 +121,11 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
     path,
     band: profile?.overallBand ?? null,
     completed: records.filter((record) => record.completedAt).map((record) => record.lessonId),
-    next: path ? nextStep(path, records) : null,
+    next: path ? nextStep(curriculum, path, records) : null,
     week: weekProgress(practiceDays, today),
     weekHistory: weekHistory(practiceDays, today),
     streakWeeks: streakWeeks(practiceDays, today),
-    reviewCards: (await todaysReview(db, learner.userId, cards, now, timeZone)).length,
+    reviewCards: (await todaysReview(curriculum, db, learner.userId, cards, now, timeZone)).length,
     lastResult,
   };
 }
@@ -134,12 +137,13 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
  */
 export async function getExamEvidence(learner: Learner, options: PracticeOptions = {}): Promise<ObjectiveRecord[]> {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const [rows, outcomes] = await Promise.all([
     lessonProgressRepository.list(db, learner.userId),
     practiceHistoryRepository.outcomesSince(db, learner.userId, new Date(0)),
   ]);
   const solutionShown = new Set(rows.flatMap((row) => row.solutionShown));
-  return objectiveRecords(examAttempts(outcomes), solutionShown);
+  return objectiveRecords(curriculum, examAttempts(outcomes), solutionShown);
 }
 
 /** "Parto da P1" on the first-access state: the learner skips the placement test and starts the P1 → P2 path. */
@@ -264,21 +268,24 @@ export interface LessonView {
   };
 }
 
-function stepOf(lessonId: string): {
+function stepOf(
+  curriculum: Curriculum,
+  lessonId: string,
+): {
   step: PathStep;
   path: LearningPath;
   position: number;
   of: number;
   module: { id: string; title: Localized };
 } {
-  const path = pathOfStep(lessonId);
-  const place = path ? placeOf(path, lessonId) : null;
+  const path = pathOfStep(curriculum, lessonId);
+  const place = path ? placeOf(curriculum, path, lessonId) : null;
   if (!path || !place) throw new PracticeError("not_found", `no lesson ${lessonId}`);
   return { step: place.step, path, position: place.position, of: place.of, module: place.module };
 }
 
-function itemOrThrow(itemId: string): Item {
-  const item = getItem(itemId);
+function itemOrThrow(curriculum: Curriculum, itemId: string): Item {
+  const item = curriculum.getItem(itemId);
   if (!item) throw new PracticeError("not_found", `no item ${itemId}`);
   return item;
 }
@@ -295,7 +302,8 @@ export async function getLessonView(
   options: PracticeOptions = {},
 ): Promise<LessonView> {
   const db = options.db ?? getDb();
-  const { step, path, position, of, module } = stepOf(lessonId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  const { step, path, position, of, module } = stepOf(curriculum, lessonId);
   const pages = lessonPages(step);
   const itemIds = pages.flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
   const [row, resolved] = await Promise.all([
@@ -316,7 +324,12 @@ export async function getLessonView(
     pages: pages.map((page) =>
       page.kind === "concept"
         ? page
-        : { kind: "item", phase: page.phase, number: page.number, item: clientItem(itemOrThrow(page.itemId)) },
+        : {
+            kind: "item",
+            phase: page.phase,
+            number: page.number,
+            item: clientItem(itemOrThrow(curriculum, page.itemId)),
+          },
     ),
     progress: {
       step: Math.min(row?.step ?? 0, pages.length - 1),
@@ -328,8 +341,12 @@ export async function getLessonView(
   };
 }
 
-function itemIndexIn(lessonId: string, itemId: string): { pages: readonly LessonPage[]; index: number } {
-  const { step } = stepOf(lessonId);
+function itemIndexIn(
+  curriculum: Curriculum,
+  lessonId: string,
+  itemId: string,
+): { pages: readonly LessonPage[]; index: number } {
+  const { step } = stepOf(curriculum, lessonId);
   const pages = lessonPages(step);
   const index = pages.findIndex((page) => page.kind === "item" && page.itemId === itemId);
   if (index === -1) throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
@@ -348,7 +365,8 @@ export async function advanceLesson(
   options: PracticeOptions = {},
 ): Promise<{ step: number; completed: boolean; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
-  const { step } = stepOf(lessonId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  const { step } = stepOf(curriculum, lessonId);
   const pages = lessonPages(step);
   if (!Number.isInteger(toStep) || toStep < 0 || toStep > pages.length) {
     throw new PracticeError("bad_request", "no such step");
@@ -413,8 +431,9 @@ export async function answerClosedItem(
   options: PracticeOptions = {},
 ): Promise<{ correct: boolean; answer: number; rationale: Localized; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
-  itemIndexIn(input.lessonId, input.itemId);
-  const item = itemOrThrow(input.itemId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  const item = itemOrThrow(curriculum, input.itemId);
   if (item.kind !== "multiple_choice" && item.kind !== "predict_output") {
     throw new PracticeError("bad_request", "not a closed item");
   }
@@ -492,8 +511,9 @@ export async function checkPracticeCode(
   options: CheckOptions = {},
 ): Promise<CheckOutcome> {
   const db = options.db ?? getDb();
-  itemIndexIn(input.lessonId, input.itemId);
-  const item = codeItem(itemOrThrow(input.itemId));
+  const curriculum = await loadCurriculum({ ...options, db });
+  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  const item = codeItem(itemOrThrow(curriculum, input.itemId));
   if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
   const visible = visibleTests(item);
   const hidden = item.tests.length - visible.length;
@@ -528,6 +548,7 @@ export async function checkPracticeCode(
       durationMs: browser.durationMs ?? null,
       errorKind: browser.errorKind,
       missing: browserMissing,
+      itemVersion: curriculum.versionOf(item.id) ?? null,
     });
     const tests = results.map((result) => ({ ...result, hidden: false }));
     const passedCount = tests.filter((test) => test.passed).length;
@@ -561,6 +582,7 @@ export async function checkPracticeCode(
       durationMs: result.durationMs,
       errorKind,
       missing: result.missing,
+      itemVersion: curriculum.versionOf(item.id) ?? null,
     });
     // Hidden tests are named only as hidden, in order: their names can hint at their inputs.
     const tests = results.map((test) =>

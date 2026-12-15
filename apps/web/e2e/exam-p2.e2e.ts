@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
-import { examForm } from "@pylab/curriculum";
+import type { ExamForm } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { answerClosed, asLearner, axe, finishPath, handIn, own, userIdOf } from "./exam-steps";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
@@ -45,13 +46,13 @@ async function startFromToday(page: Page, userId: string) {
     "select band, version from exam_attempts where user_id = $1 and finished_at is null",
   );
   expect(attempt?.band).toBe("P2");
-  const form = examForm("P2", attempt?.version ?? 0);
+  const form = fake.examForm("P2", attempt?.version ?? 0);
   if (!form) throw new Error("no form");
   return form;
 }
 
 /** Answers every item of the form in order: right, or wrong everywhere (closed items off the key, code as it starts). */
-async function sit(page: Page, form: NonNullable<ReturnType<typeof examForm>>, right: boolean) {
+async function sit(page: Page, form: ExamForm, right: boolean) {
   await expect(page.getByTestId("exam-part")).toHaveText("Exam P2 · Part 1 of 3");
   for (const id of [...form.items.read_code, ...form.items.concepts]) await answerClosed(page, id, right);
   await expect(page.getByTestId("exam-part")).toHaveText("Exam P2 · Part 2 of 3");
@@ -86,7 +87,7 @@ test("a learner at the end of P2→P3 passes the P2 exam, becomes P3 and moves o
   // Today offers the P3 path's first lesson, not an exam.
   await page.goto("/en/app");
   await expect(page.getByTestId("header-band")).toHaveText("P3");
-  await expect(page.getByRole("heading", { name: "A list in one line" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: fake.getLesson("p3-m1-l1")?.title.en })).toBeVisible();
   await expect(page.getByTestId("today-exam")).toHaveCount(0);
 });
 

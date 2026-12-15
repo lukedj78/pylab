@@ -1,6 +1,7 @@
 import type { Band, LearningPath } from "@pylab/contracts";
 import { getDb, lessonProgressRepository, profileRepository } from "@pylab/db";
 import { PATHS, pathHasContent } from "@pylab/paths";
+import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { PracticeError, type PracticeOptions } from "./practice.ts";
 
@@ -33,8 +34,11 @@ export async function getPathOverview(learner: Learner, options: PracticeOptions
 }
 
 /** The paths D2 offers, in scale order, and whether each has its lessons written yet (only those can be chosen). */
-export function pathChoices(): readonly { readonly path: LearningPath; readonly ready: boolean }[] {
-  return PATHS.map((path) => ({ path, ready: pathHasContent(path) }));
+export async function pathChoices(
+  options: PracticeOptions = {},
+): Promise<readonly { readonly path: LearningPath; readonly ready: boolean }[]> {
+  const curriculum = await loadCurriculum(options);
+  return PATHS.map((path) => ({ path, ready: pathHasContent(curriculum, path) }));
 }
 
 /**
@@ -47,7 +51,8 @@ export async function changePath(
   options: PracticeOptions = {},
 ): Promise<LearningPath> {
   if (!PATHS.includes(path)) throw new PracticeError("bad_request", `no path ${path}`);
-  if (!pathHasContent(path)) throw new PracticeError("not_reachable", `path ${path} has no lessons yet`);
+  if (!pathHasContent(await loadCurriculum(options), path))
+    throw new PracticeError("not_reachable", `path ${path} has no lessons yet`);
   const db = options.db ?? getDb();
   return (await profileRepository.upsert(db, learner.userId, { currentPath: path })).currentPath ?? path;
 }

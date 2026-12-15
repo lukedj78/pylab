@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getPlacementItem } from "@pylab/curriculum";
 import { codeSubmissionRepository, type Db, profileRepository, schema, USER_DATA_TABLES } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -15,6 +14,7 @@ import {
   listMyPasskeys,
   startPlacement,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a", email: "Anna@A.test" };
 const bruno = { userId: "user-b" };
@@ -35,6 +35,7 @@ async function database(): Promise<{ db: Db; pg: PGlite }> {
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
   await pg.exec(`insert into passkey (id, name, public_key, user_id, credential_id, counter, device_type, backed_up)
     values ('pk-a', 'iPhone', 'secret-key', 'user-a', 'cred-a', 0, 'multiDevice', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return { db: owner as unknown as Db, pg };
 }
@@ -56,7 +57,7 @@ describe("the person's GDPR rights", () => {
     const { attemptId } = await startPlacement(anna, { db });
     const view = await getPlacementView(anna, { db });
     if (view.kind !== "item") throw new Error("no item");
-    const item = getPlacementItem(view.item.id);
+    const item = fake.getPlacementItem(view.item.id);
     if (!item || !("answer" in item)) throw new Error("the first item is a choice");
     const log = { error: () => {}, warn: () => {} };
     await answerPlacement(anna, { attemptId, itemId: item.id, kind: "choice", choice: item.answer }, { db, log });

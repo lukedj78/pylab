@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { examForm, getExamItem } from "@pylab/curriculum";
 import { pathSteps } from "@pylab/paths";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
 /**
@@ -58,7 +58,7 @@ test("an exam not passed shows what to train, updates the path and dates the ret
   await page.getByRole("button", { name: say(lang, "Today.startP1") }).click();
   await page.waitForURL(/\/en\/app$/);
   await asLearner(email, async (client, userId) => {
-    for (const step of pathSteps("P1_P2")) {
+    for (const step of pathSteps(fake, "P1_P2")) {
       await client.query(
         `insert into lesson_progress (user_id, lesson_id, step, completed_at) values ($1, $2, 1, now())
          on conflict (user_id, lesson_id) do update set completed_at = now()`,
@@ -76,7 +76,7 @@ test("an exam not passed shows what to train, updates the path and dates the ret
     const [attempt] = (
       await client.query("select id, version from exam_attempts where user_id = $1 and finished_at is null", [userId])
     ).rows as { id: string; version: number }[];
-    const form = attempt && examForm("P1", attempt.version);
+    const form = attempt && fake.examForm("P1", attempt.version);
     if (!attempt || !form) throw new Error("no attempt");
     const wrong = new Set(form.items.write_code.slice(0, 2));
     for (const skill of ["read_code", "concepts", "write_code", "debug"] as const) {
@@ -87,7 +87,7 @@ test("an exam not passed shows what to train, updates the path and dates the ret
         );
       }
     }
-    return [...wrong].map((id) => getExamItem(id)?.objective);
+    return [...wrong].map((id) => fake.getExamItem(id)?.objective);
   });
 
   // E4.
@@ -118,6 +118,6 @@ test("an exam not passed shows what to train, updates the path and dates the ret
   await page.getByTestId("today-training").click();
   await page.waitForURL(/\/en\/app\/lesson\/p1-/);
   const lessonId = new URL(page.url()).pathname.split("/").at(-1);
-  const step = pathSteps("P1_P2").find((entry) => entry.id === lessonId);
+  const step = pathSteps(fake, "P1_P2").find((entry) => entry.id === lessonId);
   expect(step?.objectives.some((objective) => missed.includes(objective))).toBe(true);
 });

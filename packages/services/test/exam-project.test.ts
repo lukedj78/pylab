@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { examForm, getExamItem } from "@pylab/curriculum";
+import type { Item } from "@pylab/curriculum";
 import {
   adminAuditRepository,
   codeSubmissionRepository,
@@ -13,7 +13,7 @@ import { EXAM_RULES_VERSION, RUBRIC_CRITERIA } from "@pylab/exam";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ASSESSMENT_LEASE_MS,
   ASSESSMENT_RETRY_MS,
@@ -34,6 +34,7 @@ import {
   reassessExam,
   setAnalyticsAdapter,
 } from "../src/index.ts";
+import { fake, seedCurriculum, withProjectExam } from "./support.ts";
 
 /**
  * #166, the final project as the exam's fourth part, with a P4 exam made for the test (no P4 exam is written yet,
@@ -41,40 +42,22 @@ import {
  * local sandbox. The assessor is a fake.
  */
 const PROJECT_ID = "ex-p4-901";
-vi.mock("@pylab/curriculum", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@pylab/curriculum")>();
-  const project = {
-    id: "ex-p4-901",
-    band: "P4",
-    objective: actual.EXAM_ITEMS[0]?.objective ?? "P1.VAR.1",
-    kind: "code_exercise",
-    title: { en: "Totals", it: "Totali" },
-    prompt: { en: "Read numbers and print their total.", it: "Leggi dei numeri e stampa il totale." },
-    starter: "import sys\n",
-    solution: "import sys\nprint(sum(int(part) for part in sys.stdin.read().split()))",
-    tests: [
-      { name: "shown", stdin: "1 2 3", stdout: "6" },
-      { name: "hidden", stdin: "10", stdout: "10", hidden: true },
-      { name: "hidden_empty", stdin: "", stdout: "0", hidden: true },
-    ],
-  };
-  return {
-    ...actual,
-    hasExam: (band: string) => band === "P4" || actual.hasExam(band as never),
-    examForm: (band: string, version: number) => {
-      if (band !== "P4") return actual.examForm(band as never, version);
-      const p1 = actual.examForm("P1", version);
-      if (!p1) return undefined;
-      return {
-        band: "P4",
-        version,
-        items: { ...p1.items, write_code: p1.items.write_code.slice(0, 3) },
-        project: "ex-p4-901",
-      };
-    },
-    getExamItem: (id: string) => (id === "ex-p4-901" ? project : actual.getExamItem(id)),
-  };
-});
+const project: Item = {
+  id: "ex-p4-901",
+  band: "P4",
+  objective: fake.examItems[0]?.objective ?? "P1.BAS.1",
+  kind: "code_exercise",
+  title: { en: "Totals", it: "Totali" },
+  prompt: { en: "Read numbers and print their total.", it: "Leggi dei numeri e stampa il totale." },
+  starter: "import sys\n",
+  solution: "import sys\nprint(sum(int(part) for part in sys.stdin.read().split()))",
+  tests: [
+    { name: "shown", stdin: "1 2 3", stdout: "6" },
+    { name: "hidden", stdin: "10", stdout: "10", hidden: true },
+    { name: "hidden_empty", stdin: "", stdout: "0", hidden: true },
+  ],
+} as Item;
+const p4 = withProjectExam(project);
 
 const anna = { userId: "user-a" };
 const admin = { userId: "admin-1", role: "admin" };
@@ -85,6 +68,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified, role) values
     ('user-a', 'Anna', 'anna@a.test', true, null), ('admin-1', 'Ada', 'ada@a.test', true, 'admin')`);
+  await seedCurriculum(owner, p4);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -141,7 +125,7 @@ function fakeAssessor(answers: readonly unknown[], during?: (call: RubricAssesso
 }
 
 function answerTo(attemptId: string, itemId: string, right: boolean, projectCode = GOOD): ExamAnswer {
-  const item = getExamItem(itemId);
+  const item = p4.getExamItem(itemId);
   if (!item) throw new Error(itemId);
   if ("answer" in item)
     return { attemptId, itemId, kind: "choice", choice: right ? item.answer : (item.answer + 1) % 4 };
@@ -245,7 +229,9 @@ describe("the final project, the fourth part of the P4–P5 exam (#166)", () => 
       states.push((await getExamAssessment(anna, { db }))?.state ?? "none");
       // A second tab (or the page's retry) while this grading asks: it leaves the asking to this one.
       expect(await assessFinalProject(anna, {}, { db, assessor: second.assessor, log })).toBe("assessing");
-      expect(await nextRubricAsk(anna, { attemptId, lang: "en" }, { db, log })).toEqual({ kind: "busy" });
+      expect(await nextRubricAsk(anna, { attemptId, lang: "en" }, { db, log })).toEqual({
+        kind: "busy",
+      });
     });
     expect(await assessFinalProject(anna, {}, { db, assessor: first.assessor, log })).toBe("finished");
     expect(states).toEqual(["running", "running"]);
@@ -350,7 +336,10 @@ describe("the final project, the fourth part of the P4–P5 exam (#166)", () => 
     const { attemptId } = await sit(db, { carried: ["read_code", "concepts", "debug"] });
     const now = new Date();
     await examRepository.claimAssessment(db, anna.userId, attemptId, new Date(now.getTime() + 60_000), now);
-    expect(await reassessExam(admin, anna, { db, log, now })).toEqual({ outcome: "running", attemptId });
+    expect(await reassessExam(admin, anna, { db, log, now })).toEqual({
+      outcome: "running",
+      attemptId,
+    });
   }, 60_000);
 
   it("gives E3 the project's tests and the criteria met in the run that decided", async () => {
@@ -379,7 +368,7 @@ describe("the final project, the fourth part of the P4–P5 exam (#166)", () => 
       project: { testsPassed: false, tests: { passed: 0, total: 3 }, rubric: null, criteria: null },
     });
     const training = await getTraining(anna, { db });
-    expect(training?.missed.map((objective) => objective.id)).toContain(getExamItem(PROJECT_ID)?.objective);
+    expect(training?.missed.map((objective) => objective.id)).toContain(p4.getExamItem(PROJECT_ID)?.objective);
   }, 60_000);
 
   it("fails writing code on the rubric, with what to improve and the criteria needed", async () => {
@@ -394,6 +383,6 @@ describe("the final project, the fourth part of the P4–P5 exam (#166)", () => 
       "single_purpose_functions",
       "no_repetition",
     ]);
-    expect(examForm("P4", 1)?.project).toBe(PROJECT_ID);
+    expect(p4.examForm("P4", 1)?.project).toBe(PROJECT_ID);
   }, 60_000);
 });

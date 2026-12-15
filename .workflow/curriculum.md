@@ -1,7 +1,8 @@
 # PyLab — curriculum
 
-Fonte dei dati: `packages/curriculum` (`@pylab/curriculum`). Questo file riassume la struttura e le bande P1, P3, P4 e P5; i testi
-degli item non compaiono qui né in messaggi, commit o PR (regola dell'item bank, vedi in fondo).
+Fonte dei dati: il database (release pubblicate, `docs/content.md`); `packages/curriculum` (`@pylab/curriculum`) tiene
+solo tipi, schemi, loader e un curriculum finto per i test (#210). Questo file riassume la struttura e le bande P1, P3,
+P4 e P5; i testi degli item non compaiono qui né in messaggi, commit o PR (regola dell'item bank, vedi in fondo).
 
 ## Struttura
 
@@ -306,8 +307,10 @@ Concorrenza, packaging, prestazioni e metaprogrammazione. Gli id degli obiettivi
 - Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`, `-p4-`, `-p5-`), numerati senza buchi per tipo. Un item riscritto
   prende un id nuovo e il vecchio si toglie; un id non si riusa mai.
 - Ogni lotto inizia con `// Lot <n> (<yyyy-mm>)`.
-- Messaggi, commit e PR riportano solo numeri: `pnpm --filter @pylab/curriculum items:report`.
-- L'eval (`test/items-run.test.ts`) esegue a ogni PR: soluzione di riferimento contro tutti i test, codice di partenza
+- Soluzioni, test nascosti, risposte ed esami non entrano mai nel repository (#210): si lavora su un export del database
+  (`content:export`), fuori dal repository, e si pubblica con `content:import --republish` (`docs/content.md`).
+- Messaggi, commit e PR riportano solo numeri: `PYLAB_CONTENT_FILE=<export.json> pnpm --filter @pylab/curriculum items:report`.
+- L'eval (`test/items-run.test.ts`, con `PYLAB_CONTENT_FILE=<export.json>`; in CI gira sul curriculum finto) esegue: soluzione di riferimento contro tutti i test, codice di partenza
   che fallisce almeno un test, output previsti confrontati con l'output reale, esempi delle lezioni, progressione
   lineare dei costrutti. Le correzioni dei `fix_bug` toccano al massimo quattro righe.
 - Le risposte chiuse sono distribuite sulle quattro posizioni (al massimo il 40 % in una) e la risposta giusta non è

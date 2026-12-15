@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { MODULES } from "@pylab/curriculum";
 import { type Db, schema, withUser } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import { getModuleDone, startPath } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 
@@ -14,11 +14,12 @@ async function database(): Promise<Db> {
   const owner = drizzle({ client: pg, schema });
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values ('user-a', 'Anna', 'anna@a.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
 
-const first = MODULES[0];
+const first = fake.modules[0];
 if (!first) throw new Error("no module");
 const steps = [...first.lessons, first.project];
 
@@ -73,7 +74,7 @@ describe("getModuleDone", () => {
     expect(done?.canDo.length).toBeGreaterThan(0);
     for (const entry of done?.canDo ?? []) expect(entry.it.length).toBeGreaterThan(0);
     expect(done?.trail[0]).toMatchObject({ status: "done", fill: 100 });
-    expect(done?.next?.id).toBe(MODULES[1]?.id);
-    expect(done?.next?.firstStep).toBe(MODULES[1]?.lessons[0]?.id);
+    expect(done?.next?.id).toBe(fake.modules[1]?.id);
+    expect(done?.next?.firstStep).toBe(fake.modules[1]?.lessons[0]?.id);
   });
 });

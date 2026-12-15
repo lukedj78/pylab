@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, profileRepository, reviewRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import { answerReviewCard, getReviewSession, getTodayOverview, PracticeError } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -19,6 +19,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -34,7 +35,7 @@ async function annaFinishedLessons(db: Db) {
 }
 
 function keyOf(itemId: string) {
-  const item = getItem(itemId);
+  const item = fake.getItem(itemId);
   if (item?.kind !== "predict_output" && item?.kind !== "multiple_choice") throw new Error("not closed");
   return item.answer;
 }
@@ -137,7 +138,7 @@ describe("the review", () => {
 
   it("earns the review milestone with five cards remembered in a row", async () => {
     const db = await database();
-    const lessons = ["p1-m1-l1", "p1-m1-l2", "p1-m1-l3", "p1-m1-l4", "p1-m1-l5"];
+    const lessons = ["p1-m1-l1", "p1-m1-l2", "p1-m1-l3", "p1-m2-l1", "p2-m1-l1"];
     for (const lessonId of lessons)
       await lessonProgressRepository.advance(db, anna.userId, lessonId, 5, true, FINISHED);
     const now = later(FINISHED, 1);
@@ -157,7 +158,7 @@ describe("the review", () => {
 
   it("asks at most five cards a day, and stores a very long answer time as ten minutes", async () => {
     const db = await database();
-    const lessons = ["p1-m1-l1", "p1-m1-l2", "p1-m1-l3", "p1-m1-l4", "p1-m1-l5", "p1-m2-l1", "p1-m2-l2"];
+    const lessons = ["p1-m1-l1", "p1-m1-l2", "p1-m1-l3", "p1-m2-l1", "p2-m1-l1", "p3-m1-l1"];
     for (const lessonId of lessons)
       await lessonProgressRepository.advance(db, anna.userId, lessonId, 5, true, FINISHED);
     const now = later(FINISHED, 3);
@@ -170,7 +171,7 @@ describe("the review", () => {
       { lessonId: card.lessonId, itemId: card.item.id, choice: keyOf(card.item.id), responseMs: 2 ** 40 },
       { db, now },
     );
-    // Four left today, though six are still due; Today counts the same.
+    // Four left today, though five are still due; Today counts the same.
     expect((await getReviewSession(anna, { db, now })).cards).toHaveLength(4);
     expect((await getTodayOverview(anna, { db, now })).reviewCards).toBe(4);
     // Tomorrow the rest come.

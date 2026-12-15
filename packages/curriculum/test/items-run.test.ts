@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  BLANK,
-  type Construct,
-  fillTemplate,
-  getItem,
-  ITEMS,
-  type Item,
-  type ItemTest,
-  MODULES,
-  pathSteps,
-} from "../src/index.ts";
+import { getItem, ITEMS, MODULES, pathSteps } from "../scripts/content-under-test.ts";
+import { BLANK, type Construct, fillTemplate, type Item, type ItemTest } from "../src/index.ts";
 import { constructsOf, runPython } from "./python.ts";
 
 /**

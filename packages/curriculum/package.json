@@ -3,9 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "the PyLab curriculum as typed data: can-do objectives per band, modules, lessons, beginner mistakes and the practice item bank with reference solutions and tests",
+  "description": "the PyLab curriculum's types, schemas and loader (the content itself lives in the database) and a fake curriculum for tests",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./testing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

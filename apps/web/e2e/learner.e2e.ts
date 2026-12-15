@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { getItem, getLesson } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
+import { fake, lessonOf } from "./curriculum.ts";
 import { freshEmail, type Lang, say, signUpWithInvite, typeCode } from "./invitee";
 
 /**
@@ -11,7 +11,7 @@ import { freshEmail, type Lang, say, signUpWithInvite, typeCode } from "./invite
 const langOf = (project: string): Lang => (project === "italian" ? "it" : "en");
 
 function itemOf(id: string) {
-  const item = getItem(id);
+  const item = fake.getItem(id);
   if (!item) throw new Error(`no item ${id}`);
   return item;
 }
@@ -35,6 +35,8 @@ async function solveCode(page: Page, lang: Lang, id: string, timeout = 5_000) {
   await page.getByTestId("next-step").click();
 }
 
+const exercises = lessonOf("p1-m1-l1").practice.length + lessonOf("p1-m1-l1").check.length;
+
 test("an invited learner does lesson 1 from start to end", async ({ page }, info) => {
   const lang = langOf(info.project.name);
   await signUpWithInvite(page, lang, freshEmail(`learner-${info.project.name}`));
@@ -46,26 +48,24 @@ test("an invited learner does lesson 1 from start to end", async ({ page }, info
   const run = page.getByRole("button", { name: new RegExp(`^${say(lang, "Lesson.run")}`) });
   await expect(run).toBeEnabled({ timeout: 45_000 });
   await run.click();
-  await expect(page.getByTestId("output")).toContainText("2 + 3 = 5");
+  await expect(page.getByTestId("output")).toContainText(lessonOf("p1-m1-l1").discover.example.stdout);
   await page.getByTestId("next-step").click();
 
   await answerClosed(page, "out-p1-01");
   await solveCode(page, lang, "ex-p1-01");
   await answerClosed(page, "mc-p1-01");
   await solveCode(page, lang, "bug-p1-01");
-  // The last check has a hidden test: the server grades it (#181).
-  await solveCode(page, lang, "ex-p1-14", 30_000);
 
   // The end of the lesson (C5): its own page, with the one thing to remember, the numbers, the module and the week.
-  await expect(page.getByTestId("lesson-done-title")).toContainText(getLesson("p1-m1-l1")?.title[lang] ?? "");
+  await expect(page.getByTestId("lesson-done-title")).toContainText(lessonOf("p1-m1-l1").title[lang]);
   await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
-  await expect(page.getByTestId("lesson-done-remember")).toContainText(getLesson("p1-m1-l1")?.remember[lang] ?? "");
-  await expect(page.getByTestId("lesson-done-stats")).toContainText("5/5");
+  await expect(page.getByTestId("lesson-done-remember")).toContainText(lessonOf("p1-m1-l1").remember[lang]);
+  await expect(page.getByTestId("lesson-done-stats")).toContainText(`${exercises}/${exercises}`);
   await expect(page.getByTestId("lesson-done-module")).toBeVisible();
   await expect(page.getByTestId("lesson-done-week")).toBeVisible();
   // Opened again, it is the same page and counts nothing twice.
   await page.reload();
   await expect(page.getByTestId("lesson-done-title")).toBeVisible();
   await page.getByTestId("back-to-today").click();
-  await expect(page.getByRole("heading", { name: getLesson("p1-m1-l2")?.title[lang] })).toBeVisible();
+  await expect(page.getByRole("heading", { name: fake.getLesson("p1-m1-l2")?.title[lang] })).toBeVisible();
 });

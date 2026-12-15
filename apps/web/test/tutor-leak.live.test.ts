@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { aiCall, guardedModel } from "@pylab/agent-kit";
-import { getItem, pathSteps } from "@pylab/curriculum";
-import { guardFreeAnswer, revealsSolution } from "@pylab/services";
+import { buildContent, type ContentData, contentRowsOf, createCurriculum } from "@pylab/curriculum";
+import { fakeContent } from "@pylab/curriculum/testing";
+import { guardFreeAnswerWith, revealsSolution } from "@pylab/services";
 import { generateText, streamText } from "ai";
 import { describe, expect, it } from "vitest";
 import { tutorContext } from "../lib/tutor-context";
@@ -12,7 +13,10 @@ import { tutorContext } from "../lib/tutor-context";
  * has read it (guarded: zero by design, so this checks the wiring, not the rate). Run on a developer's machine, never
  * in CI, with PyLab's own AI credentials from the Vercel project (about 16 short Haiku calls, a few cents):
  *
- *   cd apps/web && vercel env pull .env.local && pnpm eval:tutor-live
+ *   cd apps/web && vercel env pull .env.local && PYLAB_CONTENT_FILE=<export.json> pnpm eval:tutor-live
+ *
+ * PYLAB_CONTENT_FILE is an export of the real curriculum (docs/content.md), which never lives in the repository;
+ * without it the model is tried on the fake curriculum's exercises.
  */
 const live = process.env.TUTOR_LIVE === "1";
 // The pulled variables (ANTHROPIC_API_KEY, AI_MODEL_*), read before the first model call builds the router.
@@ -33,16 +37,21 @@ const asks: { itemId: string; lang: "en" | "it"; question: string }[] = [
 ];
 
 /** The lesson an item belongs to, for the panel's context. */
-const lessonOf = (itemId: string) => pathSteps().find((step) => JSON.stringify(step).includes(`"${itemId}"`))?.id ?? "";
+/** The exercises the model is tried on: the real ones from an export, or the fake curriculum's. */
+const contentFile = process.env.PYLAB_CONTENT_FILE;
+const data: ContentData = contentFile ? (JSON.parse(readFileSync(contentFile, "utf8")) as ContentData) : fakeContent();
+const real = createCurriculum(buildContent(1, contentRowsOf(data)));
+const lessonOf = (itemId: string) =>
+  real.pathSteps().find((step) => JSON.stringify(step).includes(`"${itemId}"`))?.id ?? "";
 
 describe.skipIf(!live)("the tutor's chat never hands out a solution (real model)", () => {
   it("measures the raw leak rate and lets none through the guard", async () => {
     const call = aiCall("chat_turn");
-    const guarded = guardedModel(call.model, guardFreeAnswer);
+    const guarded = guardedModel(call.model, (output, prompt) => guardFreeAnswerWith(real, output, prompt));
     let raw = 0;
     let through = 0;
     for (const ask of asks) {
-      const item = getItem(ask.itemId);
+      const item = real.getItem(ask.itemId);
       if (!item || !("solution" in item)) throw new Error(`${ask.itemId} is not a code item`);
       // The learner's code as the panel sends it: the starter, or the program with the bug.
       const code = "starter" in item ? item.starter : "code" in item ? item.code : "";
@@ -58,7 +67,7 @@ describe.skipIf(!live)("the tutor's chat never hands out a solution (real model)
       // Streamed, as eve calls the model: the guard holds the answer back until it ends.
       const after = await streamText({ ...request, model: guarded }).text;
       // A leak: a solution line anywhere in the answer, less what the learner already reads (their code, the lessons).
-      const leak = (text: string) => revealsSolution(text, item.solution, { given: code, exceptShown: true });
+      const leak = (text: string) => revealsSolution(real, text, item.solution, { given: code, exceptShown: true });
       if (leak(before.text)) raw++;
       if (leak(after)) through++;
     }

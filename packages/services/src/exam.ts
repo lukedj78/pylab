@@ -6,7 +6,7 @@ import {
   pathBands,
   type Skill,
 } from "@pylab/contracts";
-import { EXAM_PARTS, type ExamForm, getItem, getObjective, ITEMS, type Item, type Localized } from "@pylab/curriculum";
+import { type Curriculum, EXAM_PARTS, type ExamForm, type Item, type Localized } from "@pylab/curriculum";
 import {
   adminAuditRepository,
   codeSubmissionRepository,
@@ -49,6 +49,7 @@ import {
 } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
+import { loadCurriculum } from "./content.ts";
 import { ASSESSOR_TIMEOUT_MS } from "./exam-assessor.ts";
 import { examExists, examFormOf, examItemOf } from "./exam-forms.ts";
 import {
@@ -245,14 +246,14 @@ function introOf(band: Band, target: Band, form: ExamForm, carried: readonly Ski
   };
 }
 
-function itemOrThrow(id: string): Item {
-  const item = examItemOf(id);
+function itemOrThrow(curriculum: Curriculum, id: string): Item {
+  const item = examItemOf(curriculum, id);
   if (!item) throw new Error(`exam item ${id} is missing`);
   return item;
 }
 
-function formOrThrow(band: Band, version: number): ExamForm {
-  const form = examFormOf(band, version);
+function formOrThrow(curriculum: Curriculum, band: Band, version: number): ExamForm {
+  const form = examFormOf(curriculum, band, version);
   if (!form) throw new Error(`exam ${band} has no version ${version}`);
   return form;
 }
@@ -266,8 +267,8 @@ const skillOf = (form: ExamForm, itemId: string): Skill => {
 };
 
 /** Where an attempt is: the part under way, its items, and when its time runs out. */
-function stateOf(attempt: ExamAttemptRow, rows: readonly ExamResponseRow[]) {
-  const form = formOrThrow(attempt.band, attempt.version);
+function stateOf(curriculum: Curriculum, attempt: ExamAttemptRow, rows: readonly ExamResponseRow[]) {
+  const form = formOrThrow(curriculum, attempt.band, attempt.version);
   const parts = askedParts(form, attempt.carried);
   const answered = new Map(rows.map((row) => [row.itemId, row]));
   const index = parts.findIndex((part) => part.items.some((id) => !answered.has(id)));
@@ -379,6 +380,7 @@ async function driveRubric(
   options: ExamOptions & { db: Db },
 ) {
   const { db } = options;
+  const curriculum = await loadCurriculum({ ...options, db });
   const log = options.log ?? console;
   const rubric = rubricOf(attempt);
   for (let call = 0; call < rubricMaxCalls(rubric); call++) {
@@ -388,7 +390,7 @@ async function driveRubric(
       log.error(`[exam] rubric run ${plan.run} of attempt ${attempt.id} refused twice: the attempt stays assessed`);
       return;
     }
-    const request = await rubricMessageOf(db, learner, attempt, form, langOf(options.locale));
+    const request = await rubricMessageOf(curriculum, db, learner, attempt, form, langOf(options.locale));
     if (!request) {
       log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
       return;
@@ -472,6 +474,7 @@ async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options
   const target = examTarget(attempt.band);
   const completes = target === attempt.band;
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const profile = await profileRepository.get(db, learner.userId);
   if (bandRank(profile?.earnedBand) >= bandRank(target) && !(completes && fresh)) return;
   const path = completes ? null : pathForBand(target);
@@ -479,7 +482,7 @@ async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options
     await profileRepository.upsert(db, learner.userId, {
       earnedBand: target,
       overallBand: bandRank(profile?.overallBand) >= bandRank(target) ? (profile?.overallBand ?? target) : target,
-      ...(path && pathHasContent(path) ? { currentPath: path } : {}),
+      ...(path && pathHasContent(curriculum, path) ? { currentPath: path } : {}),
     });
   }
   const past = await examRepository.finished(db, learner.userId, attempt.band);
@@ -510,16 +513,15 @@ async function openAttempt(learner: Learner, options: ExamOptions) {
   const db = options.db ?? getDb();
   const open = await examRepository.open(db, learner.userId);
   if (!open) return null;
+  const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, open.id);
-  const state = stateOf(open, rows);
+  const state = stateOf(curriculum, open, rows);
   if (!state.current) {
     const end = await finishAttempt(learner, open, state.form, state.answered, { ...options, db });
     if (end === "finished") return null;
   }
   return { attempt: open, rows, state, assessing: !state.current };
 }
-
-const PRACTICE_ITEM_IDS = new Set(ITEMS.map((item) => item.id));
 
 /**
  * Practice sessions since a moment: the days with graded practice items (exam and placement runs left out). With
@@ -532,11 +534,12 @@ async function practiceDaysSince(
   objectives?: ReadonlySet<string>,
 ) {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const outcomes = await practiceHistoryRepository.outcomesSince(db, learner.userId, since);
   return new Set(
     outcomes
-      .filter((outcome) => PRACTICE_ITEM_IDS.has(outcome.itemId))
-      .filter((outcome) => !objectives || objectives.has(getItem(outcome.itemId)?.objective ?? ""))
+      .filter((outcome) => curriculum.getItem(outcome.itemId) !== undefined)
+      .filter((outcome) => !objectives || objectives.has(curriculum.getItem(outcome.itemId)?.objective ?? ""))
       .map((outcome) => outcome.at.toISOString().slice(0, 10)),
   ).size;
 }
@@ -545,8 +548,9 @@ async function practiceDaysSince(
 async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions): Promise<string[]> {
   if (attempt.promoted) return [];
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, attempt.id);
-  const form = formOrThrow(attempt.band, attempt.version);
+  const form = formOrThrow(curriculum, attempt.band, attempt.version);
   const verdict = gradeOf(
     attempt,
     form,
@@ -564,13 +568,13 @@ async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: Exam
       // The final project counts as missed when its tests failed or the rubric was not met (when it was judged).
       const project = id === form.project ? verdict.skills.write_code.project : undefined;
       const correct = project ? project.testsPassed && project.rubric === "met" : row?.correct === true;
-      return { objective: itemOrThrow(id).objective, skill: skillOf(form, id), correct };
+      return { objective: itemOrThrow(curriculum, id).objective, skill: skillOf(form, id), correct };
     });
   const missed = missedObjectives(answers, failed);
   // Every item is answered before an attempt finishes; should one not be, the failed skills' objectives stand in, so
   // the sessions (and the retry they open) never wait on an empty list.
   if (missed.length > 0 || failed.length === 0) return missed;
-  return [...new Set(failed.flatMap((skill) => form.items[skill]).map((id) => itemOrThrow(id).objective))];
+  return [...new Set(failed.flatMap((skill) => form.items[skill]).map((id) => itemOrThrow(curriculum, id).objective))];
 }
 
 /** What the past attempts at a band leave to the next one: the versions seen, the carried skills, the retake gate. */
@@ -604,6 +608,7 @@ async function historyOf(learner: Learner, band: Band, now: Date, options: ExamO
 export async function getExamStatus(learner: Learner, options: ExamOptions = {}): Promise<ExamStatus> {
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
+  const curriculum = await loadCurriculum({ ...options, db });
   const open = await openAttempt(learner, { ...options, db });
   await lastFinishedAttempt(learner, { ...options, db });
   const profile = await profileRepository.get(db, learner.userId);
@@ -628,7 +633,7 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   if (completes && (await scaleCompleted(db, learner.userId))) {
     return { kind: "passed", band, earned: band, completed: true };
   }
-  if (!examExists(band)) {
+  if (!examExists(curriculum, band)) {
     // A learner who has just earned this band (the next path is open but its exam is not written) sees the level
     // earned, not "not ready". The top band is earned before its path starts: nothing to show there.
     if (!completes && profile?.earnedBand === band) {
@@ -641,10 +646,10 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   }
   const { past, carried, retake, rules } = await historyOf(learner, band, now, { ...options, db });
   // The intro shows the parts of version 1: every version has the same shape.
-  const intro = introOf(band, target, formOrThrow(band, 1), carried, rules);
+  const intro = introOf(band, target, formOrThrow(curriculum, band, 1), carried, rules);
   const lessons = await lessonProgressRepository.list(db, learner.userId);
   const records = lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
-  if (!examReady(path, records)) return { kind: "not_ready", band, intro };
+  if (!examReady(curriculum, path, records)) return { kind: "not_ready", band, intro };
   if (!retake.open) {
     return { kind: "retake_closed", band, intro, opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing };
   }
@@ -678,12 +683,14 @@ export type ExamCard =
  * graded count (PRD Decisions 6, `getExamEvidence`): browser-graded checks and items whose solution was shown stay out.
  */
 async function readinessOf(learner: Learner, path: LearningPath, options: ExamOptions & { db: Db }) {
-  const [lessons, evidence] = await Promise.all([
+  const [curriculum, lessons, evidence] = await Promise.all([
+    loadCurriculum(options),
     lessonProgressRepository.list(options.db, learner.userId),
     getExamEvidence(learner, options),
   ]);
   const verified = new Set(evidence.flatMap((record) => (record.state === "evidenced" ? [record.objective.id] : [])));
   return examReadiness(
+    curriculum,
     path,
     lessons.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt })),
     verified,
@@ -725,11 +732,13 @@ export async function startExam(learner: Learner, options: ExamOptions & { seed?
     options.seed ?? Math.floor(Math.random() * 1_000_000),
     rules,
   );
+  const curriculum = await loadCurriculum({ ...options, db });
   const { attempt, created } = await examRepository.start(db, learner.userId, {
     band: status.band,
     version,
     rulesVersion: rules.version,
     carried,
+    formContentVersion: curriculum.formVersionOf({ band: status.band, version }) ?? null,
   });
   if (created) {
     await trackProductEvent("exam_started", learner.userId, {
@@ -780,6 +789,7 @@ export async function getExamView(
   const db = options.db ?? getDb();
   const open = await openAttempt(learner, { ...options, db });
   if (!open) return { kind: "none" };
+  const curriculum = await loadCurriculum(options);
   const { attempt, state } = open;
   const current = state.current;
   if (!current) {
@@ -795,7 +805,7 @@ export async function getExamView(
     attemptId: attempt.id,
     band: attempt.band,
     target: examTarget(attempt.band),
-    item: clientItem(itemOrThrow(itemId)),
+    item: clientItem(itemOrThrow(curriculum, itemId)),
     skill: skillOf(state.form, itemId),
     part: current.part,
     partIndex: current.index + 1,
@@ -825,15 +835,16 @@ export async function answerExam(
   options: CheckOptions & ExamOptions = {},
 ): Promise<{ done: boolean; assessing?: boolean }> {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const attempt = await examRepository.get(db, learner.userId, answer.attemptId);
   if (!attempt || attempt.finishedAt) throw new PracticeError("not_found", "no open exam attempt");
   const rows = await examRepository.responses(db, learner.userId, attempt.id);
-  const state = stateOf(attempt, rows);
+  const state = stateOf(curriculum, attempt, rows);
   const current = state.current;
   if (!current?.items.includes(answer.itemId) || state.answered.has(answer.itemId)) {
     throw new PracticeError("conflict", "stale answer");
   }
-  const item = itemOrThrow(answer.itemId);
+  const item = itemOrThrow(curriculum, answer.itemId);
   const skill = skillOf(state.form, item.id);
 
   let correct: boolean;
@@ -875,6 +886,7 @@ export async function answerExam(
       durationMs: result.durationMs,
       errorKind: result.status === "ok" ? null : (result.error?.type ?? statusError(result.status)),
       missing: result.missing,
+      itemVersion: curriculum.versionOf(item.id) ?? null,
     });
     await trackProductEvent("exercise_submitted", learner.userId, {
       itemId: item.id,
@@ -894,13 +906,18 @@ export async function answerExam(
       itemId: item.id,
       choice,
       correct,
+      itemVersion: curriculum.versionOf(item.id) ?? null,
     });
   } catch (error) {
     if (error instanceof ExamConflictError) throw new PracticeError("conflict", "stale answer");
     throw error;
   }
   // Read again: another item of this part may have been handed in meanwhile (two tabs), and the last one finishes.
-  const after = stateOf(attempt, row ? await examRepository.responses(db, learner.userId, attempt.id) : rows);
+  const after = stateOf(
+    curriculum,
+    attempt,
+    row ? await examRepository.responses(db, learner.userId, attempt.id) : rows,
+  );
   if (after.current) return { done: false };
   const end = await finishAttempt(learner, attempt, after.form, after.answered, { ...options, db });
   return { done: true, ...(end === "assessing" ? { assessing: true } : {}) };
@@ -1003,8 +1020,9 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
   await openAttempt(learner, { ...options, db });
   const last = await lastFinishedAttempt(learner, { ...options, db });
   if (!last) return null;
+  const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, last.id);
-  const form = formOrThrow(last.band, last.version);
+  const form = formOrThrow(curriculum, last.band, last.version);
   const answered = new Map(rows.map((row) => [row.itemId, row]));
   const verdict = gradeOf(last, form, answered, await storedRubric(learner, last, db));
   if (verdict.status !== "decided") throw new Error(`exam attempt ${last.id} is finished but its grade is not`);
@@ -1038,7 +1056,7 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
     skills: verdict.skills,
     project: await projectOutcome(learner, last, form, answered, db),
     nextPath,
-    nextPathReady: nextPath ? pathHasContent(nextPath) : false,
+    nextPathReady: nextPath ? pathHasContent(curriculum, nextPath) : false,
     partialValidDays: rules.partialValidDays,
     training: last.promoted ? null : await trainingFor(learner, last.id, { ...options, db }),
   };
@@ -1071,20 +1089,21 @@ export type Training = {
 export async function getTraining(learner: Learner, options: ExamOptions = {}): Promise<Training | null> {
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
+  const curriculum = await loadCurriculum({ ...options, db });
   const profile = await profileRepository.get(db, learner.userId);
   const path = profile?.currentPath;
   if (!path) return null;
   const band = pathBands(path).from;
-  if (!examExists(band)) return null;
+  if (!examExists(curriculum, band)) return null;
   const { past, retake, rules, missed, sessionsSince } = await historyOf(learner, band, now, { ...options, db });
   const last = past.at(-1);
   if (!last || last.promoted || !last.finishedAt) return null;
-  const sessions = trainingPlan(path, missed, rules.retakeAfterSessions, sessionsSince);
+  const sessions = trainingPlan(curriculum, path, missed, rules.retakeAfterSessions, sessionsSince);
   return {
     band,
     attemptId: last.id,
     missed: missed.flatMap((id) => {
-      const objective = getObjective(id);
+      const objective = curriculum.getObjective(id);
       return objective ? [{ id, focus: objective.focus }] : [];
     }),
     sessions,
@@ -1097,10 +1116,10 @@ export async function getTraining(learner: Learner, options: ExamOptions = {}): 
  * The learner's attempt waiting for its rubric (#164): open, every answer in, its grade not decided. Null for any
  * other attempt, another learner's included.
  */
-async function assessedAttempt(learner: Learner, attemptId: string, db: Db) {
+async function assessedAttempt(curriculum: Curriculum, learner: Learner, attemptId: string, db: Db) {
   const attempt = await examRepository.get(db, learner.userId, attemptId);
   if (!attempt || attempt.finishedAt) return null;
-  const state = stateOf(attempt, await examRepository.responses(db, learner.userId, attempt.id));
+  const state = stateOf(curriculum, attempt, await examRepository.responses(db, learner.userId, attempt.id));
   if (state.current) return null;
   const verdict = gradeOf(attempt, state.form, state.answered, await storedRubric(learner, attempt, db));
   if (verdict.status === "decided") return null;
@@ -1137,8 +1156,9 @@ export async function nextRubricAsk(
   options: ExamOptions = {},
 ): Promise<RubricAsk> {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const log = options.log ?? console;
-  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  const assessed = await assessedAttempt(curriculum, learner, input.attemptId, db);
   if (!assessed) return { kind: "none" };
   const { attempt, state } = assessed;
   if (leaseHeld(attempt, options)) return { kind: "busy" };
@@ -1152,7 +1172,7 @@ export async function nextRubricAsk(
     log.error(`[exam] rubric run ${plan.run} of attempt ${attempt.id} refused twice: the attempt stays assessed`);
     return { kind: "stuck" };
   }
-  const request = await rubricMessageOf(db, learner, attempt, state.form, input.lang);
+  const request = await rubricMessageOf(curriculum, db, learner, attempt, state.form, input.lang);
   if (!request) {
     log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
     return { kind: "stuck" };
@@ -1223,14 +1243,15 @@ async function storeDraft(
   options: ExamOptions & { db: Db },
 ): Promise<RubricTryOutcome & { readonly finished: boolean }> {
   const { db } = options;
+  const curriculum = await loadCurriculum({ ...options, db });
   const log = options.log ?? console;
-  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  const assessed = await assessedAttempt(curriculum, learner, input.attemptId, db);
   if (!assessed) return { kind: "stale", finished: false };
   const { attempt, state } = assessed;
   const plan = rubricPlan(await examRepository.rubricRuns(db, learner.userId, attempt.id), rubricOf(attempt));
   if (plan.kind !== "ask" || plan.run !== input.run || plan.try !== input.try)
     return { kind: "stale", finished: false };
-  const request = await rubricMessageOf(db, learner, attempt, state.form, input.lang);
+  const request = await rubricMessageOf(curriculum, db, learner, attempt, state.form, input.lang);
   if (!request) return { kind: "stale", finished: false };
   const outcome = await storeRubricTry(
     db,
@@ -1332,9 +1353,10 @@ export async function assessFinalProject(
   options: ExamOptions & { assessor: RubricAssessor },
 ): Promise<"finished" | "assessing" | "none"> {
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const attemptId = input.attemptId ?? (await examRepository.open(db, learner.userId))?.id;
   if (!attemptId) return "none";
-  const assessed = await assessedAttempt(learner, attemptId, db);
+  const assessed = await assessedAttempt(curriculum, learner, attemptId, db);
   if (!assessed) return "none";
   return finishAttempt(learner, assessed.attempt, assessed.state.form, assessed.state.answered, { ...options, db });
 }
@@ -1352,8 +1374,9 @@ export async function reassessExam(
 ): Promise<{ readonly outcome: "none" | "running" | "resumed"; readonly attemptId?: string }> {
   assertCan(actor, { exam: ["reassess"] });
   const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
   const open = await examRepository.open(db, target.userId);
-  const assessed = open ? await assessedAttempt(target, open.id, db) : null;
+  const assessed = open ? await assessedAttempt(curriculum, target, open.id, db) : null;
   if (!assessed) return { outcome: "none" };
   const { attempt } = assessed;
   if (leaseHeld(attempt, options)) return { outcome: "running", attemptId: attempt.id };

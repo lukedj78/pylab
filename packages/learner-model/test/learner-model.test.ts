@@ -1,6 +1,8 @@
+import { fakeCurriculum } from "@pylab/curriculum/testing";
 import { describe, expect, it } from "vitest";
 import { type Attempt, examAttempts, itemsSummary, objectiveRecords, objectiveState } from "../src/index.ts";
 
+const curriculum = fakeCurriculum();
 let clock = Date.parse("2026-12-14T09:00:00Z");
 const attempt = (itemId: string, passed: boolean): Attempt => {
   clock += 1000;
@@ -9,32 +11,32 @@ const attempt = (itemId: string, passed: boolean): Attempt => {
 
 describe("objective states", () => {
   it("not started without attempts", () => {
-    expect(objectiveState("P1.BAS.1", [])).toBe("not_started");
-    expect(objectiveState("P9.XXX.1", [attempt("out-p1-01", true)])).toBe("not_started");
+    expect(objectiveState(curriculum, "P1.BAS.1", [])).toBe("not_started");
+    expect(objectiveState(curriculum, "P9.XXX.1", [attempt("out-p1-01", true)])).toBe("not_started");
   });
 
   it("practising until every evidence check is met, then evidenced", () => {
     // P1.BAS.1: ≥ 70 % on 2 closed items, 1 program solved.
     const some = [attempt("out-p1-01", true), attempt("mc-p1-01", true)];
-    expect(objectiveState("P1.BAS.1", some)).toBe("practising");
+    expect(objectiveState(curriculum, "P1.BAS.1", some)).toBe("practising");
     const all = [...some, attempt("ex-p1-01", false), attempt("ex-p1-01", true)];
-    expect(objectiveState("P1.BAS.1", all)).toBe("evidenced");
+    expect(objectiveState(curriculum, "P1.BAS.1", all)).toBe("evidenced");
   });
 
   it("closed accuracy below the bar keeps it practising", () => {
     const attempts = [attempt("out-p1-01", false), attempt("mc-p1-01", false), attempt("ex-p1-01", true)];
-    expect(objectiveState("P1.BAS.1", attempts)).toBe("practising");
-    const [record] = objectiveRecords(attempts).filter((r) => r.objective.id === "P1.BAS.1");
+    expect(objectiveState(curriculum, "P1.BAS.1", attempts)).toBe("practising");
+    const [record] = objectiveRecords(curriculum, attempts).filter((r) => r.objective.id === "P1.BAS.1");
     expect(record).toMatchObject({ attempts: 3, solved: 1, closedAccuracy: 0 });
   });
 
   it("a program solved after seeing the solution does not count", () => {
     const attempts = [attempt("out-p1-01", true), attempt("mc-p1-01", true), attempt("ex-p1-01", true)];
-    expect(objectiveState("P1.BAS.1", attempts, new Set(["ex-p1-01"]))).toBe("practising");
+    expect(objectiveState(curriculum, "P1.BAS.1", attempts, new Set(["ex-p1-01"]))).toBe("practising");
   });
 
   it("ignores items that no longer exist", () => {
-    const records = objectiveRecords([attempt("ex-p1-999", true)]);
+    const records = objectiveRecords(curriculum, [attempt("ex-p1-999", true)]);
     expect(records.every((r) => r.state === "not_started")).toBe(true);
     expect(records.find((r) => r.objective.id === "P1.BAS.1")?.closedAccuracy).toBeNull();
   });
@@ -47,8 +49,8 @@ describe("exam attempts", () => {
     const server = { ...attempt("ex-p1-01", true), verified: true };
     expect(examAttempts([closed, browser, server])).toEqual([closed, server]);
     const attempts = [attempt("out-p1-01", true), attempt("mc-p1-01", true), browser];
-    expect(objectiveState("P1.BAS.1", attempts)).toBe("evidenced");
-    expect(objectiveState("P1.BAS.1", examAttempts(attempts))).toBe("practising");
+    expect(objectiveState(curriculum, "P1.BAS.1", attempts)).toBe("evidenced");
+    expect(objectiveState(curriculum, "P1.BAS.1", examAttempts(attempts))).toBe("practising");
   });
 });
 

@@ -65,7 +65,7 @@ Un'app web Next.js 16 in un monorepo (template di Fluently) con:
 - **US-15** Come studente non promosso voglio sapere cosa mi manca, così il percorso si aggiorna su quello.
 
 ### Contenuti e admin
-- **US-16** Come author voglio scrivere esercizi con test nascosti e vedere la soluzione di riferimento eseguita contro i test, così pubblico solo item corretti.
+- **US-16** Come author voglio scrivere esercizi con test nascosti e vedere la soluzione di riferimento eseguita contro i test, così pubblico solo item corretti. (Gli item vivono nel database, mai nel repository: Decisions 9.)
 - **US-17** Come admin voglio vedere la spesa AI per giorno e per funzione, così resto nel budget.
 
 ### Account
@@ -146,7 +146,7 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 - Agente eve dentro `apps/web/agent`, `defaultTools: false`, un file per tool.
 - UI composta solo dal registry `@ui-agent` (ui-sdk); componenti nuovi nel kit: editor di codice (CodeMirror 6), pannello output e test, visualizzatore di traceback, diff con la soluzione.
 - next-intl con inglese (default) e italiano dal primo giorno; lingua dell'interfaccia separata da quella dei contenuti (il codice resta in inglese).
-- Sandbox: test di timeout, memoria, rete chiusa e codice malevolo (`while True`, `import os; os.system`); eval che esegue la soluzione di riferimento di ogni item contro i suoi test a ogni PR. Il progetto finale AI apre solo il varco verso l'endpoint di PyLab (Decisions 8), con un test che ogni altro host resta irraggiungibile.
+- Sandbox: test di timeout, memoria, rete chiusa e codice malevolo (`while True`, `import os; os.system`); eval che esegue la soluzione di riferimento di ogni item contro i suoi test: in CI sul curriculum finto, sul contenuto vero alla pubblicazione (Decisions 9). Il progetto finale AI apre solo il varco verso l'endpoint di PyLab (Decisions 8), con un test che ogni altro host resta irraggiungibile.
 - Coverage e CI con le stesse soglie di Fluently; deploy su Vercel in fra1 con runbook e smoke test.
 
 ## Decisions (14 dicembre 2026)
@@ -155,7 +155,7 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 2. **Sandbox server: sandbox di Vercel/eve** in fra1, rete deny-all, dietro la porta `packages/sandbox`. Limiti iniziali: 5 secondi e 128 MB per esecuzione, da tarare. Unica eccezione (approvata da Luca il 15 dicembre 2026): nel progetto finale del binario AI la sandbox raggiunge un solo host, l'endpoint di PyLab che inoltra le richieste al modello (Decisions 8); verso ogni altro host resta deny-all.
 3. **Prezzi nascosti.** Nessuna pagina di prezzi, checkout o abbonamento visibile in beta. Chi si registra con un invito riceve subito un diritto gratuito ("beta") che sblocca tutto; il pacchetto `billing` resta nel codice con `PAYMENTS_PROVIDER=none` e la UI di abbonamento dietro un flag spento. I prezzi si decidono quando si apre al pubblico.
 4. **Bande e soglie d'esame** come proposte sopra (P1 10–25, P2 26–42, P3 43–58, P4 59–75, P5 76–90; scrittura 3 esercizi su 4 in P1–P3, 2 su 3 più progetto finale in P4–P5), da tarare con i primi dati.
-5. **Repository GitHub privato `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy.
+5. **Repository GitHub `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy. Nato privato; per renderlo pubblico (CI gratuita sui runner di GitHub) si apre un repository nuovo con la storia ripulita da soluzioni, test nascosti ed esami (scelta di Luca, 15 dicembre 2026), e il vecchio resta privato come archivio.
 6. **Chi decide l'esito della pratica (#50, scelta B).** Nella pratica, per gli esercizi senza test nascosti, decide il browser (Pyodide): niente costo di sandbox per ogni "Controlla". Ogni consegna registra il runner (`browser` o `server`). Gli esiti `browser` contano per la pratica (avanzare nella lezione, riepiloghi, settimana) ma **mai per l'esame**: la prontezza all'esame legge solo esiti verificati dal server (risposte chiuse, esecuzioni nella sandbox server, `getExamEvidence` in `services`), e l'esame stesso riesegue tutto sul server con test nascosti. Chi falsifica il risultato nel browser inganna solo la propria pratica.
 7. **Pratica offline (#54).** Senza rete, "Verifica" gira lo stesso nel browser per gli esercizi senza test nascosti: l'esito si vede subito e la consegna resta in coda in questo browser, poi si salva da sola quando torna la rete. Come ogni esito del browser conta per la pratica, mai per l'esame (decisione 6). Gli esercizi con test nascosti, passare al passo successivo e il tutor aspettano la rete.
 
@@ -176,6 +176,8 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
    - *Varco unico della sandbox* (approvato da Luca il 15 dicembre 2026, #235): il codice del progetto finale gira nella sandbox server, che può raggiungere solo un endpoint di PyLab. L'endpoint tiene la chiave del fornitore (che non entra mai nella sandbox), accetta un token valido per un solo tentativo, applica il tetto prenotando il costo massimo di ogni chiamata prima di inoltrarla e scrive una riga `[ai-spend]` per chiamata. Scartata l'alternativa di usare il modello simulato anche nel progetto finale: più sicura, ma lo studente non proverebbe mai un modello vero.
    - *Oggi*: identico a prima; dopo P3 compare sotto «Continua la lezione» una carta compatta «Continua AI». La mappa del ramo sta in Percorso (opzioni scartate: nuova Oggi a due carte, schede Python/AI).
    - *Costi*: una tabella additiva per il progresso del binario e una impostazione admin per il tetto; nessuna dipendenza nuova fino al progetto finale.
+
+9. **Contenuti fuori dal repository** (piano «Contenuti nel database e correzione sul server», approvato da Luca il 15 dicembre 2026; #207, #210). Lezioni, esercizi, soluzioni, test nascosti, esami e test d'ingresso stanno solo nel database: `content_entries` per la parte mostrabile, `content_keys` per quella segreta, che le pagine non leggono mai. Il repository tiene tipi, schemi, loader e un piccolo curriculum finto, su cui girano test, eval ed e2e. Chi scrive contenuti lavora su un export (`content:export`) fuori dal repository e pubblica con `content:import --republish`, finché non c'è la console degli autori; i controlli sui contenuti veri girano su quell'export (`PYLAB_CONTENT_FILE`) e, con #208, alla pubblicazione e ogni notte sul server.
 
 ## Open questions
 

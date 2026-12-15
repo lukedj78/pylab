@@ -1,6 +1,6 @@
-import { getItem } from "@pylab/curriculum";
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake, lessonOf } from "./curriculum.ts";
 import { freshEmail, say, signUpWithInvite, typeCode } from "./invitee";
 import { signInWithCode } from "./outbox";
 
@@ -9,6 +9,18 @@ import { signInWithCode } from "./outbox";
  * are checked on the server, a failing exercise gets three hints and, after a yes, the solution, and a Python error is
  * explained. The e2e server's model is a mock (e2e/mock-model.mjs; tutor.e2e.ts checks what it is asked).
  */
+const first = lessonOf("p1-m1-l1");
+if (!first) throw new Error("no first lesson");
+const [closedFirst, , closedLast] = first.practice.map((id) => fake.getItem(id));
+const bugItem = fake.getItem(first.check[0] ?? "");
+if (!closedFirst || !("answer" in closedFirst)) throw new Error("the first exercise is not a closed item");
+if (!closedLast || !("answer" in closedLast)) throw new Error("the last exercise is not a closed item");
+if (!bugItem || !("solution" in bugItem)) throw new Error("the check is not a bug item");
+const firstExercise = fake.getItem(first.practice[1] ?? "");
+if (!firstExercise || !("solution" in firstExercise)) throw new Error("the second exercise is not a code item");
+/** The first line of a reference solution: what the page shows of it, whatever the width. */
+const firstLine = (solution: string) => solution.split("\n")[0] ?? "";
+
 test.describe
   .serial("Today and the first lesson", () => {
     test("Today starts P1 and opens lesson 1, whose example runs in the browser", async ({ page }) => {
@@ -16,7 +28,7 @@ test.describe
       await page.goto("/en/app");
       // A fresh account has no path yet (C1 empty): the one action starts P1.
       await page.getByRole("button", { name: "Start from P1" }).click();
-      await expect(page.getByRole("heading", { name: "Your first program" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: first.title.en })).toBeVisible();
       await expect(page.getByText("0 of 5 days")).toBeVisible();
 
       await page.getByTestId("continue-lesson").click();
@@ -25,7 +37,7 @@ test.describe
       const run = page.getByRole("button", { name: /^Run/ });
       await expect(run).toBeEnabled({ timeout: 45_000 });
       await run.click();
-      await expect(page.getByTestId("output")).toContainText("2 + 3 = 5");
+      await expect(page.getByTestId("output")).toContainText(first.discover.example.stdout);
       await page.getByTestId("next-step").click();
       await expect(page.getByText("Exercise 1 of 3")).toBeVisible();
     });
@@ -33,7 +45,10 @@ test.describe
     test("a closed answer is checked on the server and lets the learner move on", async ({ page }) => {
       await signInWithCode(page, ADMIN_EMAIL);
       await page.goto("/en/app/lesson/p1-m1-l1");
-      await page.getByRole("radio", { name: "Total:10" }).click();
+      await page
+        .getByRole("radio")
+        .nth((closedFirst.answer + 1) % 4)
+        .click();
       await page.getByTestId("check").click();
       await expect(page.getByTestId("closed-feedback")).toContainText("Not quite");
       await page.getByTestId("next-step").click();
@@ -62,7 +77,7 @@ test.describe
       await drawer.getByTestId("tutor-show-solution").click();
       await expect(page.getByText("The exercise will not count as solved.")).toBeVisible();
       await page.getByTestId("tutor-confirm-solution").click();
-      await expect(drawer.getByTestId("tutor-solution")).toContainText('print("I am learning Python")');
+      await expect(drawer.getByTestId("tutor-solution")).toContainText(firstLine(firstExercise.solution));
       await page.getByRole("button", { name: "Close the tutor" }).click();
       // Seen the solution: the learner can move on, and the exercise is not counted as solved.
       await expect(page.getByText("You saw the solution")).toBeVisible();
@@ -73,7 +88,7 @@ test.describe
     test("a Python error is shown in plain words and explained without a model", async ({ page }) => {
       await signInWithCode(page, ADMIN_EMAIL);
       await page.goto("/en/app/lesson/p1-m1-l1");
-      await page.getByRole("radio", { name: "Nothing: it is a comment" }).click();
+      await page.getByRole("radio").nth(closedLast.answer).click();
       await page.getByTestId("check").click();
       await expect(page.getByTestId("closed-feedback")).toContainText("Right!");
       await page.getByTestId("next-step").click();
@@ -99,21 +114,15 @@ test.describe
 
       await page.getByRole("textbox", { name: "Code editor" }).click();
       await page.keyboard.press("ControlOrMeta+A");
-      await page.keyboard.type('print("Good morning")');
+      await page.keyboard.type(bugItem.solution);
       await page.getByTestId("check").click();
       await expect(page.getByTestId("verdict")).toContainText("Solved");
       await page.getByTestId("next-step").click();
 
-      // The last check has a hidden test: the server grades it (#181).
-      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
-      await typeCode(page, "en", 'print("Coffee", 2)\nprint("Total:", 2 * 3)');
-      await page.getByTestId("check").click();
-      await expect(page.getByTestId("verdict")).toContainText("Solved", { timeout: 30_000 });
-      await page.getByTestId("next-step").click();
       await expect(page.getByTestId("lesson-done-title")).toContainText(": done");
       await expect(page).toHaveURL(/\/app\/lesson\/p1-m1-l1\/done/);
       await page.getByTestId("back-to-today").click();
-      await expect(page.getByRole("heading", { name: "Variables" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: fake.getLesson("p1-m1-l2")?.title.en })).toBeVisible();
     });
   });
 
@@ -122,30 +131,20 @@ test("an exercise that prints the answer without what it asks to use is not solv
 }) => {
   await signUpWithInvite(page, "en", freshEmail("requires"));
   await page.getByRole("button", { name: say("en", "Today.startP1") }).click();
-  // Lesson 3 of P1: two closed items, then ex-p1-02, which asks for // and % (requires: arithmetic).
-  await page.goto("/en/app/lesson/p1-m1-l3");
+  // Lesson 2 of the second module: its first exercise (ex-p1-05) asks for a for loop.
+  const exercise = fake.getItem("ex-p1-05");
+  if (!exercise || !("solution" in exercise) || !("requires" in exercise)) throw new Error("ex-p1-05 requires nothing");
+  await page.goto("/en/app/lesson/p1-m2-l2");
   await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled({ timeout: 45_000 });
   await page.getByTestId("next-step").click();
-  for (const id of ["out-p1-03", "out-p1-04"]) {
-    const item = getItem(id);
-    if (!item || !("answer" in item)) throw new Error(`${id} is not closed`);
-    await page.getByRole("radio").nth(item.answer).click();
-    await page.getByTestId("check").click();
-    await expect(page.getByTestId("closed-feedback")).toBeVisible();
-    await page.getByTestId("next-step").click();
-  }
   await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
-  await typeCode(page, "en", 'minutes = 135\nprint("2 15")');
+  await typeCode(page, "en", `print(${exercise.tests[0]?.stdout})`);
   await page.getByTestId("check").click();
   const verdict = page.getByTestId("verdict");
   await expect(verdict).toHaveAttribute("data-verdict", "missing");
-  await expect(verdict).toContainText(
-    "The output is right, but the exercise asks you to use: arithmetic (+, -, *, /).",
-  );
+  await expect(verdict).toContainText("The output is right, but the exercise asks you to use: a for loop.");
   await expect(page.getByTestId("next-step")).toHaveCount(0);
 
-  const exercise = getItem("ex-p1-02");
-  if (!exercise || !("solution" in exercise)) throw new Error("ex-p1-02 is not a code item");
   await typeCode(page, "en", exercise.solution);
   await page.getByTestId("check").click();
   await expect(verdict).toHaveAttribute("data-verdict", "passed");

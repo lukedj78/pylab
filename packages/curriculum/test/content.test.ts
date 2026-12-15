@@ -1,20 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  CONTENT_DATA,
+  EXAM_FORMS,
+  EXAM_ITEMS,
+  ITEMS,
+  MISTAKES,
+  MODULES,
+  OBJECTIVES,
+  PLACEMENT_ITEMS,
+} from "../scripts/content-under-test.ts";
+import {
+  AI_FIXTURE_ITEM,
   assembleItem,
   buildContent,
   ContentError,
   type ContentRow,
   type ContentSource,
+  compareContent,
+  contentRowsOf,
   createContentLoader,
-  EXAM_FORMS,
-  EXAM_ITEMS,
-  examFormId,
-  ITEMS,
+  createCurriculum,
   type Item,
-  MISTAKES,
-  MODULES,
-  OBJECTIVES,
-  PLACEMENT_ITEMS,
   PUBLIC_SCHEMAS,
   publicItemSchema,
   splitItem,
@@ -26,48 +32,9 @@ function normalized(item: Item): Item {
   return { ...item, tests: [...item.tests.filter((t) => !t.hidden), ...item.tests.filter((t) => t.hidden)] };
 }
 
-/** Today's curriculum as database rows, the way the import (issue #207) will write them. */
+/** Today's curriculum as database rows, the way the import (issue #207) writes them, in no particular order. */
 function repositoryRows(): ContentRow[] {
-  const rows: ContentRow[] = [];
-  const add = (row: Omit<ContentRow, "version" | "secret"> & { secret?: unknown }): void => {
-    rows.push({ version: 1, secret: null, ...row });
-  };
-  for (const [position, o] of OBJECTIVES.entries()) {
-    add({ id: o.id, type: "objective", band: o.band, position, public: o });
-  }
-  for (const [position, m] of MISTAKES.entries()) {
-    add({ id: m.code, type: "mistake", band: null, position, public: m });
-  }
-  const banks = [
-    ["item", ITEMS],
-    ["exam_item", EXAM_ITEMS],
-    ["placement_item", PLACEMENT_ITEMS],
-  ] as const;
-  for (const [type, bank] of banks) {
-    bank.forEach((item, position) => {
-      const { public: shown, key } = splitItem(item);
-      add({ id: item.id, type, band: item.band, position, public: shown, secret: key });
-    });
-  }
-  let step = 0;
-  MODULES.forEach((module, position) => {
-    const { lessons, project, ...rest } = module;
-    add({
-      id: module.id,
-      type: "module",
-      band: module.band,
-      position,
-      public: { ...rest, lessons: lessons.map((l) => l.id), project: project.id },
-    });
-    for (const lesson of [...lessons, project]) {
-      add({ id: lesson.id, type: "lesson", band: module.band, position: step++, public: lesson });
-    }
-  });
-  for (const [position, form] of Object.values(EXAM_FORMS).flat().entries()) {
-    add({ id: examFormId(form), type: "exam_form", band: form.band, position, public: form });
-  }
-  // The database returns rows in no particular order.
-  return rows.reverse();
+  return contentRowsOf(CONTENT_DATA).reverse();
 }
 
 describe("content schemas", () => {
@@ -126,6 +93,15 @@ describe("content schemas", () => {
       const result = PUBLIC_SCHEMAS[row.type].safeParse(row.public);
       expect(result.success, `${row.type} ${row.id}: ${result.error?.message}`).toBe(true);
     }
+  });
+});
+
+describe("the recorded responses of an AI exercise (#231)", () => {
+  it("travel in the public part (the browser runs them) and come back whole", () => {
+    const { public: shown, key } = splitItem(AI_FIXTURE_ITEM);
+    expect(key).not.toHaveProperty("ai");
+    expect(shown).toMatchObject({ ai: AI_FIXTURE_ITEM.ai });
+    expect(assembleItem(shown, key)).toEqual(normalized(AI_FIXTURE_ITEM));
   });
 });
 
@@ -298,5 +274,76 @@ describe("createContentLoader", () => {
       repositoryRows().map((r) => (r.type === "item" ? { ...r, secret: null } : r)),
     );
     await expect(createContentLoader(broken.source).get()).rejects.toBeInstanceOf(ContentError);
+  });
+});
+
+describe("the Curriculum lookups", () => {
+  const curriculum = createCurriculum(buildContent(3, repositoryRows()));
+
+  it("find every entry by id, in the order of the path", () => {
+    expect(curriculum.release).toBe(3);
+    expect(curriculum.getItem("ex-p1-01")?.kind).toBe("code_exercise");
+    expect(curriculum.getLesson("p1-m1-project")?.id).toBe("p1-m1-project");
+    expect(curriculum.getObjective("P1.BAS.1")?.band).toBe("P1");
+    expect(curriculum.getExamItem(EXAM_ITEMS[0]?.id ?? "")).toBeDefined();
+    expect(curriculum.getPlacementItem(PLACEMENT_ITEMS[0]?.id ?? "")).toBeDefined();
+    expect(curriculum.getItem("nope")).toBeUndefined();
+    expect(curriculum.pathSteps().map((step) => step.id)).toEqual(
+      MODULES.flatMap((m) => [...m.lessons, m.project]).map((step) => step.id),
+    );
+    expect(curriculum.nextStep("p1-m1-l1")?.id).toBe("p1-m1-l2");
+    expect(curriculum.nextStep(curriculum.pathSteps().at(-1)?.id ?? "")).toBeUndefined();
+    expect(curriculum.examForm("P1", 2)?.version).toBe(2);
+    expect(curriculum.examForm("P4", 1)).toBeUndefined();
+    expect(curriculum.hasExam("P3")).toBe(true);
+    expect(curriculum.hasExam("P5")).toBe(false);
+  });
+
+  it("note the version of each entry, for what an attempt or a submission stores", () => {
+    expect(curriculum.versionOf("ex-p1-01")).toBe(1);
+    expect(curriculum.formVersionOf({ band: "P1", version: 2 })).toBe(1);
+    expect(curriculum.versionOf("nope")).toBeUndefined();
+  });
+
+  it("are built once per release", () => {
+    const content = buildContent(1, repositoryRows());
+    expect(createCurriculum(content)).toBe(createCurriculum(content));
+  });
+});
+
+describe("the comparison of the database with the repository", () => {
+  const data = CONTENT_DATA;
+  const read = () => createCurriculum(buildContent(1, repositoryRows()));
+
+  it("is equal after an import, entry by entry, hidden tests and right options included", () => {
+    const result = compareContent(read(), data);
+    expect(result.differences).toEqual([]);
+    expect(result.equal).toBe(true);
+    expect(result.counts.items).toEqual({ published: ITEMS.length, repository: ITEMS.length });
+  });
+
+  it("names an entry that differs, one that is missing and one that is extra", () => {
+    const code = ITEMS.find((item) => item.kind === "code_exercise");
+    if (code?.kind !== "code_exercise") throw new Error("fixture item missing");
+    const changed = {
+      ...data,
+      items: data.items.map((item) => (item.id === code.id ? { ...code, solution: `${code.solution} ` } : item)),
+      objectives: data.objectives.slice(1),
+    };
+    const result = compareContent(read(), changed);
+    expect(result.equal).toBe(false);
+    expect(result.differences).toContain(`items: ${code.id} differs`);
+    expect(result.differences).toContain(`objectives: ${OBJECTIVES[0]?.id} is in the database, not in the repository`);
+  });
+
+  it("sees a changed right option", () => {
+    const closed = ITEMS.find((item) => item.kind === "multiple_choice");
+    if (closed?.kind !== "multiple_choice") throw new Error("fixture item missing");
+    const answer = ((closed.answer + 1) % 4) as 0 | 1 | 2 | 3;
+    const result = compareContent(read(), {
+      ...data,
+      items: data.items.map((item) => (item.id === closed.id ? { ...closed, answer } : item)),
+    });
+    expect(result.differences).toEqual([`items: ${closed.id} differs`]);
   });
 });

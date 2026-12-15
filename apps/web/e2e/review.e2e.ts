@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { getItem, getLesson } from "@pylab/curriculum";
 import pg from "pg";
 import { databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
 import { freshEmail, say, signUpWithInvite } from "./invitee";
 
 /**
@@ -38,7 +38,7 @@ async function finishLessonsTwoDaysAgo(email: string) {
 
 /** The predict-the-output item each card asks first, and its right option. */
 function closed(itemId: string) {
-  const item = getItem(itemId);
+  const item = fake.getItem(itemId);
   if (item?.kind !== "predict_output") throw new Error(`${itemId} is not a predict-the-output item`);
   return { right: item.options[item.answer], wrong: item.options[(item.answer + 1) % 4] };
 }
@@ -77,13 +77,13 @@ test("the review: nothing yet, two due cards one at a time, then nothing due tod
   // Card 1 of 2: the first lesson's item, answered right.
   const card = page.getByTestId("review-card");
   await expect(page.getByTestId("review-position")).toHaveText("1/2");
-  await expect(card).toContainText(getLesson("p1-m1-l1")?.title.en ?? "");
+  await expect(card).toContainText(fake.getLesson("p1-m1-l1")?.title.en ?? "");
   expect(await axeFinds(page)).toEqual([]);
   const first = closed("out-p1-01");
   await card.getByText(first.right as string, { exact: true }).click();
   await page.getByTestId("review-check").click();
   await expect(page.getByTestId("closed-feedback")).toContainText(say("en", "Lesson.right"));
-  await expect(page.getByTestId("review-remember")).toContainText(getLesson("p1-m1-l1")?.remember.en ?? "");
+  await expect(page.getByTestId("review-remember")).toContainText(fake.getLesson("p1-m1-l1")?.remember.en ?? "");
   await page.getByTestId("review-next").click();
 
   // Card 2 of 2: the second lesson's item, answered wrong.

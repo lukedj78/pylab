@@ -1,4 +1,4 @@
-import { codeLines, itemFor, type ReviewCardRecord } from "./cards.ts";
+import { codeLines, itemFor, type ReviewCardRecord, type ReviewCurriculum } from "./cards.ts";
 import { gradeAnswer } from "./grading.ts";
 import { type FsrsMemory, type FsrsReviewLog, type SchedulerOptions, scheduleReview } from "./scheduler.ts";
 
@@ -36,12 +36,13 @@ export class ReviewAnswerError extends Error {
 
 /** Grades an answer from correctness and time, and schedules the card with FSRS. Pure. */
 export async function applyAnswer(
+  curriculum: ReviewCurriculum,
   card: ReviewCardRecord,
   input: AnswerInput,
   now: Date,
   options: SchedulerOptions = {},
 ): Promise<AppliedReview> {
-  const item = itemFor(card);
+  const item = itemFor(curriculum, card);
   if (!item || item.id !== input.itemId) throw new ReviewAnswerError("stale_item", "the card asks another item now");
   if (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= item.options.length) {
     throw new ReviewAnswerError("bad_choice", "choice out of range");

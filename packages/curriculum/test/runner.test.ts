@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fillTemplate, ITEMS, type Item, MODULES, type Runner } from "../src/index.ts";
+import { ITEMS, MODULES } from "../scripts/content-under-test.ts";
+import { fillTemplate, type Item, type Runner } from "../src/index.ts";
 import { serverModulesOf } from "./python.ts";
 
 /**

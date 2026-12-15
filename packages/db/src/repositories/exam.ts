@@ -30,6 +30,8 @@ export type NewExamAttempt = {
   version: number;
   rulesVersion: string;
   carried: readonly ExamSkill[];
+  /** The published version of the form's entry (content_entries) the attempt took. */
+  formContentVersion?: number | null;
 };
 
 export type NewExamResponse = {
@@ -38,6 +40,8 @@ export type NewExamResponse = {
   itemId: string;
   choice: number | null;
   correct: boolean;
+  /** The published version of the item answered (content_entries). */
+  itemVersion?: number | null;
 };
 
 export type ExamGrade = {

@@ -1,8 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem, MODULES } from "@pylab/curriculum";
 import { type Db, type LessonProgressRow as LessonRow, profileRepository, schema } from "@pylab/db";
-import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +17,7 @@ import {
   setAnalyticsAdapter,
   startPath,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -29,6 +28,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -37,15 +37,9 @@ beforeEach(() => setAnalyticsAdapter(memoryAnalytics()));
 afterEach(() => setAnalyticsAdapter(undefined));
 
 const L1 = "p1-m1-l1";
-const server = {
-  runner: createServerRunner({ client: localProcessClient() }),
-  log: { error: () => {}, warn: () => {} },
-};
-const receipt = getItem("ex-p1-14");
-if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
-const pass = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
-const fail = { results: [{ name: "prints_two_lines", passed: false }], errorKind: null };
-const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
+const pass = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
+const fail = { results: [{ name: "prints_the_number", passed: false }], errorKind: null };
+const fix = { results: [{ name: "prints_message", passed: true }], errorKind: null };
 const stateOf = (views: Awaited<ReturnType<typeof getMilestones>>, id: string) => views.find((v) => v.id === id)?.state;
 
 describe("milestones from practice", () => {
@@ -64,9 +58,9 @@ describe("milestones from practice", () => {
     const now = new Date("2026-12-14T10:00:00Z");
     await advanceLesson(anna, L1, 1, { db, now });
     // A closed answer, right or wrong, is not a program: it earns nothing.
-    const wrong = await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 3 }, { db, now });
+    const wrong = await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db, now });
     expect(wrong.newMilestones).toEqual([]);
-    const right = await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db, now });
+    const right = await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db, now });
     expect(right.newMilestones).toEqual([]);
     await advanceLesson(anna, L1, 2, { db, now });
     const first = await checkPracticeCode(
@@ -87,7 +81,7 @@ describe("milestones from practice", () => {
     const db = await database();
     await startPath(anna, "P1_P2", { db });
     await advanceLesson(anna, L1, 1, { db });
-    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db });
+    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db });
     await advanceLesson(anna, L1, 2, { db });
     expect(
       (await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: fail }, { db }))
@@ -103,22 +97,15 @@ describe("milestones from practice", () => {
     await startPath(anna, "P1_P2", { db });
     const now = new Date("2026-12-14T10:00:00Z");
     await advanceLesson(anna, L1, 1, { db, now });
-    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db, now });
+    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db, now });
     await advanceLesson(anna, L1, 2, { db, now });
     await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db, now });
     await advanceLesson(anna, L1, 3, { db, now });
     await answerClosedItem(anna, { lessonId: L1, itemId: "mc-p1-01", choice: 0 }, { db, now });
     await advanceLesson(anna, L1, 4, { db, now });
     await checkPracticeCode(anna, { lessonId: L1, itemId: "bug-p1-01", code: "y", browser: fix }, { db, now });
-    await advanceLesson(anna, L1, 5, { db, now });
-    // The last check has a hidden test: the server grades it.
-    await checkPracticeCode(
-      anna,
-      { lessonId: L1, itemId: "ex-p1-14", code: receipt.solution, browser: null },
-      { db, now, ...server },
-    );
-    const done = await advanceLesson(anna, L1, 6, { db, now });
-    expect(done).toMatchObject({ step: 5, completed: true });
+    const done = await advanceLesson(anna, L1, 5, { db, now });
+    expect(done).toMatchObject({ step: 4, completed: true });
     expect([...done.newMilestones].sort()).toEqual(["first-lesson", "no-hints"]);
     const views = await getMilestones(anna, { db, now });
     expect(stateOf(views, "first-run")).toBe("earned");
@@ -136,7 +123,7 @@ describe("milestones from practice", () => {
     const db = await database();
     await startPath(anna, "P1_P2", { db });
     await advanceLesson(anna, L1, 1, { db });
-    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db });
+    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db });
     await advanceLesson(anna, L1, 2, { db });
     await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db });
     expect((await getMilestones(anna, { db })).find((v) => v.id === "first-run")?.isNew).toBe(true);
@@ -170,7 +157,7 @@ describe("milestones from practice", () => {
     // One passing attempt on Monday 14 December: one session, the current week, still going.
     const now = new Date("2026-12-14T10:00:00Z");
     await advanceLesson(anna, L1, 1, { db, now });
-    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 0 }, { db, now });
+    await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db, now });
     await advanceLesson(anna, L1, 2, { db, now });
     await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db, now });
     const board = await getMilestoneBoard(anna, { db, now: new Date("2026-12-18T10:00:00Z") });
@@ -208,25 +195,25 @@ describe("the facts behind the rules", () => {
   const rome = "Europe/Rome";
 
   it("a module counts as completed only with every lesson and the mini-project", () => {
-    const module = MODULES[0];
+    const module = fake.modules[0];
     if (!module) throw new Error("no module");
     const ids = [...module.lessons.map((lesson) => lesson.id), module.project.id];
     const rows = ids.map((id) => row(id));
-    expect(milestoneFacts(rows, [], "2026-12-14", rome).modulesCompleted).toBe(1);
-    expect(milestoneFacts(rows.slice(0, -1), [], "2026-12-14", rome).modulesCompleted).toBe(0);
+    expect(milestoneFacts(fake, rows, [], "2026-12-14", rome).modulesCompleted).toBe(1);
+    expect(milestoneFacts(fake, rows.slice(0, -1), [], "2026-12-14", rome).modulesCompleted).toBe(0);
   });
 
   it("three exercises of one lesson right at the first attempt make 'first-try'", () => {
-    const [a, b, c] = MODULES[0]?.lessons[0]?.practice ?? [];
+    const [a, b, c] = fake.modules[0]?.lessons[0]?.practice ?? [];
     if (!a || !b || !c) throw new Error("lesson needs three exercises");
     const first = [a, b, c].map((id) => attempt(id, true, "2026-12-14T09:00:00Z"));
-    expect(milestoneFacts([row("p1-m1-l1")], first, "2026-12-14", rome).bestFirstTryInLesson).toBe(3);
+    expect(milestoneFacts(fake, [row("p1-m1-l1")], first, "2026-12-14", rome).bestFirstTryInLesson).toBe(3);
     const retried = [
       attempt(a, false, "2026-12-14T09:00:00Z"),
       attempt(a, true, "2026-12-14T09:01:00Z"),
       ...first.slice(1),
     ];
-    expect(milestoneFacts([row("p1-m1-l1")], retried, "2026-12-14", rome).bestFirstTryInLesson).toBe(2);
+    expect(milestoneFacts(fake, [row("p1-m1-l1")], retried, "2026-12-14", rome).bestFirstTryInLesson).toBe(2);
   });
 
   it("'error fixed' needs a red then a green code run, and not a shown solution", () => {
@@ -234,16 +221,19 @@ describe("the facts behind the rules", () => {
       attempt("ex-p1-01", false, "2026-12-14T09:00:00Z"),
       attempt("ex-p1-01", true, "2026-12-14T09:05:00Z"),
     ];
-    expect(milestoneFacts([row("p1-m1-l1")], outcomes, "2026-12-14", rome).errorsFixed).toBe(1);
+    expect(milestoneFacts(fake, [row("p1-m1-l1")], outcomes, "2026-12-14", rome).errorsFixed).toBe(1);
     expect(
-      milestoneFacts([row("p1-m1-l1", { solutionShown: ["ex-p1-01"] })], outcomes, "2026-12-14", rome).errorsFixed,
+      milestoneFacts(fake, [row("p1-m1-l1", { solutionShown: ["ex-p1-01"] })], outcomes, "2026-12-14", rome)
+        .errorsFixed,
     ).toBe(0);
-    expect(milestoneFacts([], [outcomes[1] as (typeof outcomes)[number]], "2026-12-14", rome).errorsFixed).toBe(0);
+    expect(milestoneFacts(fake, [], [outcomes[1] as (typeof outcomes)[number]], "2026-12-14", rome).errorsFixed).toBe(
+      0,
+    );
   });
 
   it("a lesson finished after a hint or a shown solution is not 'without help'", () => {
     const facts = (patch: Partial<LessonRow>) =>
-      milestoneFacts([row("p1-m1-l1", patch)], [], "2026-12-14", rome).lessonsWithoutHelp;
+      milestoneFacts(fake, [row("p1-m1-l1", patch)], [], "2026-12-14", rome).lessonsWithoutHelp;
     expect(facts({})).toBe(1);
     expect(facts({ hints: { "ex-p1-01": 1 } })).toBe(0);
     expect(facts({ solutionShown: ["ex-p1-01"] })).toBe(0);
@@ -257,10 +247,10 @@ describe("the facts behind the rules", () => {
       attempt("ex-p1-01", true, "2026-12-09T10:00:00Z"),
       attempt("ex-p1-01", true, "2026-12-10T10:00:00Z"),
     ];
-    const rome1 = milestoneFacts([], outcomes, "2026-12-14", rome);
+    const rome1 = milestoneFacts(fake, [], outcomes, "2026-12-14", rome);
     expect(rome1.practiceDays).toBe(3);
     expect(rome1.bestWeekDays).toBe(2);
-    expect(milestoneFacts([], outcomes, "2026-12-14", "UTC").bestWeekDays).toBe(3);
+    expect(milestoneFacts(fake, [], outcomes, "2026-12-14", "UTC").bestWeekDays).toBe(3);
   });
 
   it("placement and exam runs are not practice days", () => {
@@ -268,7 +258,7 @@ describe("the facts behind the rules", () => {
       { ...attempt("ex-p1-01", true, "2026-12-14T10:00:00Z"), context: "placement" as const },
       { ...attempt("ex-p1-01", true, "2026-12-13T10:00:00Z"), context: "exam" as const },
     ];
-    const facts = milestoneFacts([], outcomes, "2026-12-14", rome);
+    const facts = milestoneFacts(fake, [], outcomes, "2026-12-14", rome);
     expect(facts.practiceDays).toBe(0);
     expect(facts.bestWeekDays).toBe(0);
   });

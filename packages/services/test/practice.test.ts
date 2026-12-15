@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { getItem } from "@pylab/curriculum";
 import { codeSubmissionRepository, type Db, itemAnswerRepository, schema } from "@pylab/db";
 import type { RunRequest, RunResult, SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
@@ -23,6 +22,9 @@ import {
   setAnalyticsAdapter,
   startPath,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
+
+const { getItem } = fake;
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -34,6 +36,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -114,31 +117,22 @@ describe("today", () => {
     await startPath(anna, "P1_P2", { db });
     const now = new Date("2026-12-14T10:00:00Z");
     await advanceLesson(anna, "p1-m1-l1", 1, { db, now });
-    await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 0 }, { db });
+    await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 1 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 2, { db, now });
-    const run = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
+    const run = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "x", browser: run }, { db });
     await advanceLesson(anna, "p1-m1-l1", 3, { db, now });
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-01", choice: 0 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
-    const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
+    const fix = { results: [{ name: "prints_message", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
-    await advanceLesson(anna, "p1-m1-l1", 5, { db, now });
-    // The last check has a hidden test: the server grades it (#181).
-    const receipt = getItem("ex-p1-14");
-    if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
-    await checkPracticeCode(
-      anna,
-      { lessonId: "p1-m1-l1", itemId: "ex-p1-14", code: receipt.solution, browser: null },
-      { db, runner: spyRunner(), log: quiet },
-    );
-    expect(await advanceLesson(anna, "p1-m1-l1", 6, { db, now })).toMatchObject({ step: 5, completed: true });
+    expect(await advanceLesson(anna, "p1-m1-l1", 5, { db, now })).toMatchObject({ step: 4, completed: true });
 
     const today = await getTodayOverview(anna, { db, now: new Date() });
     expect(today.completed).toEqual(["p1-m1-l1"]);
     expect(today.next?.kind === "lesson" && today.next.place.step.id).toBe("p1-m1-l2");
     expect(today.week.practisedDays).toBeGreaterThanOrEqual(1);
-    expect(today.lastResult).toEqual({ lessonId: "p1-m1-l1", firstTry: 4, solved: 4, total: 5 });
+    expect(today.lastResult).toEqual({ lessonId: "p1-m1-l1", firstTry: 3, solved: 3, total: 4 });
     expect((await getTodayOverview(bruno, { db })).completed).toEqual([]);
   });
 });
@@ -146,8 +140,8 @@ describe("today", () => {
 describe("the end of a lesson", () => {
   async function finishFirstLesson(db: Db, now: Date) {
     await startPath(anna, "P1_P2", { db });
-    const red = { results: [{ name: "prints_two_lines", passed: false }], errorKind: "assertion" as const };
-    const green = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
+    const red = { results: [{ name: "prints_the_number", passed: false }], errorKind: "assertion" as const };
+    const green = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
     await advanceLesson(anna, "p1-m1-l1", 1, { db, now });
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 0 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 2, { db, now });
@@ -160,18 +154,9 @@ describe("the end of a lesson", () => {
     await advanceLesson(anna, "p1-m1-l1", 3, { db, now });
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-01", choice: 0 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
-    const fix = { results: [{ name: "prints_greeting", passed: true }], errorKind: null };
+    const fix = { results: [{ name: "prints_message", passed: true }], errorKind: null };
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
-    await advanceLesson(anna, "p1-m1-l1", 5, { db, now });
-    // The last check has a hidden test: the server grades it (#181).
-    const receipt = getItem("ex-p1-14");
-    if (!receipt || !("solution" in receipt)) throw new Error("ex-p1-14 is not a code item");
-    await checkPracticeCode(
-      anna,
-      { lessonId: "p1-m1-l1", itemId: "ex-p1-14", code: receipt.solution, browser: null },
-      { db, runner: spyRunner(), log: quiet },
-    );
-    return advanceLesson(anna, "p1-m1-l1", 6, { db, now });
+    return advanceLesson(anna, "p1-m1-l1", 5, { db, now });
   }
 
   it("fires session_completed once, as the activation when it is the first, and not again on a second visit", async () => {
@@ -179,7 +164,7 @@ describe("the end of a lesson", () => {
     // Answers are stamped with the real clock: the lesson is finished on that same day.
     const now = new Date();
     await finishFirstLesson(db, now);
-    await advanceLesson(anna, "p1-m1-l1", 6, { db, now: new Date(now.getTime() + 60_000) });
+    await advanceLesson(anna, "p1-m1-l1", 5, { db, now: new Date(now.getTime() + 60_000) });
     const sessions = events.events.filter((e) => e.event === "session_completed");
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.properties).toMatchObject({ sessionId: "p1-m1-l1", first: true });
@@ -193,7 +178,7 @@ describe("the end of a lesson", () => {
     await finishFirstLesson(db, now);
     const done = await getLessonDone(anna, "p1-m1-l1", { db, now });
     expect(done).toMatchObject({
-      exercises: { solved: 4, total: 5 },
+      exercises: { solved: 2, total: 4 },
       helpsUsed: 0,
       moduleProgress: { done: 1 },
       week: { practisedDays: 1 },
@@ -210,7 +195,7 @@ describe("the lesson flow", () => {
   it("serves the lesson with its pages and resumes where the learner was", async () => {
     const db = await database();
     const view = await getLessonView(anna, "p1-m1-l1", { db });
-    expect(view.pages.map((p) => p.kind)).toEqual(["concept", "item", "item", "item", "item", "item"]);
+    expect(view.pages.map((p) => p.kind)).toEqual(["concept", "item", "item", "item", "item"]);
     expect(view.concept.example?.code).toContain("print");
     expect(view.progress).toMatchObject({ step: 0, completed: false, resolved: [] });
     const project = await getLessonView(anna, "p1-m1-project", { db });
@@ -224,7 +209,7 @@ describe("the lesson flow", () => {
     expect(await advanceLesson(anna, "p1-m1-l1", 1, { db })).toMatchObject({ step: 1, completed: false });
     await expect(advanceLesson(anna, "p1-m1-l1", 2, { db })).rejects.toMatchObject({ code: "not_reachable" });
     const wrong = await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 3 }, { db });
-    expect(wrong).toMatchObject({ correct: false, answer: 0 });
+    expect(wrong).toMatchObject({ correct: false, answer: 1 });
     expect(wrong.rationale.it.length).toBeGreaterThan(0);
     expect(await advanceLesson(anna, "p1-m1-l1", 2, { db })).toMatchObject({ step: 2, completed: false });
     expect(await advanceLesson(anna, "p1-m1-l1", 0, { db })).toMatchObject({ step: 0, completed: false });
@@ -237,7 +222,7 @@ describe("the lesson flow", () => {
   it("refuses answers to items outside the lesson, to code items and out of range", async () => {
     const db = await database();
     await expect(
-      answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-05", choice: 0 }, { db }),
+      answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-04", choice: 0 }, { db }),
     ).rejects.toMatchObject({ code: "not_found" });
     await expect(
       answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "ex-p1-01", choice: 0 }, { db }),
@@ -252,7 +237,7 @@ describe("checking code", () => {
   it("a failed visible test decides in the browser, without the server", async () => {
     const db = await database();
     const runner = spyRunner();
-    const browser = { results: [{ name: "prints_two_lines", passed: false }], errorKind: null, durationMs: 12 };
+    const browser = { results: [{ name: "prints_the_number", passed: false }], errorKind: null, durationMs: 12 };
     const out = await checkPracticeCode(
       anna,
       { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(1)", browser },
@@ -266,7 +251,7 @@ describe("checking code", () => {
 
   it("a browser error fails every test", async () => {
     const db = await database();
-    const browser = { results: [{ name: "prints_two_lines", passed: true }], errorKind: "SyntaxError" };
+    const browser = { results: [{ name: "prints_the_number", passed: true }], errorKind: "SyntaxError" };
     const out = await checkPracticeCode(
       anna,
       { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(", browser },
@@ -283,7 +268,7 @@ describe("checking code", () => {
       .find((candidate) => candidate && "tests" in candidate && candidate.tests.some((t) => "hidden" in t && t.hidden));
     if (!item || !("solution" in item)) throw new Error("no item with hidden tests");
     const lessonId = (await import("@pylab/paths"))
-      .pathSteps("P1_P2")
+      .pathSteps(fake, "P1_P2")
       .find((step) =>
         "practice" in step ? [...step.practice, ...step.check].includes(item.id) : step.item === item.id,
       )?.id;
@@ -311,65 +296,57 @@ describe("checking code", () => {
   it("a program that prints the right output without the required constructs does not pass, and says why", async () => {
     const db = await database();
     const runner = spyRunner();
-    // The diary (ex-p2-24): rewriting the file with "w" prints the same diary as appending to it.
-    const rewrite = [
-      'with open("diary.txt", "w") as f:',
-      '    f.write("Day 1\\n" + input() + "\\n")',
-      'with open("diary.txt") as f:',
-      "    print(f.read())",
-    ].join("\n");
-    const visible = [
-      { name: "second_day", passed: true },
-      { name: "longer_entry", passed: true },
-    ];
-    const where = { lessonId: "p2-m5-l3", itemId: "ex-p2-24" };
+    // ex-p1-05 requires a loop: a bare print gives the same output without one.
+    const bare = "print(12)";
+    const visible = [{ name: "prints_the_number", passed: true }];
+    const where = { lessonId: "p1-m2-l2", itemId: "ex-p1-05" };
     const server = await checkPracticeCode(
       anna,
-      { ...where, code: rewrite, browser: { results: visible, errorKind: null } },
+      { ...where, code: bare, browser: { results: visible, errorKind: null } },
       { db, runner, log: quiet },
     );
-    expect(runner.requests[0]?.requires).toEqual(["open", "with", "append_mode"]);
-    expect(server).toMatchObject({ passed: false, runner: "server", passedCount: 3, total: 3 });
-    expect(server.missing).toEqual(["append_mode"]);
-    expect(server.server?.missing).toEqual(["append_mode"]);
+    expect(runner.requests[0]?.requires).toEqual(["for"]);
+    expect(server).toMatchObject({ passed: false, runner: "server", passedCount: 1, total: 1 });
+    expect(server.missing).toEqual(["for"]);
+    expect(server.server?.missing).toEqual(["for"]);
 
     // The browser found it first: it decides, without the server; names the item does not require are dropped.
     const browser = await checkPracticeCode(
       anna,
-      { ...where, code: rewrite, browser: { results: visible, errorKind: null, missing: ["append_mode", "goto"] } },
+      { ...where, code: bare, browser: { results: visible, errorKind: null, missing: ["for", "goto"] } },
       { db, runner, log: quiet },
     );
     expect(runner.requests).toHaveLength(1);
-    expect(browser).toMatchObject({ passed: false, runner: "browser", missing: ["append_mode"] });
+    expect(browser).toMatchObject({ passed: false, runner: "browser", missing: ["for"] });
     const rows = await codeSubmissionRepository.listRecent(db, anna.userId);
     expect(rows.filter((row) => row.runner === "browser")).toMatchObject([{ passed: false }]);
 
-    const solution = getItem("ex-p2-24");
-    if (!solution || !("solution" in solution)) throw new Error("ex-p2-24");
+    const solution = getItem("ex-p1-05");
+    if (!solution || !("solution" in solution)) throw new Error("ex-p1-05");
     const right = await checkPracticeCode(
       anna,
       { ...where, code: solution.solution, browser: { results: visible, errorKind: null, missing: [] } },
       { db, runner, log: quiet },
     );
-    expect(right).toMatchObject({ passed: true, runner: "server", missing: [] });
+    expect(right).toMatchObject({ passed: true, runner: "browser", missing: [] });
   }, 60_000);
 
   it("a browser report without the requires check does not decide an item that requires constructs", async () => {
     const db = await database();
     const runner = spyRunner();
-    // ex-p1-02 has no hidden tests, so a complete browser report would decide; this one predates the check.
+    // ex-p1-05 has no hidden tests, so a complete browser report would decide; this one predates the check.
     const out = await checkPracticeCode(
       anna,
       {
-        lessonId: "p1-m1-l3",
-        itemId: "ex-p1-02",
-        code: 'minutes = 135\nprint("2 15")',
-        browser: { results: [{ name: "prints_hours_and_minutes", passed: true }], errorKind: null },
+        lessonId: "p1-m2-l2",
+        itemId: "ex-p1-05",
+        code: "print(12)",
+        browser: { results: [{ name: "prints_the_number", passed: true }], errorKind: null },
       },
       { db, runner, log: quiet },
     );
-    expect(runner.requests[0]?.requires).toEqual(["arithmetic"]);
-    expect(out).toMatchObject({ passed: false, runner: "server", missing: ["arithmetic"] });
+    expect(runner.requests[0]?.requires).toEqual(["for"]);
+    expect(out).toMatchObject({ passed: false, runner: "server", missing: ["for"] });
   }, 60_000);
 
   it("Python not starting in the browser: the server runs it, within the daily cap", async () => {
@@ -380,7 +357,7 @@ describe("checking code", () => {
       {
         lessonId: "p1-m1-l1",
         itemId: "ex-p1-01",
-        code: 'print("Hello")\nprint("I am learning Python")',
+        code: "print(7)",
         browser: null,
       },
       { db, runner: spyRunner(), env, log: quiet },
@@ -456,7 +433,7 @@ describe("what counts towards the exam (PRD Decisions 6, #50 choice B)", () => {
       await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId, choice: answerOf(itemId) }, { db });
     }
     // Wrong code, but the client claims every visible test passed: the browser decides practice (no hidden tests).
-    const forged = { results: [{ name: "prints_two_lines", passed: true }], errorKind: null };
+    const forged = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
     const out = await checkPracticeCode(
       anna,
       { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print('nope')", browser: forged },

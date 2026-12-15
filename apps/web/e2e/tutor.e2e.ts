@@ -1,5 +1,6 @@
 import { modelPort } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { fake, lessonOf } from "./curriculum.ts";
 import { freshEmail, signUpWithInvite } from "./invitee";
 
 /**
@@ -8,6 +9,12 @@ import { freshEmail, signUpWithInvite } from "./invitee";
  * mock keeps what the app sent, so the test can check the request too. practice.e2e.ts covers the lesson flow and the
  * static explanations.
  */
+const lesson = lessonOf("p1-m1-l1");
+const [closedFirst, exercise, closedLast] = (lesson?.practice ?? []).map((id) => fake.getItem(id));
+if (!closedFirst || !("answer" in closedFirst) || !closedLast || !("answer" in closedLast))
+  throw new Error("closed items");
+if (!exercise || !("solution" in exercise)) throw new Error("exercise");
+
 const MOCK_REPLY = "Hi! I'm the PyLab tutor.";
 const sentToModel = async (request: import("@playwright/test").APIRequestContext) =>
   (await (await request.get(`http://127.0.0.1:${modelPort}/__requests`)).json()) as {
@@ -21,7 +28,10 @@ test("a graded hint and the explanation of a rare error come from the model", as
   await expect(run).toBeEnabled({ timeout: 45_000 });
   await run.click();
   await page.getByTestId("next-step").click();
-  await page.getByRole("radio", { name: "Total:10" }).click();
+  await page
+    .getByRole("radio")
+    .nth((closedFirst.answer + 1) % 4)
+    .click();
   await page.getByTestId("check").click();
   await page.getByTestId("next-step").click();
   // Exercise 2 is code: a wrong try, then a graded hint, which is the model's text with the learner's code in its request.
@@ -54,11 +64,11 @@ test("a graded hint and the explanation of a rare error come from the model", as
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
-  await page.keyboard.insertText('print("Hello")\nprint("I am learning Python")');
+  await page.keyboard.insertText(exercise.solution);
   await page.getByTestId("check").click();
   await expect(page.getByTestId("verdict")).toContainText("Solved");
   await page.getByTestId("next-step").click();
-  await page.getByRole("radio", { name: "Nothing: it is a comment" }).click();
+  await page.getByRole("radio").nth(closedLast.answer).click();
   await page.getByTestId("check").click();
   await page.getByTestId("next-step").click();
 

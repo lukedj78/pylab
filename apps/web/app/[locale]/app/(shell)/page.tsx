@@ -1,7 +1,13 @@
 import { pathBands } from "@pylab/contracts";
-import { getLesson } from "@pylab/curriculum";
 import { pathMap } from "@pylab/paths";
-import { getExamCard, getMilestones, getPlacementOutcome, getTodayOverview, getTraining } from "@pylab/services";
+import {
+  getExamCard,
+  getMilestones,
+  getPlacementOutcome,
+  getTodayOverview,
+  getTraining,
+  loadCurriculum,
+} from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
@@ -54,11 +60,12 @@ export default async function TodayPage({ params }: Props) {
     );
   }
 
-  const map = pathMap(overview.path, new Set(overview.completed));
+  const curriculum = await loadCurriculum();
+  const map = pathMap(curriculum, overview.path, new Set(overview.completed));
   const current = overview.next.kind === "lesson" ? overview.next.place : null;
   const currentModule =
     map.modules.find((entry) => entry.module.id === current?.module.id) ?? map.modules.at(-1) ?? null;
-  const last = overview.lastResult ? getLesson(overview.lastResult.lessonId) : undefined;
+  const last = overview.lastResult ? curriculum.getLesson(overview.lastResult.lessonId) : undefined;
   const { from } = pathBands(overview.path);
   // The path is finished: if the exam of this band is already passed, Today does not offer it again.
   const exam = overview.next.kind === "lesson" ? null : await getExamCard(caller, { locale });

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { getItem } from "@pylab/curriculum";
 import { expect, test } from "./coverage";
+import { fake, lessonOf } from "./curriculum.ts";
 import { freshEmail, makeInvite, say, signUpWithInvite, typeCode } from "./invitee";
 import { codesTo, latestCode } from "./outbox";
 
@@ -23,7 +23,7 @@ async function onFirstExercise(page: Page, who: string) {
   return email;
 }
 
-const exercise = getItem("ex-p1-01");
+const exercise = fake.getItem("ex-p1-01");
 if (!exercise || !("solution" in exercise)) throw new Error("ex-p1-01 is not a code item");
 const SOLUTION = exercise.solution;
 
@@ -53,7 +53,7 @@ test("X7: Python cannot start in the browser, the lesson goes on on the server",
   await expect(page.getByText(say("en", "Lesson.pythonFailedTitle"))).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("continue-on-server").click();
   await page.getByRole("button", { name: /^Run/ }).click();
-  await expect(page.getByTestId("output")).toContainText("2 + 3 = 5");
+  await expect(page.getByTestId("output")).toContainText(lessonOf("p1-m1-l1").discover.example.stdout);
 });
 
 test("X6: the session ends mid-exercise, the code stays and the learner signs back in from the dialog", async ({
@@ -68,7 +68,7 @@ test("X6: the session ends mid-exercise, the code stays and the learner signs ba
   await expect(dialog.getByText(say("en", "SessionExpired.title"))).toBeVisible();
   // The code is still on the page, under the dialog: nothing reloaded.
   await expect(page.getByRole("textbox", { name: say("en", "Lesson.codeEditor"), includeHidden: true })).toContainText(
-    "I am learning Python",
+    SOLUTION.split("\n")[0] ?? "",
   );
 
   const before = (await codesTo(email)).length;

@@ -2,6 +2,7 @@ export * from "./access.ts";
 export * from "./account.ts";
 export * from "./ai-spend.ts";
 export * from "./analytics.ts";
+export * from "./content.ts";
 export * from "./exam.ts";
 export { ASSESSOR_TIMEOUT_MS, modelRubricAssessor } from "./exam-assessor.ts";
 export type { RubricAssessor, RubricAssessorCall, RubricTryOutcome } from "./exam-rubric.ts";

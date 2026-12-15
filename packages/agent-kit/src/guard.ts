@@ -9,8 +9,9 @@ import { gateway, type LanguageModel, wrapLanguageModel } from "ai";
 /**
  * Reads a model's whole answer before anyone sees it. Gets the answer's text and the text of the prompt (system and
  * user messages, the turn's context included); returns the text to send instead, or null to let the answer through.
+ * It may be asynchronous: the tutor's guard reads the curriculum from the database first.
  */
-export type OutputGuard = (output: string, prompt: string) => string | null;
+export type OutputGuard = (output: string, prompt: string) => string | null | Promise<string | null>;
 
 /** A step the guard ended: a plain answer, no tool call to follow. */
 const STOP = { unified: "stop", raw: "guarded" } as const;
@@ -47,7 +48,7 @@ export function guardedModel(model: LanguageModel, guard: OutputGuard): Language
       specificationVersion: "v4",
       async wrapGenerate({ doGenerate, params }) {
         const result = await doGenerate();
-        const replacement = guard(textOf(result.content), promptText(params.prompt));
+        const replacement = await guard(textOf(result.content), promptText(params.prompt));
         if (replacement === null) return result;
         return { ...result, content: [{ type: "text", text: replacement }], finishReason: STOP };
       },
@@ -55,9 +56,9 @@ export function guardedModel(model: LanguageModel, guard: OutputGuard): Language
         const { stream, ...rest } = await doStream();
         const held: LanguageModelV4StreamPart[] = [];
         const prompt = promptText(params.prompt);
-        const release = (controller: TransformStreamDefaultController<LanguageModelV4StreamPart>) => {
+        const release = async (controller: TransformStreamDefaultController<LanguageModelV4StreamPart>) => {
           const text = held.flatMap((part) => (part.type === "text-delta" ? [part.delta] : [])).join("");
-          const replacement = text ? guard(text, prompt) : null;
+          const replacement = text ? await guard(text, prompt) : null;
           if (replacement === null) {
             for (const part of held) controller.enqueue(part);
           } else {
@@ -76,16 +77,16 @@ export function guardedModel(model: LanguageModel, guard: OutputGuard): Language
           ...rest,
           stream: stream.pipeThrough(
             new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
-              transform(part, controller) {
+              async transform(part, controller) {
                 if (part.type === "finish" || part.type === "error") {
-                  const replaced = release(controller);
+                  const replaced = await release(controller);
                   controller.enqueue(replaced && part.type === "finish" ? { ...part, finishReason: STOP } : part);
                   return;
                 }
                 held.push(part);
               },
-              flush(controller) {
-                release(controller);
+              async flush(controller) {
+                await release(controller);
               },
             }),
           ),

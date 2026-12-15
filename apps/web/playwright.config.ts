@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -86,7 +87,13 @@ export default defineConfig({
     {
       command: "pnpm --filter @pylab/db db:e2e-server",
       port: dbPort,
-      env: { E2E_DB_PORT: String(dbPort) },
+      env: {
+        E2E_DB_PORT: String(dbPort),
+        // The curriculum lives in the database: the e2e one holds the fake curriculum, which the tests solve.
+        E2E_CONTENT_SEED: fileURLToPath(
+          new URL("../../packages/services/scripts/seed-fake-content.ts", import.meta.url),
+        ),
+      },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },

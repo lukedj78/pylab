@@ -1,5 +1,5 @@
 import type { LearningPath, Skill } from "@pylab/contracts";
-import { isProject, type PathStep, pathSteps } from "@pylab/paths";
+import { isProject, type PathCurriculum, type PathStep, pathSteps } from "@pylab/paths";
 
 /**
  * Rule 5, the path after an exam not passed (US-15, board E4): the "can do" objectives the attempt missed, and the
@@ -45,12 +45,13 @@ export interface TrainingSession {
  * (`sessionsDone`), so the first ones are done first. Empty when nothing was missed or the path teaches none of it.
  */
 export function trainingPlan(
+  curriculum: PathCurriculum,
   path: LearningPath,
   missed: readonly string[],
   count: number,
   sessionsDone: number,
 ): TrainingSession[] {
-  const steps = pathSteps(path);
+  const steps = pathSteps(curriculum, path);
   const teaching = missed
     .map((objective) => {
       const on = steps.filter((step) => step.objectives.includes(objective));

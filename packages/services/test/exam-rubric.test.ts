@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { examForm, getExamItem } from "@pylab/curriculum";
+import type { Item } from "@pylab/curriculum";
 import { codeSubmissionRepository, type Db, examRepository, schema } from "@pylab/db";
 import { EXAM_RULES_VERSION, RUBRIC_CRITERIA } from "@pylab/exam";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   answerExam,
   assessFinalProject,
@@ -22,41 +22,25 @@ import {
   setAnalyticsAdapter,
   submitRubricDraft,
 } from "../src/index.ts";
+import { seedCurriculum, withProjectExam } from "./support.ts";
 
 /**
  * #164 with a P4 exam made for the test: no P4 exam is written yet (#167). Its form reuses the P1 exam's items, with
  * three exercises to write as P4 asks, and a final project of its own. The assessor is a fake that answers drafts.
  */
-const PROJECT_ID = "proj-p4-test";
-vi.mock("@pylab/curriculum", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@pylab/curriculum")>();
-  const project = {
-    id: "proj-p4-test",
-    band: "P4",
-    objective: "P4.TST.1",
-    kind: "code_exercise",
-    title: { en: "Totals", it: "Totali" },
-    prompt: { en: "Read numbers and print their total.", it: "Leggi dei numeri e stampa il totale." },
-    starter: "",
-    solution: "print(6)",
-    tests: [{ name: "hidden", stdin: "SECRET-STDIN", stdout: "SECRET-STDOUT", hidden: true }],
-  };
-  return {
-    ...actual,
-    examForm: (band: string, version: number) => {
-      if (band !== "P4") return actual.examForm(band as never, version);
-      const p1 = actual.examForm("P1", version);
-      if (!p1) return undefined;
-      return {
-        band: "P4",
-        version,
-        items: { ...p1.items, write_code: p1.items.write_code.slice(0, 3) },
-        project: "proj-p4-test",
-      };
-    },
-    getExamItem: (id: string) => (id === "proj-p4-test" ? project : actual.getExamItem(id)),
-  };
-});
+const PROJECT_ID = "ex-p4-902";
+const project: Item = {
+  id: "ex-p4-902",
+  band: "P4",
+  objective: "P3.EXC.1",
+  kind: "code_exercise",
+  title: { en: "Totals", it: "Totali" },
+  prompt: { en: "Read numbers and print their total.", it: "Leggi dei numeri e stampa il totale." },
+  starter: "",
+  solution: "print(6)",
+  tests: [{ name: "hidden", stdin: "SECRET-STDIN", stdout: "SECRET-STDOUT", hidden: true }],
+} as Item;
+const p4 = withProjectExam(project);
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };
@@ -67,6 +51,7 @@ async function database(): Promise<Db> {
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values
     ('user-a', 'Anna', 'anna@a.test', true), ('user-b', 'Bruno', 'bruno@b.test', true)`);
+  await seedCurriculum(owner, p4);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -122,7 +107,7 @@ function fakeAssessor(answers: readonly unknown[]) {
 }
 
 function answerTo(attemptId: string, itemId: string, right: boolean): ExamAnswer {
-  const item = getExamItem(itemId);
+  const item = p4.getExamItem(itemId);
   if (!item) throw new Error(itemId);
   if ("answer" in item)
     return { attemptId, itemId, kind: "choice", choice: right ? item.answer : (item.answer + 1) % 4 };
@@ -223,7 +208,7 @@ describe("the final project's rubric (P4–P5)", () => {
   it("never asks the assessor when the project's tests fail or the exercises already decide", async () => {
     for (const setup of [
       { projectPassed: false },
-      { wrong: (id: string) => (examForm("P4", 1)?.items.write_code ?? []).slice(0, 2).includes(id) },
+      { wrong: (id: string) => (p4.examForm("P4", 1)?.items.write_code ?? []).slice(0, 2).includes(id) },
     ]) {
       const db = await database();
       const { assessor, calls } = fakeAssessor([MET, MET]);

@@ -27,3 +27,7 @@ apps/web/public/pyodide/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Exports of the real curriculum (solutions, hidden tests, exams): never in git (#210, docs/content.md)
+pylab-content*.json
+content-export*.json

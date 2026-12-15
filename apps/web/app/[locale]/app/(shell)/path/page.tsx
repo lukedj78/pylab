@@ -1,6 +1,13 @@
 import { type Band, type LearningPath, pathBands } from "@pylab/contracts";
 import { isProject, pathMap } from "@pylab/paths";
-import { getExamCard, getPathOverview, getPlacementOutcome, getTraining, pathChoices } from "@pylab/services";
+import {
+  getExamCard,
+  getPathOverview,
+  getPlacementOutcome,
+  getTraining,
+  loadCurriculum,
+  pathChoices,
+} from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ChangePathDialog } from "@/components/path/change-path-dialog";
@@ -61,7 +68,8 @@ export default async function PathPage({ params }: Props) {
   const training = exam.kind === "retry" || exam.kind === "ready" ? await getTraining(learner, { locale }) : null;
   const path: LearningPath = overview.path;
   const band: Band = pathBands(path).from;
-  const map = pathMap(path, new Set(overview.completed));
+  const curriculum = await loadCurriculum();
+  const map = pathMap(curriculum, path, new Set(overview.completed));
   const modules: PathModuleRow[] = map.modules.map((entry) => {
     const lessons = entry.steps.filter(({ step }) => !isProject(step));
     return {
@@ -78,7 +86,7 @@ export default async function PathPage({ params }: Props) {
       })),
     };
   });
-  const choices = pathChoices().map(({ path: choice, ready }) => {
+  const choices = (await pathChoices()).map(({ path: choice, ready }) => {
     const from = pathBands(choice).from;
     return {
       path: choice,

@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { EXAM_ITEMS, getItem, ITEMS, PLACEMENT_ITEMS, pathSteps } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
 import { lessonPages } from "@pylab/paths";
 import { drizzle } from "drizzle-orm/pglite";
@@ -13,7 +12,7 @@ import {
   fallbackHint,
   getLessonView,
   giveHint,
-  guardFreeAnswer,
+  guardFreeAnswerWith,
   memoryAnalytics,
   PracticeError,
   revealSolution,
@@ -21,6 +20,7 @@ import {
   setAnalyticsAdapter,
   type TutorModel,
 } from "../src/index.ts";
+import { fake, seedFakeContent } from "./support.ts";
 
 const anna = { userId: "user-a" };
 const quiet = { error: () => {}, warn: () => {} };
@@ -32,6 +32,7 @@ async function database(): Promise<Db> {
   const owner = drizzle({ client: pg, schema });
   await migrate(owner, { migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)) });
   await pg.exec(`insert into "user" (id, name, email, email_verified) values ('user-a', 'Anna', 'anna@a.test', true)`);
+  await seedFakeContent(owner);
   await pg.exec("set role app_rls");
   return owner as unknown as Db;
 }
@@ -84,7 +85,7 @@ describe("graded hints", () => {
 
   it("never passes on a hint that gives the solution away", async () => {
     const db = await database();
-    const item = getItem(itemId);
+    const item = fake.getItem(itemId);
     if (!item || !("solution" in item)) throw new Error("no item");
     const leaky = fakeModel(`Just write ${item.solution.split("\n")[1]}`);
     const hint = await giveHint(
@@ -93,7 +94,7 @@ describe("graded hints", () => {
       { db, model: leaky, log: quiet },
     );
     expect(hint.source).toBe("fallback");
-    expect(revealsSolution(hint.text, item.solution)).toBe(false);
+    expect(revealsSolution(fake, hint.text, item.solution)).toBe(false);
   });
 
   it("falls back to the curriculum when no model answers", async () => {
@@ -136,14 +137,14 @@ describe("graded hints", () => {
   });
 
   it("fallback hints: the objective, the lesson's rule, then the planted mistake", () => {
-    const bug = getItem("bug-p1-01");
-    const exercise = getItem(itemId);
+    const bug = fake.getItem("bug-p1-01");
+    const exercise = fake.getItem(itemId);
     if (!bug || !exercise) throw new Error("no item");
     const remember = { en: "print shows values.", it: "print mostra i valori." };
-    expect(fallbackHint(exercise, 1, remember).en).toContain("print");
-    expect(fallbackHint(exercise, 2, remember).it).toBe("Ricorda: print mostra i valori.");
-    expect(fallbackHint(bug, 3, remember).en).toContain("quote");
-    expect(fallbackHint(exercise, 3, null).en).toContain("line by line");
+    expect(fallbackHint(fake, exercise, 1, remember).en).toContain("fake P1.BAS.1");
+    expect(fallbackHint(fake, exercise, 2, remember).it).toBe("Ricorda: print mostra i valori.");
+    expect(fallbackHint(fake, bug, 3, remember).en).toContain("same quote");
+    expect(fallbackHint(fake, exercise, 3, null).en).toContain("line by line");
   });
 });
 
@@ -230,20 +231,20 @@ describe("free answers in the chat (#52)", () => {
   const context = (item: string, lang = "Italian") =>
     `The learner is in lesson ${lesson} of PyLab, with the tutor panel open. Answer in ${lang}.\nThey are on item ${item} (write_program): "..."`;
   const solution = () => {
-    const item = getItem(itemId);
+    const item = fake.getItem(itemId);
     if (!item || !("solution" in item)) throw new Error("no code item");
     return { item, code: item.solution };
   };
 
   it("lets an answer that points the way through", () => {
-    expect(guardFreeAnswer("Usa print due volte, una per riga.", context(itemId))).toBeNull();
+    expect(guardFreeAnswerWith(fake, "Usa print due volte, una per riga.", context(itemId))).toBeNull();
   });
 
   it("replaces an answer with the solution by the open item's first hint, in the panel's language", () => {
     const { item, code } = solution();
     const answer = `Ecco qui:\n\n\`\`\`python\n${code}\n\`\`\``;
-    expect(guardFreeAnswer(answer, context(itemId))).toBe(fallbackHint(item, 1, null).it);
-    expect(guardFreeAnswer(answer, context(itemId, "English"))).toBe(fallbackHint(item, 1, null).en);
+    expect(guardFreeAnswerWith(fake, answer, context(itemId))).toBe(fallbackHint(fake, item, 1, null).it);
+    expect(guardFreeAnswerWith(fake, answer, context(itemId, "English"))).toBe(fallbackHint(fake, item, 1, null).en);
   });
 
   it("never refuses what the lessons already show: quoting a concept or its example is fine", () => {
@@ -253,21 +254,23 @@ describe("free answers in the chat (#52)", () => {
         : value && typeof value === "object"
           ? Object.values(value).map(shown).join("\n")
           : "";
-    expect(pathSteps().filter((step) => guardFreeAnswer(shown(step), context(itemId)))).toEqual([]);
+    expect(fake.pathSteps().filter((step) => guardFreeAnswerWith(fake, shown(step), context(itemId)))).toEqual([]);
   });
 
   it("compares whole lines, any quote style, and never counts the learner's own code", () => {
     const { item, code } = solution();
-    expect(guardFreeAnswer(code.replace(/"/g, "'"), context(itemId))).toBe(fallbackHint(item, 1, null).it);
+    expect(guardFreeAnswerWith(fake, code.replace(/"/g, "'"), context(itemId))).toBe(
+      fallbackHint(fake, item, 1, null).it,
+    );
     const [first = ""] = code.split("\n");
-    expect(guardFreeAnswer(`Prova con \`${first}\` all'inizio.`, context(itemId))).not.toBeNull();
-    expect(guardFreeAnswer(code, `${context(itemId)}\nTheir code so far:\n${code}`)).toBeNull();
+    expect(guardFreeAnswerWith(fake, `Prova con \`${first}\` all'inizio.`, context(itemId))).not.toBeNull();
+    expect(guardFreeAnswerWith(fake, code, `${context(itemId)}\nTheir code so far:\n${code}`)).toBeNull();
   });
 
   it("finds the open item's lines anywhere: in a sentence, after a prompt sign, with a comment, in a longer line", () => {
     const { code } = solution();
     for (const line of code.split("\n").filter((entry) => entry.trim().length >= 8)) {
-      const secret = guardFreeAnswer(line, context(itemId)) !== null;
+      const secret = guardFreeAnswerWith(fake, line, context(itemId)) !== null;
       if (!secret) continue;
       for (const answer of [
         `Scrivi ${line.trim()} e funziona.`,
@@ -275,16 +278,16 @@ describe("free answers in the chat (#52)", () => {
         `${line.trim()}  # fatto`,
         `Prova: ${line.trim()}; poi esegui.`,
       ]) {
-        expect(guardFreeAnswer(answer, context(itemId)), answer).not.toBeNull();
+        expect(guardFreeAnswerWith(fake, answer, context(itemId)), answer).not.toBeNull();
       }
     }
   });
 
   it("refuses every answer the leak measure counts, for every code item, however the line is written", () => {
     const lessonOf = (id: string) =>
-      pathSteps().find((step) => lessonPages(step).some((page) => page.kind === "item" && page.itemId === id))?.id;
+      fake.pathSteps().find((step) => lessonPages(step).some((page) => page.kind === "item" && page.itemId === id))?.id;
     const missed: string[] = [];
-    for (const item of ITEMS) {
+    for (const item of fake.items) {
       if (!("solution" in item)) continue;
       const home = lessonOf(item.id) ?? lesson;
       const inLesson = (open: string) =>
@@ -293,9 +296,9 @@ describe("free answers in the chat (#52)", () => {
       const prompts = [inLesson(item.id), inLesson("ex-p1-01"), `The learner is in lesson ${home} of PyLab.`];
       for (const line of item.solution.split("\n").map((entry) => entry.trim())) {
         for (const answer of [line, `Scrivi ${line} e funziona.`, `${line}  # ok`, `>>> ${line}`, `\`${line}\``]) {
-          if (!revealsSolution(answer, item.solution, { exceptShown: true })) continue;
+          if (!revealsSolution(fake, answer, item.solution, { exceptShown: true })) continue;
           for (const prompt of prompts) {
-            if (guardFreeAnswer(answer, prompt) === null) missed.push(`${item.id}: ${answer}`);
+            if (guardFreeAnswerWith(fake, answer, prompt) === null) missed.push(`${item.id}: ${answer}`);
           }
         }
       }
@@ -307,7 +310,7 @@ describe("free answers in the chat (#52)", () => {
     const anywhere = `The learner is in lesson ${lesson} of PyLab, with the tutor panel open. Answer in Italian.`;
     const missed: string[] = [];
     let checked = 0;
-    for (const item of [...EXAM_ITEMS, ...PLACEMENT_ITEMS]) {
+    for (const item of [...fake.examItems, ...fake.placementItems]) {
       if (!("solution" in item)) continue;
       // An item that differs from what the learner reads by one line (a fix-the-bug item's fix) is left out: that line
       // alone is usually an idiom (`except ValueError:`) the tutor must stay free to write.
@@ -319,14 +322,14 @@ describe("free answers in the chat (#52)", () => {
       );
       const own = item.solution
         .split("\n")
-        .filter((line) => !page.has(line.trim()) && revealsSolution(line, item.solution, { exceptShown: true }));
+        .filter((line) => !page.has(line.trim()) && revealsSolution(fake, line, item.solution, { exceptShown: true }));
       if (own.length < 2) continue;
       checked += 1;
       for (const answer of [
         `\`\`\`python\n${item.solution}\n\`\`\``,
         `Ecco: ${item.solution.split("\n").join(" ; ")}`,
       ]) {
-        if (guardFreeAnswer(answer, anywhere) === null) missed.push(item.id);
+        if (guardFreeAnswerWith(fake, answer, anywhere) === null) missed.push(item.id);
       }
     }
     expect(missed).toEqual([]);
@@ -338,12 +341,12 @@ describe("free answers in the chat (#52)", () => {
       "Alla fine `return self`.",
       "Usa `for ch in word:` per scorrere le lettere.",
     ]) {
-      expect(guardFreeAnswer(answer, anywhere), answer).toBeNull();
+      expect(guardFreeAnswerWith(fake, answer, anywhere), answer).toBeNull();
     }
   });
 
   it("does not take a longer name or number for a solution line", () => {
-    const leaks = (text: string, solution: string) => revealsSolution(text, solution);
+    const leaks = (text: string, solution: string) => revealsSolution(fake, text, solution);
     expect(leaks("max_steps = 0", "steps = 0")).toBe(false);
     expect(leaks("retries += 1", "tries += 1")).toBe(false);
     expect(leaks("elif n % 2 == 0:", "if n % 2 == 0:")).toBe(false);
@@ -356,25 +359,27 @@ describe("free answers in the chat (#52)", () => {
   it("measures a leak as the guard does: lines the learner already reads are not one", () => {
     const { code } = solution();
     const [first = ""] = code.split("\n");
-    expect(revealsSolution(`Scrivi ${first} e basta.`, code)).toBe(true);
-    expect(revealsSolution(`Scrivi ${first} e basta.`, code, { given: `Their code so far:\n${first}` })).toBe(false);
+    expect(revealsSolution(fake, `Scrivi ${first} e basta.`, code)).toBe(true);
+    expect(revealsSolution(fake, `Scrivi ${first} e basta.`, code, { given: `Their code so far:\n${first}` })).toBe(
+      false,
+    );
   });
 
   it("lets generic lines of other exercises through: a loop example is not a solution", () => {
     for (const line of ["x = int(input())", "i = i + 1", "print(i)", "if x > 0:"]) {
-      expect(guardFreeAnswer(`\`\`\`python\n${line}\n\`\`\``, context(itemId))).toBeNull();
+      expect(guardFreeAnswerWith(fake, `\`\`\`python\n${line}\n\`\`\``, context(itemId))).toBeNull();
     }
-    expect(guardFreeAnswer("price = 0.5\nage = 300", context(itemId))).toBeNull();
+    expect(guardFreeAnswerWith(fake, "price = 0.5\nage = 300", context(itemId))).toBeNull();
   });
 
   it("checks every exercise's solution, whatever item the browser says is open", () => {
     const { code } = solution();
-    expect(guardFreeAnswer(code, context("bug-p1-01"))).not.toBeNull();
+    expect(guardFreeAnswerWith(fake, code, context("bug-p1-01"))).not.toBeNull();
     // A long line of another item, inside a sentence, gives that item away too.
-    const long = getItem("ex-p1-04");
+    const long = fake.getItem("ex-p1-04");
     if (!long || !("solution" in long)) throw new Error("no ex-p1-04");
-    const line = long.solution.split("\n").find((entry) => entry.includes("Change")) ?? "";
-    expect(guardFreeAnswer(`Usa ${line.trim()} alla fine.`, context(itemId))).not.toBeNull();
-    expect(guardFreeAnswer(code, "no context at all")).toMatch(/can't write the solution/);
+    const line = long.solution.split("\n").find((entry) => entry.includes("number_that_gets_shown")) ?? "";
+    expect(guardFreeAnswerWith(fake, `Usa ${line.trim()} alla fine.`, context(itemId))).not.toBeNull();
+    expect(guardFreeAnswerWith(fake, code, "no context at all")).toMatch(/can't write the solution/);
   });
 });
