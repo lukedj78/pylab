@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  type Band,
+  type Construct,
   EXAM_FORMS,
   EXAM_ITEMS,
   EXAM_PARTS,
@@ -13,10 +15,11 @@ import {
   type ItemTest,
   itemIdSchema,
   MISTAKES,
+  MODULES,
   PLACEMENT_ITEMS,
   skillSchema,
 } from "../src/index.ts";
-import { runPython } from "./python.ts";
+import { constructsOf, runPython } from "./python.ts";
 
 /**
  * The exam bank: three fixed versions per written exam, apart from the practice and placement items, and the same
@@ -54,7 +57,8 @@ describe("the exam bank", () => {
 
   it("gives every written exam three versions that share no item and ask every skill", () => {
     expect(hasExam("P1")).toBe(true);
-    expect(hasExam("P2")).toBe(false);
+    expect(hasExam("P2")).toBe(true);
+    expect(hasExam("P3")).toBe(false);
     for (const [band, forms] of Object.entries(EXAM_FORMS)) {
       expect(forms?.map((form) => form.version)).toEqual([1, 2, 3]);
       const seen = new Set<string>();
@@ -76,6 +80,31 @@ describe("the exam bank", () => {
         }
       }
       expect(seen.size).toBe(EXAM_ITEMS.filter((item) => item.band === band).length);
+    }
+  });
+
+  it("asks the same areas in the same places in every version, so the versions are comparable", () => {
+    // The area of an objective is its middle part: P2.FUN.1 is functions.
+    const area = (id: string) => getExamItem(id)?.objective.split(".")[1];
+    for (const [band, forms] of Object.entries(EXAM_FORMS)) {
+      const [first, ...others] = forms ?? [];
+      if (!first) continue;
+      // P1's versions were written before this rule (#145) and keep their items: ids are permanent.
+      if (band === "P1") continue;
+      for (const skill of skillSchema.options) {
+        const shape = first.items[skill].map(area);
+        for (const form of others)
+          expect(form.items[skill].map(area), `${band} v${form.version} ${skill}`).toEqual(shape);
+      }
+      // Every area of the band's lessons is asked in every version.
+      const areas = new Set(
+        MODULES.filter((module) => module.band === band).flatMap((module) =>
+          module.lessons.flatMap((lesson) => lesson.objectives.map((id) => id.split(".")[1])),
+        ),
+      );
+      for (const form of forms ?? []) {
+        expect(new Set(Object.values(form.items).flat().map(area)), `${band} v${form.version}`).toEqual(areas);
+      }
     }
   });
 
@@ -153,4 +182,62 @@ describe("exam predicted outputs match the real output", () => {
       expect(item.options.filter((option) => option === result.stdout)).toHaveLength(1);
     });
   }
+});
+
+describe("exam programs use only what the band's lessons teach", () => {
+  /** Every construct introduced by the lessons of a band and of the bands before it. */
+  const taught = new Map<Band, Set<Construct>>();
+  const sofar = new Set<Construct>();
+  for (const module of MODULES) {
+    for (const lesson of module.lessons) for (const construct of lesson.introduces) sofar.add(construct);
+    taught.set(module.band, new Set(sofar));
+  }
+  const programs: { where: string; band: Band; source: string; required?: readonly Construct[] }[] = [];
+  for (const item of EXAM_ITEMS) {
+    if (item.kind === "multiple_choice" && item.code === undefined) continue;
+    if (item.kind === "multiple_choice" || item.kind === "predict_output") {
+      programs.push({ where: item.id, band: item.band, source: item.code ?? "" });
+    } else if (item.kind === "fix_bug") {
+      programs.push({ where: `${item.id} code`, band: item.band, source: item.code });
+      programs.push({ where: `${item.id} solution`, band: item.band, source: item.solution });
+    } else if (item.kind === "code_exercise") {
+      programs.push({ where: `${item.id} starter`, band: item.band, source: item.starter });
+      programs.push({
+        where: `${item.id} solution`,
+        band: item.band,
+        source: item.solution,
+        required: item.requires ?? [],
+      });
+    }
+  }
+  const found = constructsOf(programs.map((program) => program.source));
+
+  programs.forEach((program, index) => {
+    it(program.where, () => {
+      const constructs = found[index];
+      // Programs that do not parse are planted bugs or starters; their solutions are checked.
+      if (constructs === null || constructs === undefined) return;
+      const allowed = taught.get(program.band) ?? new Set();
+      expect(constructs.filter((construct) => !allowed.has(construct))).toEqual([]);
+      for (const construct of program.required ?? []) expect(constructs).toContain(construct);
+    });
+  });
+});
+
+describe("exam exercises need what they require", () => {
+  const exercises = EXAM_ITEMS.filter((item) => item.kind === "code_exercise");
+  const scans = constructsOf(exercises.flatMap((item) => [item.starter, item.solution]));
+
+  exercises.forEach((item, index) => {
+    it(item.id, () => {
+      const starter = scans[2 * index] ?? [];
+      const solution = scans[2 * index + 1] ?? [];
+      // A program that works with files must use the file: requires names open and with (#116).
+      if (solution.includes("open")) expect(item.requires ?? []).toEqual(expect.arrayContaining(["open", "with"]));
+      // The starter never holds every required construct already, or the requirement would prove nothing.
+      if (item.requires && item.requires.length > 0) {
+        expect(item.requires.every((construct) => starter.includes(construct))).toBe(false);
+      }
+    });
+  });
 });
