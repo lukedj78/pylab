@@ -1,3 +1,4 @@
+import { pathBands } from "@pylab/contracts";
 import { getProfile } from "@pylab/services";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
@@ -34,7 +35,10 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   return (
     <div className="min-h-dvh bg-page max-md:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
       <AppHeader
-        band={profile ? (profile.overallBand ?? "P1") : null}
+        band={
+          profile ? (profile.overallBand ?? (profile.currentPath ? pathBands(profile.currentPath).from : null)) : null
+        }
+        estimated={profile?.overallBand != null}
         earned={profile?.earnedBand ?? null}
         name={displayName(caller)}
       />

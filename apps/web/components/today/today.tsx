@@ -27,13 +27,11 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 export async function LevelTrail({
   map,
   band,
-  target,
   lang,
   examDone = false,
 }: {
   map: PathMap;
   band: Band;
-  target: Band;
   lang: Lang;
   /** The exam of this band is already passed. */
   examDone?: boolean;
@@ -56,11 +54,11 @@ export async function LevelTrail({
         summary: t("trailSummary", {
           done: map.modules.filter((entry) => entry.status === "done").length,
           total: map.modules.length,
-          band: target,
+          band,
         }),
         list: t("trailLabel"),
         exam: t("exam"),
-        examSr: t("examEyebrow", { band: target }),
+        examSr: t("examEyebrow", { band }),
         lesson: (position, of) => t("trailLesson", { position, of }),
         status: (status) => t(`moduleStatus.${status}`),
       }}
@@ -173,7 +171,7 @@ export async function ExamCard({
   return (
     <Card className="gap-3 p-8 max-md:p-5" data-testid="today-exam-card" data-state={card.kind}>
       <p className={eyebrow}>{t("examEyebrow", { band: card.band })}</p>
-      <h2 className="m-0 font-heading text-heading-lg">
+      <h2 className="m-0 font-heading text-heading-sm">
         {card.kind === "retry"
           ? t("examRetryTitle")
           : card.kind === "in_progress"
@@ -233,7 +231,7 @@ export async function ExamPassedCard({
           {earned} · {tBands(earned)}
         </Badge>
       </div>
-      <h2 className="m-0 font-heading text-heading-lg">
+      <h2 className="m-0 font-heading text-heading-sm">
         {t(completed ? "examCompletedTitle" : "examPassedTitle", { band: earned })}
       </h2>
       <p className="m-0 text-muted-foreground">{t(completed ? "examCompletedText" : "examPassedText")}</p>

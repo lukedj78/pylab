@@ -59,7 +59,7 @@ export default async function TodayPage({ params }: Props) {
   const currentModule =
     map.modules.find((entry) => entry.module.id === current?.module.id) ?? map.modules.at(-1) ?? null;
   const last = overview.lastResult ? getLesson(overview.lastResult.lessonId) : undefined;
-  const { from, to } = pathBands(overview.path);
+  const { from } = pathBands(overview.path);
   // The path is finished: if the exam of this band is already passed, Today does not offer it again.
   const exam = overview.next.kind === "lesson" ? null : await getExamCard(caller, { locale });
   // After an exam not passed, the next session on the objectives missed is the one primary action (US-15).
@@ -74,7 +74,7 @@ export default async function TodayPage({ params }: Props) {
           {t("seePath", { band: from })}
         </Link>
       </div>
-      <LevelTrail map={map} band={from} target={to} lang={lang} examDone={examPassed !== null} />
+      <LevelTrail map={map} band={from} lang={lang} examDone={examPassed !== null} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           {overview.next.kind === "lesson" && current ? (

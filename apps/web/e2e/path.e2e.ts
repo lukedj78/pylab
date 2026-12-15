@@ -147,6 +147,10 @@ test("with every module done the exam card opens, on the Path page and on Today"
   // Today: the path is finished, the exam card is open and the whole path is a link away.
   await page.reload();
   await expect(page.getByTestId("today-exam-card")).toHaveAttribute("data-state", "ready");
+  // The exam has one name: the band it closes, in the trail and on the card. No test taken, so no "estimate".
+  await expect(page.getByText(/then the P1 exam/).first()).toBeVisible();
+  await expect(page.getByTestId("today-exam-card")).toContainText("Exam P1");
+  await expect(page.getByTestId("header-band")).toHaveText("P1");
   await page.getByTestId("today-see-path").click();
   await page.waitForURL(/\/en\/app\/path$/);
 

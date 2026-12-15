@@ -33,7 +33,7 @@ export function ModuleDoneScreen({
   const m = useTranslations("Milestones");
   const today = useTranslations("Today");
   const earned = milestones.map((key) => milestoneParts(key));
-  const { from, to } = bandsOf(done.path);
+  const { from } = bandsOf(done.path);
   const current = done.trail.find((entry) => entry.status === "current");
   return (
     <main className="mx-auto flex w-full max-w-[720px] flex-col gap-5 p-6 py-10 max-md:p-4 max-md:py-6">
@@ -144,11 +144,11 @@ export function ModuleDoneScreen({
           summary: t("moduleDone.pathSummary", {
             done: done.trail.filter((entry) => entry.status === "done").length,
             total: done.trail.length,
-            target: to,
+            target: from,
           }),
           list: today("trailLabel"),
           exam: today("exam"),
-          examSr: today("examEyebrow", { band: to }),
+          examSr: today("examEyebrow", { band: from }),
           lesson: (position, of) => today("trailLesson", { position, of }),
           status: (status) => today(`moduleStatus.${status}`),
         }}

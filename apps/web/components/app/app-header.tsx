@@ -12,11 +12,14 @@ import { PylabMark } from "./pylab-mark";
 export async function AppHeader({
   band,
   earned = null,
+  estimated = true,
   name,
 }: {
   band: string | null;
   /** The band earned by exam: shown as earned (Pass Wash) while no higher estimate replaces it. */
   earned?: string | null;
+  /** False when no placement test was taken: the band is the path's, not an estimate. */
+  estimated?: boolean;
   name: string;
 }) {
   const t = await getTranslations("App");
@@ -41,7 +44,7 @@ export async function AppHeader({
             </Badge>
           ) : band ? (
             <Badge variant="info" className="font-mono" data-testid="header-band">
-              {t("bandEstimate", { band })}
+              {estimated ? t("bandEstimate", { band }) : band}
             </Badge>
           ) : null}
           <AccountMenu initials={initials} name={name} />
