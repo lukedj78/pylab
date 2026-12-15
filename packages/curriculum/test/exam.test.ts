@@ -259,6 +259,7 @@ describe("the stand-in P4 and P5 exams of the e2e tests (#166, #3)", () => {
   it("is outside the bank and the written exams", () => {
     expect(getExamItem(EXAM_FIXTURE_PROJECT.id)).toBeUndefined();
     expect(EXAM_FORMS.P4).toBeUndefined();
+    expect(EXAM_FORMS.P5).toBeUndefined();
     expect(itemIdSchema.safeParse(EXAM_FIXTURE_PROJECT.id).success).toBe(true);
   });
 

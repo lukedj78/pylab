@@ -119,19 +119,26 @@ async function database(): Promise<Db> {
 const runner = createServerRunner({ client: localProcessClient() });
 const options = (db: Db) => ({ db, curriculum: top, runner, log: { error: () => {}, warn: () => {} } });
 
-/** The assessor's review of a project: every rubric criterion met. */
-const assessor: RubricAssessor = async () => ({
-  criteria: RUBRIC_CRITERIA.map((criterion) => ({
-    criterion,
-    met: true,
-    line: 2,
-    function: null,
-    note: "Short and clear.",
-  })),
-});
+/** The assessor's reviews, counted: every rubric criterion met, or all but `unmet` of them. */
+let reviews = 0;
+const assessorMeeting =
+  (unmet = 0): RubricAssessor =>
+  async () => {
+    reviews++;
+    return {
+      criteria: RUBRIC_CRITERIA.map((criterion, index) => ({
+        criterion,
+        met: index >= unmet,
+        line: 2,
+        function: null,
+        note: index >= unmet ? "Short and clear." : "Split the reading from the sum.",
+      })),
+    };
+  };
 
 let analytics = memoryAnalytics();
 beforeEach(() => {
+  reviews = 0;
   analytics = memoryAnalytics();
   setAnalyticsAdapter(analytics);
 });
@@ -146,9 +153,9 @@ async function readyOnP5(db: Db, earnedBand: "P4" | "P5" | null) {
 
 /**
  * Answers every item of the open attempt, right or wrong, until the exam ends: the final project, handed in last, is
- * then reviewed by the assessor when its tests pass.
+ * then reviewed by `assessor` when its tests pass.
  */
-async function sit(db: Db, attemptId: string, right: boolean) {
+async function sit(db: Db, attemptId: string, right: boolean, assessor = assessorMeeting()) {
   for (;;) {
     const view = await getExamView(anna, { db, curriculum: top });
     if (view.kind !== "item") return;
@@ -215,6 +222,8 @@ describe("the exam that completes the scale", () => {
     await readyOnP5(db, "P5");
     const { attemptId } = await startExam(anna, { db, curriculum: top, seed: 0 });
     await sit(db, attemptId, true);
+    // Its tests passed, so the project was reviewed: two runs, both meeting the rubric.
+    expect(reviews).toBe(2);
 
     expect(await getExamStatus(anna, { db, curriculum: top })).toEqual({
       kind: "passed",
@@ -255,6 +264,8 @@ describe("the exam that completes the scale", () => {
     await readyOnP5(db, null);
     const { attemptId } = await startExam(anna, { db, curriculum: top, seed: 0 });
     await sit(db, attemptId, true);
+    // Its tests passed, so the project was reviewed: two runs, both meeting the rubric.
+    expect(reviews).toBe(2);
     expect(await getExamStatus(anna, { db, curriculum: top })).toMatchObject({ kind: "passed", completed: true });
     expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5", overallBand: "P5" });
     await getExamOutcome(anna, { db, curriculum: top });
@@ -274,6 +285,23 @@ describe("the exam that completes the scale", () => {
       completesScale: true,
     });
     expect(passedEvents()).toHaveLength(0);
+  }, 90_000);
+
+  it("does not complete the scale when the project works but the review meets 3 criteria of 5", async () => {
+    const db = await database();
+    await readyOnP5(db, "P5");
+    const { attemptId } = await startExam(anna, { db, curriculum: top, seed: 0 });
+    await sit(db, attemptId, true, assessorMeeting(2));
+    expect(reviews).toBe(2);
+    expect(await getExamStatus(anna, { db, curriculum: top })).toMatchObject({ kind: "retake_closed", band: "P5" });
+    expect(await getExamOutcome(anna, { db, curriculum: top })).toMatchObject({
+      promoted: false,
+      completesScale: true,
+      project: { rubric: "not_met" },
+    });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5" });
+    expect(passedEvents()).toHaveLength(0);
+    expect((await milestoneRepository.list(db, anna.userId)).map((row) => row.key)).not.toContain("level-P5");
   }, 90_000);
 
   it("a learner who passes the P4 exam gets the P5 path, since it has lessons", async () => {

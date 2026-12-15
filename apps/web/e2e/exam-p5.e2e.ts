@@ -81,9 +81,11 @@ test("a good final project passes the P5 exam and completes the scale", async ({
   await expect(page.getByTestId("header-band")).toHaveText("P5");
   await axe(page);
 
-  // The scale is complete: the exam page does not offer the exam again.
+  // The scale is complete: the exam page says so, in place of the exam waiting for the path.
   await page.goto("/en/app/exam");
-  await expect(page.getByTestId("exam-start")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^You completed P5 · /);
+  await expect(page.getByText(say(lang, "Exam.completedText"))).toBeVisible();
+  await expect(page.getByTestId("exam-not-ready")).toHaveCount(0);
 });
 
 test("a P5 final project that fails its hidden tests is not passed, and P5 stays the band earned", async ({ page }) => {
