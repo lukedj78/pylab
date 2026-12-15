@@ -75,6 +75,8 @@ test("the admin reads the AI spend page, in both languages", async ({ page }) =>
   await page.goto("/en/app/admin/spend");
   await expect(page.getByRole("heading", { name: "AI spend", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "AI spend" })).toHaveAttribute("aria-current", "page");
+  // The month's count of server sandboxes against the plan's allowance (5,000), whatever the AI spend is.
+  await expect(page.getByTestId("sandbox-usage")).toContainText("of 5,000");
   // Either the empty month or the page's three figures, the chart and the table by function.
   await expect(page.getByTestId("spend-empty").or(page.getByTestId("spend-month"))).toBeVisible();
   if (await page.getByTestId("spend-month").isVisible()) {
@@ -86,6 +88,7 @@ test("the admin reads the AI spend page, in both languages", async ({ page }) =>
 
   await page.goto("/it/app/admin/spend");
   await expect(page.getByRole("heading", { name: "Spesa AI", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("sandbox-usage")).toContainText(/su 5\.?000/);
 });
 
 test.describe("the item bank and the test console", () => {

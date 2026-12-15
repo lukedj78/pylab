@@ -1,6 +1,6 @@
 import { AI_CALLS, type AiPurpose, aiPurposes, effortOf, readBudgetConfig } from "@pylab/agent-kit";
 import { getDb } from "@pylab/db";
-import { aiSpendDashboard } from "@pylab/services";
+import { aiSpendDashboard, sandboxUsageOverview } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,8 +36,10 @@ export default async function AdminSpendPage({ params }: Props) {
   setRequestLocale(locale);
   const actor = await requirePermission(locale, { aiSpend: ["read"] }, "/app/admin/spend");
   const t = await getTranslations("AdminSpend");
-  const [spend, canConfigure] = await Promise.all([
-    aiSpendDashboard(actor, { db: getDb(), budget: readBudgetConfig() }),
+  const db = getDb();
+  const [spend, sandbox, canConfigure] = await Promise.all([
+    aiSpendDashboard(actor, { db, budget: readBudgetConfig() }),
+    sandboxUsageOverview(actor, { db }),
     callerCan({ aiSpend: ["read", "configure"] }),
   ]);
 
@@ -99,6 +101,33 @@ export default async function AdminSpendPage({ params }: Props) {
           </AlertDescription>
         </Alert>
       ) : null}
+
+      {sandbox.state !== "ok" ? (
+        <Alert variant="warning" appearance="soft" live className="mb-4" data-testid="sandbox-alert">
+          <AlertTitle>{sandbox.state === "over" ? t("sandbox.overTitle") : t("sandbox.warnTitle")}</AlertTitle>
+          <AlertDescription>
+            {t("sandbox.alertBody", {
+              used: number.format(sandbox.used),
+              limit: number.format(sandbox.allowance),
+              share: percent.format(sandbox.share),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card data-testid="sandbox-usage" className="mb-4 gap-1">
+        <p className={eyebrow}>{t("sandbox.title")}</p>
+        <p className="m-0 text-heading-sm font-bold text-foreground">
+          {t("sandbox.used", {
+            used: number.format(sandbox.used),
+            limit: number.format(sandbox.allowance),
+            share: percent.format(sandbox.share),
+          })}
+        </p>
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("sandbox.body", { limit: number.format(sandbox.allowance) })}
+        </p>
+      </Card>
 
       {canConfigure && (
         <Card className="mb-4 gap-2 p-5" data-testid="spend-threshold">

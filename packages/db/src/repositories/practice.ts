@@ -159,7 +159,7 @@ export const practiceHistoryRepository = {
     }),
 
   /**
-   * Of the given items, those the learner has passed (a code run with every test green, or a right answer) and those
+   * Of the given items, those the learner has passed (a server run with every test green, or a right answer) and those
    * they answered at all (closed items: one answer is enough to move on, right or wrong).
    */
   itemStatus: (db: Db, userId: string, itemIds: readonly string[]) =>
@@ -176,6 +176,8 @@ export const practiceHistoryRepository = {
             eq(codeSubmissions.userId, userId),
             inArray(codeSubmissions.itemId, ids),
             eq(codeSubmissions.passed, true),
+            // Only the server's run solves an item: a pass stored from a browser report (before #205) does not.
+            eq(codeSubmissions.runner, "server"),
           ),
         );
       for (const row of code) passed.add(row.itemId);

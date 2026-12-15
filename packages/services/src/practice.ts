@@ -131,9 +131,9 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
 }
 
 /**
- * What counts towards the level-up exam (PRD Decisions 6, choice B of #50): the learner model read only from attempts
- * the server graded. Code checks graded in the browser stay out — they drive practice, never the exam — and so do
- * items whose solution was shown.
+ * What counts towards the level-up exam (PRD Decisions 6): the learner model read from the attempts the server graded.
+ * A browser report is never a pass (only failures are stored from it), so every solved item rests on a server run;
+ * the filter only leaves out passes stored before that rule, and items whose solution was shown.
  */
 export async function getExamEvidence(learner: Learner, options: PracticeOptions = {}): Promise<ObjectiveRecord[]> {
   const db = options.db ?? getDb();
@@ -499,11 +499,12 @@ function codeItem(item: Item) {
 export type CheckOptions = PracticeOptions & QuotaOptions & { runner?: SandboxRunner };
 
 /**
- * "Check" on a code item (PRD US-8). The browser has run the visible tests with Pyodide and reports them. A failed
- * visible test decides on its own (the code is wrong whatever the hidden tests say). When every visible test passed
- * and the item has hidden tests, the server runs every test in its sandbox and decides: hidden tests never reach the
- * browser. A server-only item (async or threaded code, #163) always goes to the server. Right only when every test is green; a model never decides. Stored in code_submissions, with
- * `exercise_submitted`.
+ * "Check" on a code item (PRD US-8, Decisions 6). The browser has run the visible tests with Pyodide and reports them:
+ * an instant preview. A failed visible test decides on its own (the code is wrong whatever the hidden tests say, and
+ * forging a failure only hurts the learner). When every visible test passed, or the report is missing or incomplete,
+ * the server runs every test in its sandbox and only that run can record the item as solved: no browser report ever
+ * does, so no result can be forged. A server-only item (async or threaded code, #163) always goes to the server. Right
+ * only when every test is green; a model never decides. Stored in code_submissions, with `exercise_submitted`.
  */
 export async function checkPracticeCode(
   learner: Learner,
@@ -516,7 +517,6 @@ export async function checkPracticeCode(
   const item = codeItem(itemOrThrow(curriculum, input.itemId));
   if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
   const visible = visibleTests(item);
-  const hidden = item.tests.length - visible.length;
 
   let outcome: Omit<CheckOutcome, "newMilestones">;
   // A server-only item (#163) is always graded on the server: a browser run of it cannot be trusted.
@@ -534,7 +534,7 @@ export async function checkPracticeCode(
     browserComplete &&
     (browser.errorKind !== null || browser.results.some((result) => !result.passed) || browserMissing.length > 0);
 
-  if (browser && browserComplete && (browserFailed || hidden === 0)) {
+  if (browser && browserComplete && browserFailed) {
     const results = visible.map((test) => ({
       name: test.name,
       passed: browser.results.find((result) => result.name === test.name)?.passed === true && !browser.errorKind,
@@ -553,7 +553,8 @@ export async function checkPracticeCode(
     const tests = results.map((result) => ({ ...result, hidden: false }));
     const passedCount = tests.filter((test) => test.passed).length;
     outcome = {
-      passed: !browser.errorKind && passedCount === tests.length && tests.length > 0 && browserMissing.length === 0,
+      // Only a failure is recorded from the browser: a browser report can never mark an item as solved.
+      passed: false,
       tests,
       passedCount,
       total: tests.length,
@@ -562,7 +563,8 @@ export async function checkPracticeCode(
       server: null,
     };
   } else {
-    // The server decides: hidden tests, or no trustworthy browser run (Python could not start in the browser, X7).
+    // The server decides: every visible test passed in the browser (the preview is not a verdict), or there is no
+    // trustworthy browser run (Python could not start in the browser, X7).
     const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
     if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
     const runner = options.runner ?? serverRunner();

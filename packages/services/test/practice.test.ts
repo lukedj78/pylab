@@ -57,6 +57,12 @@ function spyRunner(): SandboxRunner & { requests: RunRequest[] } {
   };
 }
 
+function solutionOf(itemId: string): string {
+  const item = getItem(itemId);
+  if (!item || !("solution" in item)) throw new Error(`${itemId} has no solution`);
+  return item.solution;
+}
+
 let events: ReturnType<typeof memoryAnalytics>;
 beforeEach(() => {
   events = memoryAnalytics();
@@ -120,12 +126,20 @@ describe("today", () => {
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "out-p1-01", choice: 1 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 2, { db, now });
     const run = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
-    await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "x", browser: run }, { db });
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: run },
+      { db, runner: spyRunner() },
+    );
     await advanceLesson(anna, "p1-m1-l1", 3, { db, now });
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-01", choice: 0 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
     const fix = { results: [{ name: "prints_message", passed: true }], errorKind: null };
-    await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: solutionOf("bug-p1-01"), browser: fix },
+      { db, runner: spyRunner() },
+    );
     expect(await advanceLesson(anna, "p1-m1-l1", 5, { db, now })).toMatchObject({ step: 4, completed: true });
 
     const today = await getTodayOverview(anna, { db, now: new Date() });
@@ -148,14 +162,18 @@ describe("the end of a lesson", () => {
     await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(1)", browser: red }, { db });
     await checkPracticeCode(
       anna,
-      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print(2)", browser: green },
-      { db },
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: green },
+      { db, runner: spyRunner() },
     );
     await advanceLesson(anna, "p1-m1-l1", 3, { db, now });
     await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId: "mc-p1-01", choice: 0 }, { db });
     await advanceLesson(anna, "p1-m1-l1", 4, { db, now });
     const fix = { results: [{ name: "prints_message", passed: true }], errorKind: null };
-    await checkPracticeCode(anna, { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: "y", browser: fix }, { db });
+    await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "bug-p1-01", code: solutionOf("bug-p1-01"), browser: fix },
+      { db, runner: spyRunner() },
+    );
     return advanceLesson(anna, "p1-m1-l1", 5, { db, now });
   }
 
@@ -184,7 +202,7 @@ describe("the end of a lesson", () => {
       week: { practisedDays: 1 },
     });
     expect(done?.remember.en).toBeTruthy();
-    expect(done?.mistake).toEqual({ itemId: "ex-p1-01", before: "print(1)", after: "print(2)" });
+    expect(done?.mistake).toEqual({ itemId: "ex-p1-01", before: "print(1)", after: solutionOf("ex-p1-01") });
     expect(done?.next.kind === "lesson" && done.next.place.step.id).toBe("p1-m1-l2");
     expect(await getLessonDone(bruno, "p1-m1-l1", { db, now })).toBeNull();
     expect(await getLessonDone(anna, "p1-m1-project", { db, now })).toBeNull();
@@ -248,6 +266,64 @@ describe("checking code", () => {
     const [row] = await codeSubmissionRepository.listRecent(db, anna.userId);
     expect(row).toMatchObject({ passed: false, runner: "browser", durationMs: 12 });
   });
+
+  it("every visible test green in the browser is only a preview: the server runs all tests and decides", async () => {
+    const db = await database();
+    const runner = spyRunner();
+    const green = { results: [{ name: "prints_the_number", passed: true }], errorKind: null, durationMs: 9 };
+    // ex-p1-01 has no hidden tests: until now the browser alone decided it.
+    const right = await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: green },
+      { db, runner, log: quiet },
+    );
+    expect(runner.requests).toHaveLength(1);
+    expect(right).toMatchObject({ passed: true, runner: "server" });
+    const [row] = await codeSubmissionRepository.listRecent(db, anna.userId);
+    expect(row).toMatchObject({ passed: true, runner: "server" });
+  }, 60_000);
+
+  it("a forged report of all-visible-passed on a wrong program is never recorded as passed", async () => {
+    const db = await database();
+    const runner = spyRunner();
+    const forged = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
+    const out = await checkPracticeCode(
+      anna,
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print('nope')", browser: forged },
+      { db, runner, log: quiet },
+    );
+    expect(runner.requests).toHaveLength(1);
+    expect(out).toMatchObject({ passed: false, runner: "server" });
+    const rows = await codeSubmissionRepository.listRecent(db, anna.userId);
+    expect(rows.some((row) => row.passed)).toBe(false);
+    expect((await getLessonView(anna, "p1-m1-l1", { db })).progress.resolved).not.toContain("ex-p1-01");
+  }, 60_000);
+
+  it("a browser run can never be stored as a pass, whatever the caller says", async () => {
+    const db = await database();
+    const row = await codeSubmissionRepository.record(db, anna.userId, {
+      itemId: "ex-p1-01",
+      context: "practice",
+      runner: "browser",
+      code: "x",
+      results: [{ name: "prints_the_number", passed: true }],
+    });
+    expect(row).toMatchObject({ passed: false, runner: "browser", testsPassed: 1, testsTotal: 1 });
+  });
+
+  it("the daily server-run cap stops a preview that passed, with the limit and no false result", async () => {
+    const db = await database();
+    const runner = spyRunner();
+    const env = { AI_DAILY_LIMIT_SERVER_RUN: "1" };
+    const green = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
+    const input = { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: green };
+    await checkPracticeCode(anna, input, { db, runner, env, log: quiet });
+    await expect(checkPracticeCode(anna, input, { db, runner, env, log: quiet })).rejects.toBeInstanceOf(
+      DailyLimitError,
+    );
+    expect(runner.requests).toHaveLength(1);
+    expect(await codeSubmissionRepository.listRecent(db, anna.userId)).toHaveLength(1);
+  }, 60_000);
 
   it("a browser error fails every test", async () => {
     const db = await database();
@@ -328,7 +404,7 @@ describe("checking code", () => {
       { ...where, code: solution.solution, browser: { results: visible, errorKind: null, missing: [] } },
       { db, runner, log: quiet },
     );
-    expect(right).toMatchObject({ passed: true, runner: "browser", missing: [] });
+    expect(right).toMatchObject({ passed: true, runner: "server", missing: [] });
   }, 60_000);
 
   it("a browser report without the requires check does not decide an item that requires constructs", async () => {
@@ -417,7 +493,7 @@ describe("checking code", () => {
   });
 });
 
-describe("what counts towards the exam (PRD Decisions 6, #50 choice B)", () => {
+describe("what counts towards the exam (PRD Decisions 6)", () => {
   const answerOf = (itemId: string) => {
     const item = getItem(itemId);
     if (!item || !("answer" in item)) throw new Error(`no closed item ${itemId}`);
@@ -426,32 +502,31 @@ describe("what counts towards the exam (PRD Decisions 6, #50 choice B)", () => {
   const basics = async (db: Db) =>
     (await getExamEvidence(anna, { db })).find((record) => record.objective.id === "P1.BAS.1");
 
-  it("a falsified browser result solves the exercise for practice, never for the exam", async () => {
+  it("a falsified browser result solves nothing: only the server run counts, for practice and for the exam", async () => {
     const db = await database();
     await startPath(anna, "P1_P2", { db });
     for (const itemId of ["out-p1-01", "mc-p1-01"]) {
       await answerClosedItem(anna, { lessonId: "p1-m1-l1", itemId, choice: answerOf(itemId) }, { db });
     }
-    // Wrong code, but the client claims every visible test passed: the browser decides practice (no hidden tests).
+    // Wrong code, but the client claims every visible test passed: the server reruns it and refuses.
     const forged = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
     const out = await checkPracticeCode(
       anna,
       { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: "print('nope')", browser: forged },
-      { db },
+      { db, runner: spyRunner(), log: quiet },
     );
-    expect(out).toMatchObject({ passed: true, runner: "browser" });
-    expect((await getLessonView(anna, "p1-m1-l1", { db })).progress.resolved).toContain("ex-p1-01");
+    expect(out).toMatchObject({ passed: false, runner: "server" });
+    expect((await getLessonView(anna, "p1-m1-l1", { db })).progress.resolved).not.toContain("ex-p1-01");
     expect(await basics(db)).toMatchObject({ state: "practising", solved: 0, closedAccuracy: 1 });
 
-    // The same program graded by the server sandbox does count.
-    const solution = getItem("ex-p1-01");
-    if (!solution || !("solution" in solution)) throw new Error("ex-p1-01 has no solution");
+    // The right program, graded by the server sandbox, solves it for both.
     const checked = await checkPracticeCode(
       anna,
-      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solution.solution, browser: null },
+      { lessonId: "p1-m1-l1", itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: forged },
       { db, runner: spyRunner(), log: quiet },
     );
     expect(checked).toMatchObject({ passed: true, runner: "server" });
+    expect((await getLessonView(anna, "p1-m1-l1", { db })).progress.resolved).toContain("ex-p1-01");
     expect(await basics(db)).toMatchObject({ state: "evidenced", solved: 1 });
     expect((await getExamEvidence(bruno, { db })).every((record) => record.state === "not_started")).toBe(true);
   }, 60_000);

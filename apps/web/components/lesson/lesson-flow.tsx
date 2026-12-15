@@ -19,7 +19,7 @@ import { ClosedItem } from "./closed-item";
 import { CodeItem } from "./code-item";
 import { ConceptPage } from "./concept-page";
 import { ModuleDoneScreen } from "./module-done";
-import { flushChecks } from "./offline-queue";
+import { announceConfirmed, flushChecks } from "./offline-queue";
 import { TutorDrawer } from "./tutor-drawer";
 import type { Lang, LessonContext, TutorRequest } from "./types";
 import { useOnline, usePython } from "./use-python";
@@ -68,8 +68,12 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
         }
         // Refused: the server will never take this one (an item no longer in the lesson…), so it is dropped. A
         // failure or the daily cap: kept for the next time, the others still go.
+        if (result.error === "limit" || result.error === "failed") {
+          announceConfirmed({ itemId: check.itemId, code: check.code, outcome: null, error: result.error });
+        }
         return result.error === "refused" ? "saved" : "skip";
       }
+      announceConfirmed({ itemId: check.itemId, code: check.code, outcome: result.value, error: null });
       if (live && result.value.passed && check.lessonId === view.id) {
         setResolved((set) => new Set(set).add(check.itemId));
       }

@@ -2,12 +2,14 @@ import { localSandboxInProduction, readSandboxEnv } from "@pylab/config";
 import type { Item } from "@pylab/curriculum";
 import type { RunRequest, SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, localProcessClient, vercelSandboxClient } from "@pylab/sandbox/server";
+import { countingRunner, recordSandboxCreation } from "./sandbox-usage.ts";
 
 const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner };
 
 /**
  * The server sandbox (PRD §Sandbox): Vercel Sandbox in Frankfurt with no network, or a local python3 in development
- * and tests (SANDBOX_PROVIDER=local, refused in production). Built on first use from the environment.
+ * and tests (SANDBOX_PROVIDER=local, refused in production). Built on first use from the environment. Every sandbox it
+ * creates is counted in the month's total (sandbox-usage.ts), which the admin page checks against the plan's allowance.
  */
 export function serverRunner(): SandboxRunner {
   if (!g.__pylabServerRunner) {
@@ -20,11 +22,14 @@ export function serverRunner(): SandboxRunner {
               ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
               : undefined,
           );
-    g.__pylabServerRunner = createServerRunner({
-      client,
-      region: "fra1",
-      limits: { timeoutMs: env.SANDBOX_TIMEOUT_MS, memoryMb: env.SANDBOX_MEMORY_MB, maxOutputBytes: 64 * 1024 },
-    });
+    g.__pylabServerRunner = countingRunner(
+      createServerRunner({
+        client,
+        region: "fra1",
+        limits: { timeoutMs: env.SANDBOX_TIMEOUT_MS, memoryMb: env.SANDBOX_MEMORY_MB, maxOutputBytes: 64 * 1024 },
+      }),
+      () => recordSandboxCreation(),
+    );
   }
   return g.__pylabServerRunner;
 }

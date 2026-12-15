@@ -11,7 +11,7 @@ describe("retention of the learner's code", () => {
       await codeSubmissionRepository.record(db, userId, {
         itemId: "p1-ex-001",
         context: "practice",
-        runner: "browser",
+        runner: "server",
         code: "print('mine')",
         results: [{ name: "prints", passed: true }],
         durationMs: 40,

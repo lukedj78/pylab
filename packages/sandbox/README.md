@@ -131,3 +131,7 @@ The security suite (`test/support/security-suite.ts`) runs against every adapter
 The item bank's eval (`pnpm items:eval`, in CI on every PR) runs every code item's reference solution against its tests on both adapters: Pyodide in a Node worker and the server runner with the local client (same harness and limits as Vercel Sandbox, no credentials). `packages/curriculum/scripts/items-batch.ts` pipes the items as JSON to `scripts/run-batch.ts`, which prints a per-module table and the failing ids with runner, status and passed tests, never a program or an output, and exits 1 on any failure.
 
 After editing `harness.py`, run `pnpm --filter @pylab/sandbox gen:harness`; a test fails if the embedded copy drifts.
+
+## Measuring the confirmation time
+
+Every "right" in practice is confirmed in the server sandbox (#205). `node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/measure-confirmation.ts [count]` runs the reference solutions one after the other through the production runner and prints the p50, p95 and worst time of a whole confirmation and of the sandbox start alone. With `SANDBOX_PROVIDER=vercel` (and the Vercel credentials) it measures real Vercel Sandbox, and each run counts against the plan's monthly allowance; the default is the local python3, a floor without the microVM.

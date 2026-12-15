@@ -149,3 +149,35 @@ test("an exercise that prints the answer without what it asks to use is not solv
   await page.getByTestId("check").click();
   await expect(verdict).toHaveAttribute("data-verdict", "passed");
 });
+
+test("green visible tests show at once, then the server confirms before the exercise counts as solved", async ({
+  page,
+}) => {
+  await signUpWithInvite(page, "en", freshEmail("verifying"));
+  await page.getByRole("button", { name: say("en", "Today.startP1") }).click();
+  await page.goto("/en/app/lesson/p1-m1-l1");
+  await page.getByTestId("next-step").click();
+  await page.getByRole("radio").first().click();
+  await page.getByTestId("check").click();
+  await page.getByTestId("next-step").click();
+  await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+
+  const exercise = fake.getItem("ex-p1-01");
+  if (!exercise || !("solution" in exercise)) throw new Error("ex-p1-01 is not a code item");
+  await typeCode(page, "en", exercise.solution);
+
+  // Slow the server's answer down: the preview must be on screen, but not as a result.
+  await page.route("**/app/lesson/**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  await page.getByTestId("check").click();
+  await expect(page.getByTestId("check-verifying")).toContainText("1 of 1 tests");
+  await expect(page.getByTestId("tests")).toContainText("passed");
+  await expect(page.getByTestId("verdict")).toHaveCount(0);
+  await expect(page.getByTestId("next-step")).toHaveCount(0);
+
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "passed");
+  await expect(page.getByTestId("check-verifying")).toHaveCount(0);
+  await expect(page.getByTestId("next-step")).toBeVisible();
+});

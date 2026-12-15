@@ -76,6 +76,7 @@ export {
   type ReviewMemoryPatch,
   reviewRepository,
 } from "./repositories/review.ts";
+export { sandboxMonth, sandboxUsageRepository } from "./repositories/sandbox-usage.ts";
 export { settingsRepository } from "./repositories/settings.ts";
 export {
   type ClaimResult,
