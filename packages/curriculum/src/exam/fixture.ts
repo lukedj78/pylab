@@ -4,9 +4,9 @@ import type { ExamForm } from "./index.ts";
 
 /**
  * Stand-in P4 and P5 exams for the end-to-end tests of the final project (#166) and of the exam that completes the
- * scale (#3): the real exams are content, in the database, which the e2e server does not hold. Never part of a
+ * scale (#3): the real exams (#2, #3) are content, in the database, which the e2e server does not hold. Never part of a
  * published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
- * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 asks), which the
+ * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 and P5 ask), which the
  * e2e database holds from the fake curriculum (@pylab/curriculum/testing); the project is the one item written here.
  */
 export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {

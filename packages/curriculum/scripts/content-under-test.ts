@@ -33,6 +33,12 @@ export const CURRICULUM = createCurriculum(buildContent(1, contentRowsOf(CONTENT
 export const OBJECTIVES = CURRICULUM.objectives;
 export const MISTAKES = CURRICULUM.mistakes;
 export const MODULES = CURRICULUM.modules;
+export const AI_MODULES = CURRICULUM.aiModules;
+/** The AI track's published lessons and projects, module after module. */
+export const AI_STEPS = AI_MODULES.flatMap((module) => [
+  ...module.lessons,
+  ...(module.project ? [module.project] : []),
+]);
 export const ITEMS = CURRICULUM.items;
 export const EXAM_ITEMS = CURRICULUM.examItems;
 export const PLACEMENT_ITEMS = CURRICULUM.placementItems;

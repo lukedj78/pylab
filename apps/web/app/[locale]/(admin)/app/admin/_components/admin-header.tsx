@@ -6,7 +6,7 @@ import { AdminTabs } from "./admin-tabs";
 
 /**
  * The admin header (boards I1–I5): the mark, the admin badge, the sections the caller may open, and back to the app.
- * Each tab is shown only to those who may open it.
+ * Each tab is shown only to those who may open it. The dev tools link is for any admin who sees this header.
  */
 export async function AdminHeader({
   areas,
@@ -30,9 +30,15 @@ export async function AdminHeader({
         </Badge>
       </div>
       <AdminTabs tabs={tabs} label={t("tabs.label")} />
-      <Link href="/app" className="ms-auto text-sm text-link underline underline-offset-[0.25em]">
-        {t("backToApp")}
-      </Link>
+      <span className="ms-auto flex items-center gap-4">
+        {/* The showcase and the email previews (/dev): open to an admin, a 404 to anyone else (lib/dev-only.ts). */}
+        <Link href="/dev" className="text-sm text-link underline underline-offset-[0.25em]">
+          {t("devTools")}
+        </Link>
+        <Link href="/app" className="text-sm text-link underline underline-offset-[0.25em]">
+          {t("backToApp")}
+        </Link>
+      </span>
     </header>
   );
 }

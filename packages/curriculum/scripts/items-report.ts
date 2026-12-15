@@ -57,8 +57,8 @@ lines.push(`Answer positions of the ${closed.length} closed items: ${positions.j
 // The exams: per version, items by skill and by area (the middle part of the objective id), hidden tests.
 const skills = ["read_code", "concepts", "write_code", "debug"] as const;
 lines.push("");
-lines.push(row(["Exam", ...skills, "Areas", "Tests (hidden)", "Answer positions"]));
-lines.push(row(Array(skills.length + 4).fill("---")));
+lines.push(row(["Exam", ...skills, "Areas", "Tests (hidden)", "Answer positions", "Project tests (hidden)"]));
+lines.push(row(Array(skills.length + 5).fill("---")));
 for (const forms of Object.values(EXAM_FORMS)) {
   for (const form of forms ?? []) {
     const items = skills.flatMap((skill) => form.items[skill].map(getExamItem)).filter((item): item is Item => !!item);
@@ -70,6 +70,10 @@ for (const forms of Object.values(EXAM_FORMS)) {
     const formTests = items.flatMap((item) => ("tests" in item ? item.tests : []));
     const formHidden = formTests.filter((test) => "hidden" in test && test.hidden).length;
     const answers = [0, 1, 2, 3].map((p) => items.filter((item) => "answer" in item && item.answer === p).length);
+    // P4–P5: the final project's tests, counted apart from the items' (#167).
+    const project = form.project ? getExamItem(form.project) : undefined;
+    const projectTests = project && "tests" in project ? project.tests : [];
+    const projectHidden = projectTests.filter((test) => "hidden" in test && test.hidden).length;
     lines.push(
       row([
         `${form.band} v${form.version}`,
@@ -77,6 +81,7 @@ for (const forms of Object.values(EXAM_FORMS)) {
         [...areas].map(([area, n]) => `${area} ${n}`).join(", "),
         `${formTests.length} (${formHidden})`,
         answers.join(" / "),
+        project ? `${projectTests.length} (${projectHidden})` : "—",
       ]),
     );
   }

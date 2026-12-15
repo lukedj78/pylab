@@ -38,7 +38,7 @@ async function p4Learner(page: Page, who: string) {
 }
 
 /**
- * The attempt E1 would start once the P4→P5 lessons are written (they are not yet): version 1, the current rules,
+ * The attempt E1 would start at the end of the P4→P5 lessons, which the fake curriculum does not have: version 1, the current rules,
  * parts 1 and 3 carried from an earlier attempt, so the run asks part 2 (the exercises and the project).
  */
 async function startAttempt(userId: string) {
