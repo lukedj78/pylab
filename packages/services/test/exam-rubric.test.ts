@@ -25,7 +25,7 @@ import {
 import { seedCurriculum, withProjectExam } from "./support.ts";
 
 /**
- * #164 with a P4 exam made for the test: no P4 exam is written yet (#167). Its form reuses the P1 exam's items, with
+ * #164 with a P4 exam made for the test (the real one is content, never in the repository, #2). Its form reuses the P1 exam's items, with
  * three exercises to write as P4 asks, and a final project of its own. The assessor is a fake that answers drafts.
  */
 const PROJECT_ID = "ex-p4-902";

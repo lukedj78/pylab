@@ -3,8 +3,8 @@ import type { CodeExerciseItem } from "../types.ts";
 import type { ExamForm } from "./index.ts";
 
 /**
- * A stand-in P4 exam for the end-to-end tests of the final project (#166), until the real P4 exam is written (#167).
- * Never part of a published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
+ * A stand-in P4 exam for the end-to-end tests of the final project (#166): the real P4 exam (#2) is content, never in
+ * the repository, and the fake curriculum has none. Never part of a published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
  * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 asks), which the
  * e2e database holds from the fake curriculum (@pylab/curriculum/testing); the project is the one item written here.
  */

@@ -64,16 +64,25 @@ describe("the exam bank", () => {
     expect(hasExam("P1")).toBe(true);
     expect(hasExam("P2")).toBe(true);
     expect(hasExam("P3")).toBe(true);
-    expect(hasExam("P4")).toBe(false);
     for (const [band, forms] of Object.entries(EXAM_FORMS)) {
+      // P4–P5 ask three exercises and a final project (PRD Decisions 4), P1–P3 four exercises.
+      const projects = band === "P4" || band === "P5";
       expect(forms?.map((form) => form.version)).toEqual([1, 2, 3]);
       const seen = new Set<string>();
       for (const form of forms ?? []) {
         expect(examForm(form.band, form.version)).toBe(form);
         expect(form.band).toBe(band);
         expect(form.items.read_code.length + form.items.concepts.length, `${band} v${form.version}`).toBe(12);
-        expect(form.items.write_code, `${band} v${form.version}`).toHaveLength(4);
+        expect(form.items.write_code, `${band} v${form.version}`).toHaveLength(projects ? 3 : 4);
         expect(form.items.debug, `${band} v${form.version}`).toHaveLength(2);
+        expect(form.project !== undefined, `${band} v${form.version}`).toBe(projects);
+        if (form.project !== undefined) {
+          const project = getExamItem(form.project);
+          expect(project?.kind, form.project).toBe("code_exercise");
+          expect(project?.band, form.project).toBe(band);
+          expect(seen.has(form.project), form.project).toBe(false);
+          seen.add(form.project);
+        }
         for (const skill of skillSchema.options) {
           for (const id of form.items[skill]) {
             const item = getExamItem(id);
@@ -258,7 +267,7 @@ describe("exam exercises need what they require", () => {
 describe("the stand-in P4 exam of the e2e tests (#166)", () => {
   it("is outside the bank and the written exams", () => {
     expect(getExamItem(EXAM_FIXTURE_PROJECT.id)).toBeUndefined();
-    expect(EXAM_FORMS.P4).toBeUndefined();
+    for (const form of EXAM_FORMS.P4 ?? []) expect(form.project).not.toBe(EXAM_FIXTURE_PROJECT.id);
     expect(itemIdSchema.safeParse(EXAM_FIXTURE_PROJECT.id).success).toBe(true);
   });
 
@@ -280,5 +289,75 @@ describe("the stand-in P4 exam of the e2e tests (#166)", () => {
     expect(failures(project.starter, project.tests).length).toBeGreaterThan(0);
     expect(project.tests.filter((test) => test.hidden).length).toBeGreaterThan(0);
     expect(project.tests[0]?.hidden).toBeUndefined();
+  });
+});
+
+describe("the final projects of the P4–P5 exams (#2)", () => {
+  const projects = Object.values(EXAM_FORMS)
+    .flatMap((forms) => forms ?? [])
+    .flatMap((form) => (form.project ? [{ form, item: getExamItem(form.project) }] : []))
+    .map(({ form, item }) => {
+      if (item?.kind !== "code_exercise") throw new Error(`${form.band} v${form.version}: no project`);
+      return { band: form.band, version: form.version, item };
+    });
+
+  /** The P4 areas a program uses, from what it is made of (the area ids of the objectives). */
+  function areasOf(source: string, constructs: readonly Construct[]): string[] {
+    const areas: string[] = [];
+    if (constructs.some((c) => c === "yield" || c === "yield_from" || c === "genexp")) areas.push("GEN");
+    // A decorator the program writes itself, not one of the library's (@dataclass, @property, @wraps…).
+    const library =
+      /^(dataclass|contextmanager|wraps|property|staticmethod|classmethod|abstractmethod|cache|lru_cache)$/;
+    const decorators = [...source.matchAll(/^ *@(\w+)/gm)].map((match) => match[1] ?? "");
+    if (decorators.some((name) => !library.test(name))) areas.push("DEC");
+    if (constructs.includes("annotation")) areas.push("TYP");
+    if (constructs.includes("with") && /__exit__|@contextmanager/.test(source)) areas.push("CTX");
+    if (constructs.includes("async") && constructs.includes("await")) areas.push("ASY");
+    return areas;
+  }
+
+  it("gives each version of a band's exam its own project", () => {
+    for (const band of ["P4", "P5"] as const) {
+      if (!hasExam(band)) continue;
+      expect(projects.filter((project) => project.band === band).map((project) => project.version)).toEqual([1, 2, 3]);
+    }
+  });
+
+  it("has comparable projects: 8 to 12 tests each, the same number in a band's versions, the first one shown", () => {
+    for (const band of ["P4", "P5"] as const) {
+      const sizes = new Set(projects.filter((p) => p.band === band).map((project) => project.item.tests.length));
+      expect(sizes.size, band).toBeLessThanOrEqual(1);
+    }
+    for (const { item } of projects) {
+      expect(item.tests.length, item.id).toBeGreaterThanOrEqual(8);
+      expect(item.tests.length, item.id).toBeLessThanOrEqual(12);
+      expect(item.tests[0]?.hidden, item.id).toBeFalsy();
+      expect(
+        item.tests.slice(1).every((test) => test.hidden),
+        item.id,
+      ).toBe(true);
+    }
+  });
+
+  it("writes each brief as a small specification: input, what to print and an example, in both languages", () => {
+    for (const { item } of projects) {
+      for (const lang of ["en", "it"] as const) {
+        const headings = item.prompt[lang]
+          .split("\n\n")
+          .flatMap((p) => (p.startsWith("## ") ? [p.split("\n")[0]] : []));
+        expect(headings.length, `${item.id} ${lang}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(item.prompt.en).toContain("## Input");
+      expect(item.prompt.en).toContain("## What to print");
+      expect(item.prompt.en).toContain("## Example");
+    }
+  });
+
+  it("asks at least three of the five P4 areas in each P4 reference solution", () => {
+    const p4 = projects.filter((project) => project.band === "P4");
+    const scans = constructsOf(p4.map((project) => project.item.solution));
+    p4.forEach(({ item }, index) => {
+      expect(areasOf(item.solution, scans[index] ?? []).length, item.id).toBeGreaterThanOrEqual(3);
+    });
   });
 });

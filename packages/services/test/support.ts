@@ -25,7 +25,7 @@ export async function seedCurriculum(owner: unknown, curriculum: Curriculum): Pr
 }
 
 /**
- * The fake curriculum plus a P4 exam made for a test: no P4 exam is written yet (#167). Its forms reuse the P1 exam's
+ * The fake curriculum plus a P4 exam made for a test (the fake has none; the real one is content, #2). Its forms reuse the P1 exam's
  * items, with three exercises to write as P4 asks, and end with `project`, a final project of the test's own.
  */
 export function withProjectExam(project: Item): Curriculum {
