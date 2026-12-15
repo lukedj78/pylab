@@ -209,15 +209,26 @@ export const moduleProjectSchema = z.strictObject({
 export const lessonEntrySchema = z.union([lessonSchema, moduleProjectSchema]);
 
 /** A module refers to its lessons and project by id, in order; each is an entry of its own. */
-export const moduleEntrySchema = z.strictObject({
-  id: pythonModuleIdSchema,
-  band: bandSchema,
-  title: localized,
-  summary: localized,
-  lessons: z.array(lessonIdSchema).min(1),
-  project: lessonIdSchema,
-});
+export const moduleEntrySchema = z
+  .strictObject({
+    id: pythonModuleIdSchema,
+    band: bandSchema,
+    title: localized,
+    summary: localized,
+    lessons: z.array(lessonIdSchema).min(1),
+    project: lessonIdSchema,
+  })
+  .superRefine((module, ctx) => {
+    // A Python module holds its own steps only (`p3-m1-l2`), never a lesson of another module or of the AI track.
+    for (const id of [...module.lessons, module.project]) {
+      if (!id.startsWith(`${module.id}-`))
+        ctx.addIssue({ code: "custom", message: `lesson ${id} is not of ${module.id}` });
+    }
+  });
 export type ModuleEntry = z.infer<typeof moduleEntrySchema>;
+
+/** The area code of each AI module's objectives (`A1.DAT.2`). */
+export const AI_MODULE_AREAS = { a1: "DAT", a2: "LLM", a3: "TLS", a4: "AGT", a5: "TRN" } as const;
 
 const plannedStep = z.strictObject({ title: localized, objectives: z.array(objectiveIdSchema).min(1) });
 
@@ -240,9 +251,12 @@ export const aiModuleEntrySchema = z
     project: lessonIdSchema.nullable(),
   })
   .superRefine((module, ctx) => {
-    const prefix = `${module.id.toUpperCase()}.`;
+    const prefix = `${module.id.toUpperCase()}.${AI_MODULE_AREAS[module.id]}.`;
     for (const id of module.objectives) {
       if (!id.startsWith(prefix)) ctx.addIssue({ code: "custom", message: `objective ${id} is not of ${module.id}` });
+    }
+    if (new Set(module.objectives).size !== module.objectives.length) {
+      ctx.addIssue({ code: "custom", message: "an objective is listed twice" });
     }
     const covered = new Set([...module.plan.lessons, module.plan.project].flatMap((step) => step.objectives));
     for (const id of module.objectives) {

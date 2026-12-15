@@ -9,6 +9,7 @@ import {
   contentRowsOf,
   createCurriculum,
   type Localized,
+  moduleEntrySchema,
 } from "../src/index.ts";
 import { fakeContent } from "../testing/fake.ts";
 
@@ -175,6 +176,18 @@ describe("loading AI modules from the database", () => {
       plan: { ...(e.plan as object), project: { title: { en: "P", it: "Pr" }, objectives: ["A1.DAT.9"] } },
     }));
     expect(() => buildContent(1, extra)).toThrow(/no objective A1\.DAT\.9/);
+  });
+
+  it("refuses an objective listed twice or of another area, and a Python module that claims an AI lesson", () => {
+    const twice = { ...(aiRow.public as object), objectives: ["A1.DAT.1", "A1.DAT.1", "A1.DAT.2"] };
+    expect(aiModuleEntrySchema.safeParse(twice).success).toBe(false);
+    const area = { ...(aiRow.public as object), objectives: ["A1.DAT.1", "A1.LLM.2"] };
+    expect(aiModuleEntrySchema.safeParse(area).success).toBe(false);
+    const python = rows.find((row) => row.id === "p3-m1") as ContentRow;
+    expect(
+      moduleEntrySchema.safeParse({ ...(python.public as object), lessons: ["p3-m1-l1", "a1-l1"] }).error?.issues[0]
+        ?.message,
+    ).toBe("lesson a1-l1 is not of p3-m1");
   });
 
   it("refuses lessons out of order, more lessons than planned, and a project with another id", () => {

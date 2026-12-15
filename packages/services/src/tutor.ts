@@ -170,7 +170,13 @@ function guardData(curriculum: Curriculum): GuardData {
   if (cached) return cached;
   const testItems: readonly Item[] = [...curriculum.examItems, ...curriculum.placementItems];
   const testItemIds = new Set(testItems.map((item) => item.id));
-  const shown = codeLines([...curriculum.pathSteps().flatMap(stringsOf), ...curriculum.items.map(itemText)].join("\n"));
+  const aiSteps = curriculum.aiModules.flatMap((module) => [
+    ...module.lessons,
+    ...(module.project ? [module.project] : []),
+  ]);
+  const shown = codeLines(
+    [...[...curriculum.pathSteps(), ...aiSteps].flatMap(stringsOf), ...curriculum.items.map(itemText)].join("\n"),
+  );
   const secrets = new Map(
     [...curriculum.items, ...testItems].flatMap((item) => {
       if (!("solution" in item)) return [];
