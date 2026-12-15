@@ -7,14 +7,14 @@ const MODULES = ["a", "b", "c", "d", "e"];
 
 /**
  * D1-loading: the Path page's own layout, block for block: the eyebrow, the title, the lead, then one card per module
- * (ring, title, line, status). Only after 300 ms.
+ * (ring, title, line, status), in the column the map leaves for them on the 1200px page (#14). Only after 300 ms.
  */
 export default function PathLoading() {
   return (
     <Delayed>
       <main
         aria-busy="true"
-        className="mx-auto flex w-full max-w-[752px] flex-col gap-4 px-(--page-gutter) py-12 max-md:py-6"
+        className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-(--page-gutter) py-12 max-md:py-6 [&>*]:max-w-[752px]"
       >
         <Skeleton shape="line" className="h-2.5 w-30" />
         <Skeleton shape="line" className="h-8 w-50" />

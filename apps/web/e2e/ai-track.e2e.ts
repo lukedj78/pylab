@@ -1,0 +1,103 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./coverage";
+import { fake } from "./curriculum.ts";
+import { asLearner, axe, userIdOf } from "./exam-steps";
+import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
+
+/**
+ * Percorso's two-track map (#14, boards N1 and N2), on a computer and on a phone: a learner on P2 sees the Python line
+ * with P2 in progress and the "Python for AI" branch closed, its modules locked and what is missing to open it; a
+ * learner who passed the P3 exam sees the branch open, A1 to start, and opens its current lesson from the map.
+ */
+const lang: Lang = "en";
+const a1 = fake.aiModules[0];
+const p3Modules = fake.modules.filter((module) => module.band === "P3").length;
+
+/** A new learner moved to a path (and an earned band), as a placement or an exam would leave them, on Percorso. */
+async function learnerOn(page: Page, who: string, profile: { path: string; earned: string | null; overall: string }) {
+  const email = freshEmail(who);
+  await signUpWithInvite(page, lang, email);
+  await page.getByRole("button", { name: say(lang, "Today.startP1") }).click();
+  await expect(page.getByTestId("continue-lesson")).toBeVisible();
+  const userId = await userIdOf(email);
+  const moved = await asLearner(userId, (client) =>
+    client.query("update user_profiles set current_path = $2, earned_band = $3, overall_band = $4 where user_id = $1", [
+      userId,
+      profile.path,
+      profile.earned,
+      profile.overall,
+    ]),
+  );
+  expect(moved.rowCount).toBe(1);
+  await page.goto("/en/app/path");
+  return userId;
+}
+
+test("a learner on P2 sees the AI branch closed, with what is missing to open it", async ({ page }) => {
+  test.setTimeout(120_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  await learnerOn(page, "track-closed", { path: "P2_P3", earned: null, overall: "P2" });
+
+  const wide = page.getByTestId("track-map-wide");
+  await expect(page.getByTestId("track-map")).toHaveAttribute("data-state", "closed");
+  await expect(wide.locator("[data-testid=track-band][data-band=P2]")).toHaveAttribute("data-status", "current");
+  await expect(wide.locator("[data-testid=track-band][data-band=P1]")).toHaveAttribute("data-status", "done");
+  await expect(wide.locator("[data-testid=track-band][data-band=P3]")).toContainText(say(lang, "Path.track.fork"));
+  await expect(wide.getByTestId("track-ai")).toHaveAttribute("data-state", "closed");
+  await expect(wide.getByTestId("track-to-open")).toHaveText(
+    `To open it: finish P3 0 of ${p3Modules} modules and pass the P3 exam.`,
+  );
+  // Locked, in words: the module's name says so, and nothing on the branch is a link.
+  await expect(wide.getByRole("article", { name: `A1 ${a1.title.en}, locked` })).toBeVisible();
+  await expect(wide.locator("a[data-testid=track-module]")).toHaveCount(0);
+  await expect(wide.getByTestId("track-exam")).toContainText("after A4");
+  // The Python part of the page is as before.
+  await expect(page.getByTestId("path-title")).toHaveText("P2 · Basics");
+  await expect(page.getByTestId("path-module").first()).toHaveAttribute("data-status", "current");
+  await axe(page);
+
+  // The phone: one column, the same map.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(wide).toBeHidden();
+  const narrow = page.getByTestId("track-map-narrow");
+  await expect(narrow.getByTestId("track-ai")).toHaveAttribute("data-state", "closed");
+  await expect(narrow.getByRole("article", { name: `A1 ${a1.title.en}, locked` })).toBeVisible();
+  await axe(page);
+});
+
+test("after the P3 exam the branch is open and its current lesson opens from the map", async ({ page }) => {
+  test.setTimeout(120_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  const first = a1.lessons[0];
+  if (!first) throw new Error("A1 has no lesson");
+  await learnerOn(page, "track-open", { path: "P3_P4", earned: "P4", overall: "P4" });
+
+  const wide = page.getByTestId("track-map-wide");
+  await expect(page.getByTestId("track-map")).toHaveAttribute("data-state", "open");
+  await expect(wide.getByTestId("track-ai")).toHaveAttribute("data-state", "open");
+  await expect(wide.locator("[data-testid=track-band][data-band=P3]")).toHaveAttribute("data-status", "done");
+  // P4 has no lessons yet in the fake curriculum: the path stays on P3, and P4 is the level now.
+  await expect(wide.locator("[data-testid=track-band][data-band=P4]")).toHaveAttribute("data-status", "current");
+  await expect(wide.getByTestId("track-to-open")).toHaveCount(0);
+  // A2–A5 have no lesson in the fake curriculum: in preparation, not links. A5 says it is optional.
+  await expect(wide.locator("[data-testid=track-module][data-status=preparing]")).toHaveCount(
+    fake.aiModules.length - 1,
+  );
+  await expect(wide.locator("[data-module=a5]")).toContainText("optional");
+  await axe(page);
+
+  // A1, to start: a link to its first lesson, named with its state.
+  const current = wide.getByRole("link", { name: `A1 ${a1.title.en}, to start` });
+  await expect(current).toHaveAttribute("aria-current", "step");
+  await current.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(new RegExp(`/en/app/lesson/${first.id}$`));
+
+  // The phone shows the branch open too.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/app/path");
+  const narrow = page.getByTestId("track-map-narrow");
+  await expect(narrow.getByTestId("track-ai")).toHaveAttribute("data-state", "open");
+  await expect(narrow.getByRole("link", { name: new RegExp(`^A1 ${a1.title.en}, `) })).toBeVisible();
+  await axe(page);
+});

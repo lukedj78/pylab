@@ -1,0 +1,152 @@
+import { type Band, bandSchema, type LearningPath, pathBands } from "@pylab/contracts";
+import { aiModuleSteps, type PathMap } from "@pylab/paths";
+import type { AiTrackOverview, loadCurriculum } from "@pylab/services";
+import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+import { type TrackBand, TrackMap, type TrackModule } from "./track-map";
+
+const rank = (band: Band | null | undefined) => (band ? bandSchema.options.indexOf(band) : -1);
+
+/**
+ * The data of Percorso's two-track map (N1, N2): the Python bands from the learner's path and earned band, the AI
+ * modules from the AI track's state (#13). Reads nothing itself: the page passes what it already loaded.
+ */
+export async function PathTrackMap({
+  lang,
+  path,
+  earnedBand,
+  pathMap,
+  curriculum,
+  ai,
+}: {
+  lang: "en" | "it";
+  path: LearningPath;
+  earnedBand: Band | null;
+  pathMap: PathMap;
+  curriculum: Awaited<ReturnType<typeof loadCurriculum>>;
+  ai: AiTrackOverview;
+}) {
+  const t = await getTranslations("Path.track");
+  const tPath = await getTranslations("Path");
+  const tBands = await getTranslations("PlacementResult.bands");
+  const tLevels = await getTranslations("Landing.levels");
+  const from = pathBands(path).from;
+  const earned = rank(earnedBand);
+  const level = earnedBand && earned > rank(from) ? earnedBand : from;
+
+  const bands: TrackBand[] = bandSchema.options.map((band) => {
+    const name = tBands(band);
+    if (rank(band) < earned) return { band, name, status: "done", detail: t("bandPassed"), tag: t("bandDone") };
+    if (band === from) {
+      const done = pathMap.modules.filter((entry) => entry.status === "done").length;
+      const current = pathMap.modules.find((entry) => entry.status !== "done");
+      return {
+        band,
+        name,
+        status: "current",
+        detail: current
+          ? t("bandNow", { done, total: pathMap.modules.length, module: current.module.title[lang] })
+          : t("bandExam", { band }),
+        tag: t("bandCurrent"),
+      };
+    }
+    // The band earned by exam, when the path has not moved up to it yet (its lessons may not be out): the level now.
+    if (rank(band) === earned && earned > rank(from))
+      return { band, name, status: "current", detail: tPath(`topics.${band}`), tag: t("bandLevel") };
+    if (rank(band) < rank(from)) return { band, name, status: "done", detail: t("bandPlaced"), tag: t("bandDone") };
+    return { band, name, status: "upcoming", detail: tPath(`topics.${band}`), tag: null, spoken: t("bandUpcoming") };
+  });
+
+  const state = ai.state;
+  const open = state.kind !== "closed";
+  const map = state.kind === "closed" ? null : state.map;
+  const modules: TrackModule[] = curriculum.aiModules.map((module, index) => {
+    const base = {
+      id: module.id,
+      code: module.id.toUpperCase(),
+      title: module.title[lang],
+      summary: module.summary[lang],
+      optional: module.optional ? t("optional") : null,
+    };
+    const entry = map?.modules[index];
+    if (!entry) return { ...base, status: "locked", state: null, spoken: t("moduleLocked"), href: null };
+    if (entry.status === "preparing") {
+      const label = t("modulePreparing");
+      return { ...base, status: "preparing", state: label, spoken: label, href: null };
+    }
+    if (entry.status === "done") {
+      const first = aiModuleSteps(module)[0];
+      const label = t("moduleDone");
+      return { ...base, status: "done", state: label, spoken: label, href: first ? `/app/lesson/${first.id}` : null };
+    }
+    if (entry.status === "current") {
+      const place = map?.current?.module.id === module.id ? map.current : null;
+      const label = !place
+        ? t("moduleWaiting")
+        : place.position === 1 && entry.done === 0
+          ? t("moduleStart")
+          : t("moduleLesson", { position: place.position, of: place.of });
+      // Said with its state: "A1 Working with data, in progress, lesson 2 of 6".
+      const spoken =
+        place && !(place.position === 1 && entry.done === 0)
+          ? t("moduleCurrent", { position: place.position, of: place.of })
+          : label;
+      return {
+        ...base,
+        status: "current",
+        state: label,
+        spoken,
+        href: place ? `/app/lesson/${place.step.id}` : null,
+      };
+    }
+    return { ...base, status: "upcoming", state: null, spoken: t("moduleUpcoming"), href: null };
+  });
+
+  const required = curriculum.aiModules.filter((module) => !module.optional);
+  const lastRequired = required[required.length - 1];
+  const exam = {
+    title: tLevels("a.E.name"),
+    summary: tLevels("a.E.desc"),
+    tag: map?.examOpen || !lastRequired ? t("examSoon") : t("examAfter", { module: lastRequired.id.toUpperCase() }),
+  };
+
+  const rich = {
+    b: (chunks: ReactNode) => <b className="text-foreground">{chunks}</b>,
+    ai: (chunks: ReactNode) => <b className="text-violet">{chunks}</b>,
+  };
+  const missing = state.kind === "closed" ? state.missing : null;
+  const toOpen = !missing
+    ? null
+    : missing.modules.done < missing.modules.total
+      ? t.rich("toOpen", {
+          done: missing.modules.done,
+          total: missing.modules.total,
+          count: (chunks) => <span className="font-mono text-caption text-muted-foreground">{chunks}</span>,
+        })
+      : t("toOpenExam");
+
+  return (
+    <TrackMap
+      open={open}
+      bands={bands}
+      modules={modules}
+      exam={exam}
+      labels={{
+        list: t("list"),
+        mainEyebrow: t("mainEyebrow"),
+        mainTitle: t("mainTitle"),
+        mainScale: t("mainScale", { band: level }),
+        aiEyebrow: t("aiEyebrow"),
+        aiTitle: t("aiTitle"),
+        aiMeta: t("aiMeta", { count: curriculum.aiModules.length }),
+        aiState: open ? t("aiOpen") : t("aiClosed"),
+        howEyebrow: t("howEyebrow"),
+        how: t.rich(open ? "howOpen" : "howClosed", rich),
+        short: t.rich(open ? "shortOpen" : "shortClosed", rich),
+        toOpen,
+        forkTag: t("fork"),
+        examCode: t("examCode"),
+      }}
+    />
+  );
+}
