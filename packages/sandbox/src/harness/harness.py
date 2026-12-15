@@ -330,6 +330,32 @@ def _constructs(source):
         return set()
     found = set()
     for node in ast.walk(tree):
+        # Band P4
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.decorator_list:
+            found.add("decorator")
+        if isinstance(node, (ast.AnnAssign, ast.arg, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if (
+                isinstance(node, ast.AnnAssign)
+                or (isinstance(node, ast.arg) and node.annotation is not None)
+                or (not isinstance(node, ast.arg) and node.returns is not None)
+            ):
+                found.add("annotation")
+        if (
+            (isinstance(node, ast.Call) and any(isinstance(arg, ast.Starred) for arg in node.args))
+            or (isinstance(node, ast.arguments) and (node.vararg is not None or node.kwarg is not None))
+            or (isinstance(node, ast.keyword) and node.arg is None)
+        ):
+            found.add("star_args")
+        if isinstance(node, ast.Yield):
+            found.add("yield")
+        elif isinstance(node, ast.YieldFrom):
+            found.add("yield_from")
+        elif isinstance(node, ast.GeneratorExp):
+            found.add("genexp")
+        elif isinstance(node, (ast.AsyncFunctionDef, ast.AsyncFor, ast.AsyncWith)):
+            found.add("async")
+        elif isinstance(node, ast.Await):
+            found.add("await")
         if isinstance(node, ast.BinOp) and isinstance(node.op, _ARITHMETIC):
             found.add("arithmetic")
         elif isinstance(node, ast.JoinedStr):

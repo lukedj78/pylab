@@ -620,10 +620,11 @@ describe("the P3 exam", () => {
     const seen = await sit(db, attemptId);
     expect(seen).toHaveLength(18);
     const outcome = await getExamOutcome(anna, { db });
-    // P4 has no lessons yet: the learner stays on P3→P4 with P4 earned, and the next path is not ready.
-    expect(outcome).toMatchObject({ attemptId, band: "P3", target: "P4", promoted: true, nextPathReady: false });
-    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P4", currentPath: "P3_P4" });
-    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P3", earned: "P4", completed: false });
+    // P4 has lessons: the learner moves on to P4→P5 with P4 earned.
+    expect(outcome).toMatchObject({ attemptId, band: "P3", target: "P4", promoted: true, nextPathReady: true });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P4", currentPath: "P4_P5" });
+    // On P4→P5 the exam is the P4 one (#167, not written yet), and P4 is the level already earned.
+    expect(await getExamStatus(anna, { db })).toEqual({ kind: "passed", band: "P4", earned: "P4", completed: false });
   }, 120_000);
 
   it("with both bugs left in: not promoted, P3 stays the earned band", async () => {

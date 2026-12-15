@@ -1,5 +1,5 @@
 import { pathSteps } from "@pylab/paths";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   dayOf,
   examReadiness,
@@ -61,9 +61,14 @@ describe("the next lesson", () => {
     expect(examReady("P1_P2", all.slice(1))).toBe(false);
   });
 
-  it("a path without content says so", () => {
-    expect(nextStep("P4_P5", [])).toEqual({ kind: "empty", path: "P4_P5" });
+  it("a path starts at its first lesson", () => {
+    expect(nextStep("P4_P5", [])).toMatchObject({ kind: "lesson", place: { step: { id: "p4-m1-l1" } } });
   });
+});
+
+afterEach(() => {
+  vi.doUnmock("@pylab/curriculum");
+  vi.resetModules();
 });
 
 describe("the review mix", () => {
@@ -263,8 +268,16 @@ describe("exam readiness (US-13, PRD Decisions 6)", () => {
     expect(examReadiness("P1_P2", [], all)).toMatchObject({ ready: false, objectives: { covered: all.size } });
   });
 
-  it("a path with no lessons yet is never ready", () => {
-    expect(examReadiness("P4_P5", [], none)).toEqual({
+  it("a path with no lessons yet is never ready", async () => {
+    // P4→P5 is written now: a band without modules is simulated by leaving it out of the curriculum.
+    vi.resetModules();
+    vi.doMock("@pylab/curriculum", async (importOriginal) => {
+      const original = await importOriginal<typeof import("@pylab/curriculum")>();
+      return { ...original, MODULES: original.MODULES.filter((module) => module.band !== "P4") };
+    });
+    const policy = await import("../src/index.ts");
+    expect(policy.nextStep("P4_P5", [])).toEqual({ kind: "empty", path: "P4_P5" });
+    expect(policy.examReadiness("P4_P5", [], none)).toEqual({
       objectives: { covered: 0, total: 0 },
       modules: { done: 0, total: 0 },
       ready: false,

@@ -538,7 +538,7 @@
       "P1": "Variabili, tipi, condizioni e cicli.",
       "P2": "Funzioni, liste, dizionari, stringhe e file.",
       "P3": "Comprehension, eccezioni, libreria standard, classi e test.",
-      "P4": "Generatori, decoratori e typing.",
+      "P4": "Generatori, decoratori, typing, context manager e le basi di async.",
       "P5": "Concorrenza, packaging e prestazioni."
     },
     "modulesLabel": "Moduli del percorso",
@@ -739,7 +739,15 @@
       "method": "un metodo",
       "dunder": "un metodo speciale come __str__",
       "inherit": "una classe che eredita da un'altra",
-      "assert": "assert"
+      "assert": "assert",
+      "yield": "yield",
+      "genexp": "una generator expression",
+      "yield_from": "yield from",
+      "decorator": "un decoratore (@nome)",
+      "star_args": "*args o **kwargs",
+      "annotation": "un'annotazione di tipo",
+      "async": "async def",
+      "await": "await"
     },
     "solutionShownNote": "Hai visto la soluzione: puoi andare avanti, l'esercizio non conterà come risolto.",
     "tests": "Test",

@@ -1,6 +1,6 @@
 # PyLab — curriculum
 
-Fonte dei dati: `packages/curriculum` (`@pylab/curriculum`). Questo file riassume la struttura e le bande P1 e P3; i testi
+Fonte dei dati: `packages/curriculum` (`@pylab/curriculum`). Questo file riassume la struttura e le bande P1, P3 e P4; i testi
 degli item non compaiono qui né in messaggi, commit o PR (regola dell'item bank, vedi in fondo).
 
 ## Struttura
@@ -155,9 +155,82 @@ Comprehension, eccezioni, moduli e libreria standard, classi, test. Gli id degli
 | p3-m5-l4 | Test che trovano bug | 10 | P3.TST.3 | — |
 | p3-m5-project | Progetto: una funzione e i suoi test | 15 | P3.TST.1, P3.TST.2, P3.TST.3 | — |
 
+## Banda P4 · Avanzato (59–75)
+
+Generatori, decoratori, typing, context manager, async di base. Gli id degli obiettivi seguono le aree del test d'ingresso (GEN, DEC, TYP, CTX, ASY). «Typing» vuol dire annotazioni, `list[int]`, `X | None`, `dataclass`, `TypedDict` e `Protocol`, senza mypy: l'esercizio chiede le annotazioni con `requires` sul codice del learner e i test controllano il comportamento. «Context manager» vuol dire file e oggetti propri (`__enter__`/`__exit__`, `contextlib.contextmanager`, `suppress`), niente rete. «Async di base» vuol dire `async`/`await`, `asyncio.run`, `gather`, `create_task`, `wait_for`: ogni item e ogni esempio del modulo 5 dichiara `runner: "server"` (vedi sopra) e le attese durano frazioni di secondo, con ritardi ben distanziati, così l'output non dipende dal carico della macchina.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| P4.GEN.1 | Scrivere una funzione generatore con yield, leggerne i valori con for e next(), e spiegare che si ferma a ogni yield e ricorda a che punto era. | ≥ 70 % on closed items, 2 programs solved, 2 fixes solved |
+| P4.GEN.2 | Usare una generator expression al posto di una lista quando basta un solo passaggio, con sum, any, max o un ciclo for, e sapere che un generatore si legge una volta sola. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.GEN.3 | Concatenare generatori in una catena, ognuno legge da quello precedente, e passare i valori di un altro generatore con yield from. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.DEC.1 | Passare una funzione a un'altra funzione, restituire una funzione da una funzione, e scrivere una closure che ricorda un valore della funzione che la contiene. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.DEC.2 | Scrivere un decoratore che avvolge una funzione con *args e **kwargs, restituisce il risultato della funzione e ne conserva il nome con functools.wraps, e applicarlo con @. | ≥ 70 % on closed items, 2 programs solved, 2 fixes solved |
+| P4.DEC.3 | Scrivere un decoratore che prende argomenti, con una funzione in più attorno, e metterne due uno sopra l'altro sapendo quale gira per primo. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.TYP.1 | Annotare i parametri e il valore restituito di una funzione, e le variabili, con i tipi predefiniti, e dire che Python non controlla le annotazioni mentre gira. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.TYP.2 | Descrivere collezioni e valori mancanti con list[int], dict[str, int], tuple e X \| None, e gestire il caso None prima di usare il valore. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.TYP.3 | Definire una dataclass con campi tipizzati e valori predefiniti, e usare l'__init__, il __repr__ e l'== che scrive al posto tuo. | ≥ 70 % on closed items, 2 programs solved, 1 fix solved |
+| P4.TYP.4 | Descrivere la forma di un dizionario con un TypedDict e quella di un oggetto con un Protocol, e spiegare che va bene qualsiasi oggetto con i metodi giusti. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.CTX.1 | Scrivere una classe con __enter__ e __exit__ in modo che with prepari qualcosa, ti dia un valore con as, e pulisca sempre alla fine del blocco. | ≥ 70 % on closed items, 2 programs solved, 2 fixes solved |
+| P4.CTX.2 | Decidere in __exit__ cosa succede a un errore sollevato nel blocco: lasciarlo proseguire, oppure restituire True per assorbirlo, dopo che la pulizia è stata fatta. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.CTX.3 | Scrivere un context manager come generatore con @contextmanager, con try e finally attorno allo yield, e usare contextlib.suppress per ignorare un tipo di errore. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.ASY.1 | Scrivere una coroutine con async def, aspettarne il risultato con await, far partire il programma con asyncio.run, e spiegare che chiamare una coroutine senza await non la esegue. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.ASY.2 | Eseguire più coroutine nello stesso momento con asyncio.gather, avere i risultati nell'ordine in cui sono stati dati, e dire perché l'attesa totale è la più lunga, non la somma. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P4.ASY.3 | Far partire un lavoro in secondo piano con asyncio.create_task, smettere di aspettare con asyncio.wait_for, e raccogliere gli errori di più coroutine con gather(return_exceptions=True). | ≥ 70 % on closed items, 2 programs solved, 2 fixes solved |
+
+**p4-m1 · I generatori** (Generators): Scrivere funzioni che danno i valori uno alla volta, leggerli solo quando servono, e concatenarli in catene.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p4-m1-l1 | Una funzione che si ferma | 10 | P4.GEN.1 | yield |
+| p4-m1-l2 | next() e la memoria di un generatore | 10 | P4.GEN.1 | — |
+| p4-m1-l3 | Le generator expression | 10 | P4.GEN.2 | genexp |
+| p4-m1-l4 | Catene di generatori | 10 | P4.GEN.3 | yield_from |
+| p4-m1-project | Progetto: la catena del registro | 15 | P4.GEN.1, P4.GEN.2, P4.GEN.3 | — |
+
+**p4-m2 · I decoratori** (Decorators): Trattare le funzioni come valori, ricordare cose con le closure, e avvolgere una funzione con @ per aggiungere comportamento senza toccarla.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p4-m2-l1 | Le funzioni sono valori | 10 | P4.DEC.1 | — |
+| p4-m2-l2 | Il tuo primo decoratore | 10 | P4.DEC.2 | decorator |
+| p4-m2-l3 | Argomenti, risultati e wraps | 10 | P4.DEC.2 | star_args |
+| p4-m2-l4 | Decoratori con argomenti | 10 | P4.DEC.3 | — |
+| p4-m2-project | Progetto: il limite di chiamate | 15 | P4.DEC.1, P4.DEC.2, P4.DEC.3 | — |
+
+**p4-m3 · Il typing** (Typing): Dire che tipo di valori una funzione prende e dà, descrivere collezioni, valori mancanti e forme, e lasciare che le dataclass scrivano il codice noioso.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p4-m3-l1 | Le annotazioni | 10 | P4.TYP.1 | annotation |
+| p4-m3-l2 | Collezioni e None | 10 | P4.TYP.2 | — |
+| p4-m3-l3 | Le dataclass | 10 | P4.TYP.3 | — |
+| p4-m3-l4 | TypedDict e Protocol | 10 | P4.TYP.4 | — |
+| p4-m3-project | Progetto: il controllo del magazzino | 15 | P4.TYP.1, P4.TYP.2, P4.TYP.3 | — |
+
+**p4-m4 · I context manager** (Context managers): Far funzionare i tuoi oggetti con with: preparare qualcosa, consegnarlo, e pulire sempre, anche quando il blocco fallisce.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p4-m4-l1 | __enter__ e __exit__ | 10 | P4.CTX.1 | — |
+| p4-m4-l2 | Più d'uno insieme | 10 | P4.CTX.1 | — |
+| p4-m4-l3 | Quando il blocco fallisce | 10 | P4.CTX.2 | — |
+| p4-m4-l4 | contextmanager e suppress | 10 | P4.CTX.3 | — |
+| p4-m4-project | Progetto: la transazione sicura | 15 | P4.CTX.1, P4.CTX.2 | — |
+
+**p4-m5 · Le basi di async** (Async basics): Scrivere coroutine, farle aspettare senza bloccarsi a vicenda, eseguirne più d'una insieme, e gestire timeout ed errori.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p4-m5-l1 | async def e await | 10 | P4.ASY.1 | async, await |
+| p4-m5-l2 | Insieme con gather | 10 | P4.ASY.2 | — |
+| p4-m5-l3 | Task e timeout | 10 | P4.ASY.3 | — |
+| p4-m5-l4 | Quando una coroutine fallisce | 10 | P4.ASY.3 | — |
+| p4-m5-project | Progetto: i download lenti | 15 | P4.ASY.1, P4.ASY.2, P4.ASY.3 | — |
+
 ## Item bank
 
-- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`), numerati senza buchi per tipo. Un item riscritto
+- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`, `-p4-`), numerati senza buchi per tipo. Un item riscritto
   prende un id nuovo e il vecchio si toglie; un id non si riusa mai.
 - Ogni lotto inizia con `// Lot <n> (<yyyy-mm>)`.
 - Messaggi, commit e PR riportano solo numeri: `pnpm --filter @pylab/curriculum items:report`.

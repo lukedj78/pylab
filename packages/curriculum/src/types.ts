@@ -65,7 +65,16 @@ export type Construct =
   | "method" // a def inside a class, other than a double-underscore one
   | "dunder" // __str__, __eq__, __len__ ...: a double-underscore method other than __init__
   | "inherit" // class Child(Parent):
-  | "assert";
+  | "assert"
+  // Band P4
+  | "yield" // a generator function: yield value
+  | "genexp" // a generator expression: (x for x in items)
+  | "yield_from" // yield from other
+  | "decorator" // @name above a def or a class
+  | "star_args" // *args and **kwargs, in a def or in a call
+  | "annotation" // def f(x: int) -> str, and name: type = value
+  | "async" // async def (and async for, async with)
+  | "await";
 
 /** A minimal piece of evidence an objective needs before it counts as mastered. */
 export type EvidenceCheck =

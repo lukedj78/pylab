@@ -1,5 +1,5 @@
 import { MODULES } from "@pylab/curriculum";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isProject,
   lessonPages,
@@ -23,13 +23,20 @@ describe("paths from the curriculum", () => {
     expect(PATHS).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
   });
 
-  it("P3→P4 is the five P3 modules in order, so a P4 or P5 estimate starts there", () => {
+  it("P3→P4 is the five P3 modules in order", () => {
     expect(pathModules("P3_P4").map((m) => m.id)).toEqual(["p3-m1", "p3-m2", "p3-m3", "p3-m4", "p3-m5"]);
     expect(pathSteps("P3_P4")[0]?.id).toBe("p3-m1-l1");
     expect(pathOfStep("p3-m4-l2")).toBe("P3_P4");
     expect(nearestPathWithContent("P3_P4")).toBe("P3_P4");
-    expect(nearestPathWithContent("P4_P5")).toBe("P3_P4");
     expect(nearestPathWithContent("P1_P2")).toBe("P1_P2");
+  });
+
+  it("P4→P5 is the five P4 modules in order, so a P4 or P5 estimate starts there", () => {
+    expect(pathModules("P4_P5").map((m) => m.id)).toEqual(["p4-m1", "p4-m2", "p4-m3", "p4-m4", "p4-m5"]);
+    expect(pathSteps("P4_P5")[0]?.id).toBe("p4-m1-l1");
+    expect(pathSteps("P4_P5").at(-1)?.id).toBe("p4-m5-project");
+    expect(pathOfStep("p4-m3-l2")).toBe("P4_P5");
+    expect(nearestPathWithContent("P4_P5")).toBe("P4_P5");
   });
 
   it("P1→P2 is the P1 modules in order, each lessons then project", () => {
@@ -43,7 +50,7 @@ describe("paths from the curriculum", () => {
     expect(pathSteps("P1_P2")[0]?.id).toBe("p1-m1-l1");
     expect(pathHasContent("P1_P2")).toBe(true);
     expect(pathHasContent("P3_P4")).toBe(true);
-    expect(pathHasContent("P4_P5")).toBe(false);
+    expect(pathHasContent("P4_P5")).toBe(true);
   });
 
   it("places a step on its path", () => {
@@ -86,8 +93,8 @@ describe("the path map", () => {
     expect(map.modules.every((m) => m.status === "done")).toBe(true);
   });
 
-  it("an empty path has no modules and no current step", () => {
-    expect(pathMap("P4_P5", new Set())).toMatchObject({ modules: [], current: null, total: 0 });
+  it("starts at the first step of P4→P5 with nothing done", () => {
+    expect(pathMap("P4_P5", new Set())).toMatchObject({ current: { step: { id: "p4-m1-l1" } }, done: 0, total: 25 });
   });
 });
 
@@ -108,5 +115,24 @@ describe("lesson pages", () => {
       { kind: "concept" },
       { kind: "item", phase: "project", itemId: project.item, number: 1 },
     ]);
+  });
+});
+
+describe("a band that is not written yet", () => {
+  afterEach(() => {
+    vi.doUnmock("@pylab/curriculum");
+    vi.resetModules();
+  });
+
+  it("has no modules, no current step, and a learner starts on the nearest path with lessons", async () => {
+    vi.resetModules();
+    vi.doMock("@pylab/curriculum", async (importOriginal) => {
+      const original = await importOriginal<typeof import("@pylab/curriculum")>();
+      return { ...original, MODULES: original.MODULES.filter((module) => module.band !== "P4") };
+    });
+    const paths = await import("../src/index.ts");
+    expect(paths.pathHasContent("P4_P5")).toBe(false);
+    expect(paths.pathMap("P4_P5", new Set())).toMatchObject({ modules: [], current: null, total: 0 });
+    expect(paths.nearestPathWithContent("P4_P5")).toBe("P3_P4");
   });
 });

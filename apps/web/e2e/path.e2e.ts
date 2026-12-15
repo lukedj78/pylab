@@ -102,7 +102,8 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   const dialog = page.getByTestId("change-path-dialog");
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId("path-choice-P1_P2").getByRole("radio")).toBeChecked();
-  await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeDisabled();
+  // Every band up to P4 has lessons: those four paths can be chosen, P5 has none yet (a path without lessons is disabled).
+  await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeEnabled();
   await expect(page.getByTestId("path-choice-P5_TOP").getByRole("radio")).toBeDisabled();
   await axe(page);
   await page.getByTestId("path-choice-P2_P3").click();

@@ -66,7 +66,7 @@ test("a learner at the end of P3→P4 passes the P3 exam and becomes P4", async 
   const form = await startFromToday(page, userId);
   await sit(page, form, true);
 
-  // E3: promoted to P4, every part passed; the P4 path is not written yet.
+  // E3: promoted to P4, every part passed; P4→P5 has lessons, so the learner moves on to it.
   await expect(page.getByTestId("exam-result-title")).toHaveText("Promoted: you are now P4 · Advanced");
   await expect(page.getByTestId("exam-earned-band")).toHaveText("P4");
   await expect(page.getByTestId("exam-result-part-1")).toContainText("100%");
@@ -75,12 +75,11 @@ test("a learner at the end of P3→P4 passes the P3 exam and becomes P4", async 
   await expect(page.getByTestId("header-band")).toHaveText("P4");
   await axe(page);
 
-  // E1 says the level is earned, and Today shows it instead of the exam (#99).
+  // E1 says the level is earned, and Today offers the first lesson of the P4→P5 path instead of the exam (#99).
   await page.goto("/en/app/exam");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are P4 · Advanced");
   await page.goto("/en/app");
-  await expect(page.getByTestId("today-exam-passed")).toBeVisible();
-  await expect(page.getByTestId("today-earned-band")).toContainText("P4");
+  await expect(page.getByRole("heading", { name: "A function that pauses" })).toBeVisible();
   await expect(page.getByTestId("today-exam")).toHaveCount(0);
 });
 

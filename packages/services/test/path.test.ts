@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { changePath, getPathOverview, PracticeError, pathChoices, startPath } from "../src/index.ts";
 
 const anna = { userId: "user-a" };
@@ -28,8 +28,7 @@ describe("the Path page (D1, D2)", () => {
   it("offers every path, only those with lessons as a choice", () => {
     const choices = pathChoices();
     expect(choices.map((choice) => choice.path)).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
-    expect(choices.find((choice) => choice.path === "P1_P2")?.ready).toBe(true);
-    expect(choices.find((choice) => choice.path === "P4_P5")?.ready).toBe(false);
+    expect(choices.filter((choice) => choice.path !== "P5_TOP").every((choice) => choice.ready)).toBe(true);
     expect(choices.find((choice) => choice.path === "P5_TOP")?.ready).toBe(false);
   });
 
@@ -49,11 +48,32 @@ describe("the Path page (D1, D2)", () => {
     expect((await getPathOverview(bruno, { db })).path).toBeNull();
   });
 
-  it("refuses a path whose lessons are not written, or no path at all", async () => {
+  it("refuses no path at all", async () => {
     const db = await database();
     await startPath(anna, "P1_P2", { db });
-    await expect(changePath(anna, "P4_P5", { db })).rejects.toMatchObject({ code: "not_reachable" });
     await expect(changePath(anna, "P9_P10" as never, { db })).rejects.toBeInstanceOf(PracticeError);
     expect((await getPathOverview(anna, { db })).path).toBe("P1_P2");
+  });
+});
+
+describe("a path whose lessons are not written yet", () => {
+  afterEach(() => {
+    vi.doUnmock("@pylab/curriculum");
+    vi.resetModules();
+  });
+
+  it("is not offered as a choice and cannot be chosen", async () => {
+    // Every band up to P4 is written: a band without lessons is simulated by leaving P4 out of the curriculum.
+    vi.resetModules();
+    vi.doMock("@pylab/curriculum", async (importOriginal) => {
+      const original = await importOriginal<typeof import("@pylab/curriculum")>();
+      return { ...original, MODULES: original.MODULES.filter((module) => module.band !== "P4") };
+    });
+    const services = await import("../src/index.ts");
+    expect(services.pathChoices().find((choice) => choice.path === "P4_P5")?.ready).toBe(false);
+    const db = await database();
+    await services.startPath(anna, "P1_P2", { db });
+    await expect(services.changePath(anna, "P4_P5", { db })).rejects.toMatchObject({ code: "not_reachable" });
+    expect((await services.getPathOverview(anna, { db })).path).toBe("P1_P2");
   });
 });
