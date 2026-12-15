@@ -16,6 +16,7 @@ import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
 import { Progress } from "@/components/ui/progress";
+import { renameTracebackFile } from "@/components/ui/traceback-parse";
 
 const eyebrowClass = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
 
@@ -38,6 +39,7 @@ export function ReviewRun({
   continueLabel: string;
 }) {
   const t = useTranslations("Review");
+  const tLesson = useTranslations("Lesson");
   // The run is fixed when the page opens: if the page's data were refreshed (the cards answered are no longer due),
   // the run must not shrink under the learner.
   const [cards] = useState(initialCards);
@@ -133,7 +135,9 @@ export function ReviewRun({
           <h2 className="m-0 font-heading text-heading-sm">{card.item.prompt[lang]}</h2>
           {card.item.code ? (
             <CodeBlock>
-              <CodeBlockContent>{card.item.code}</CodeBlockContent>
+              <CodeBlockContent>
+                {renameTracebackFile(card.item.code, "main.py", tLesson("exerciseFile"))}
+              </CodeBlockContent>
             </CodeBlock>
           ) : null}
           <ClosedChoices item={card.item} lang={lang} choice={choice} onChoice={setChoice} result={result} />

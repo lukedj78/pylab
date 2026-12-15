@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { OutputConsole } from "@/components/ui/output-console";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { RunBar, RunBarActions, RunBarStatus } from "@/components/ui/run-bar";
+import { renameTracebackFile } from "@/components/ui/traceback-parse";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { useModKey } from "@/lib/use-mod-key";
@@ -170,6 +171,7 @@ function ClosedQuestion({
   onAnswer: (answer: Answer) => void;
 }) {
   const t = useTranslations("Exam");
+  const tLesson = useTranslations("Lesson");
   const [choice, setChoice] = useState<string | null>(null);
   const options = item.options.map((option) => (typeof option === "string" ? option : option[lang]));
   return (
@@ -180,7 +182,7 @@ function ClosedQuestion({
       </h1>
       {item.code ? (
         <CodeBlock>
-          <CodeBlockContent>{item.code}</CodeBlockContent>
+          <CodeBlockContent>{renameTracebackFile(item.code, "main.py", tLesson("exerciseFile"))}</CodeBlockContent>
         </CodeBlock>
       ) : null}
       <RadioGroup

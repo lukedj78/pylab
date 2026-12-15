@@ -6,6 +6,7 @@ import { useState } from "react";
 import { answerAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import { Button } from "@/components/ui/button";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import { renameTracebackFile } from "@/components/ui/traceback-parse";
 import { ClosedChoices, ClosedFeedback } from "./closed-choices";
 import type { ClosedClientItem, LessonContext } from "./types";
 
@@ -63,7 +64,7 @@ export function ClosedItem({
         <p className="m-0 text-body">{item.prompt[lang]}</p>
         {item.code ? (
           <CodeBlock>
-            <CodeBlockContent>{item.code}</CodeBlockContent>
+            <CodeBlockContent>{renameTracebackFile(item.code, "main.py", t("exerciseFile"))}</CodeBlockContent>
           </CodeBlock>
         ) : null}
       </section>
