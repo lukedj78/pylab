@@ -7,13 +7,6 @@
     "back": "Back to the home page"
   },
   "Dev": {
-    "title": "Design system",
-    "intro": "Every primitive PyLab uses, in every state, in the PyLab theme. Development only.",
-    "colors": "Colours",
-    "colorsHint": "One filled action per view. Green and red only for test outcomes.",
-    "type": "Type",
-    "typeSample": "Learn Python one step at a time",
-    "codeSample": "for n in numbers: if n % 2 == 0:",
     "buttons": "Buttons",
     "run": "Run",
     "check": "Check",

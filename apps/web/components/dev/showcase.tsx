@@ -48,32 +48,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Toaster, toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-/** The tokens the design system names in .workflow/DESIGN.md, by role. */
-const SWATCHES = [
-  "brand",
-  "foreground",
-  "muted-foreground",
-  "border",
-  "page",
-  "background",
-  "success",
-  "success-soft",
-  "destructive",
-  "destructive-soft",
-  "warning",
-  "warning-soft",
-  "link",
-  "violet",
-  "violet-soft",
-  "selected",
-] as const;
-
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <Card variant="plain">
       <CardHeader>
         {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
-        <CardTitle render={<h2 />}>{title}</CardTitle>
+        <CardTitle render={<h3 />}>{title}</CardTitle>
         {hint ? <CardDescription>{hint}</CardDescription> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-6">{children}</CardContent>
@@ -88,35 +68,8 @@ function Grid({ children }: { children: ReactNode }) {
 export function DesignSystemShowcase() {
   const t = useTranslations("Dev");
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-8">
+    <div className="flex flex-col gap-8">
       <Toaster />
-      <header className="flex flex-col gap-2">
-        <Badge variant="info">/dev</Badge>
-        <h1 className="text-3xl">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("intro")}</p>
-      </header>
-
-      <Section title={t("colors")} hint={t("colorsHint")}>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
-          {SWATCHES.map((name) => (
-            <div key={name} className="flex flex-col gap-2">
-              <div
-                className="h-14 rounded-md border border-border"
-                style={{ background: `var(--${name})` }}
-                aria-hidden="true"
-              />
-              <code className="font-mono text-xs text-muted-foreground">--{name}</code>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={t("type")}>
-        <p className="text-3xl">{t("typeSample")}</p>
-        <p className="text-xl">{t("typeSample")}</p>
-        <p className="text-base">{t("typeSample")}</p>
-        <code className="font-mono text-sm">{t("codeSample")}</code>
-      </Section>
 
       <Section title={t("buttons")}>
         <div className="flex flex-wrap items-center gap-3">
@@ -428,6 +381,6 @@ export function DesignSystemShowcase() {
           </Empty>
         </Grid>
       </Section>
-    </main>
+    </div>
   );
 }

@@ -1,19 +1,49 @@
-import { notFound } from "next/navigation";
+// The developer tools of a local `next dev`: the showcase of the design system and the email previews.
 import { setRequestLocale } from "next-intl/server";
-import { SessionExpiredDemo } from "@/components/dev/session-expired-demo";
-import { DesignSystemShowcase } from "@/components/dev/showcase";
+import { LinkButton } from "@/components/pylab/link-button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireDevTools } from "@/lib/dev-only";
+
+const TOOLS = [
+  {
+    href: "/dev/showcase",
+    title: "Showcase",
+    body: "Token, primitive del kit con varianti e stati, editor di codice e componenti PyLab su dati finti, in chiaro e in scuro.",
+  },
+  {
+    href: "/dev/emails",
+    title: "Email",
+    body: "Ogni email transazionale (codice d'accesso, invito, benvenuto) in HTML e in testo semplice, con il renderer vero.",
+  },
+] as const;
 
 type Props = { params: Promise<{ locale: string }> };
 
-/** The design-system showcase (issue #9): every primitive in every state. Never served in production. */
 export default async function DevPage({ params }: Props) {
-  if (process.env.NODE_ENV === "production") notFound();
+  // The layout guards too, but layout and page render in parallel: this keeps a build from doing any of the work.
+  requireDevTools();
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <>
-      <DesignSystemShowcase />
-      <SessionExpiredDemo />
-    </>
+    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-12 sm:px-8">
+      <header className="grid gap-2">
+        <h1 className="text-3xl">Strumenti dev</h1>
+        <p className="text-muted-foreground">Solo in next dev: in produzione queste pagine rispondono 404.</p>
+      </header>
+      {TOOLS.map((tool) => (
+        <Card key={tool.href}>
+          <CardHeader>
+            {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
+            <CardTitle render={<h2 />}>{tool.title}</CardTitle>
+            <CardDescription>{tool.body}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LinkButton href={tool.href} variant="outline">
+              Apri
+            </LinkButton>
+          </CardContent>
+        </Card>
+      ))}
+    </main>
   );
 }

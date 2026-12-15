@@ -81,9 +81,11 @@ test.describe("the scaffold", () => {
     await expect(page.getByRole("button", { name: "Ricarica la pagina" })).toBeVisible();
   });
 
-  test("does not serve the design-system showcase in production", async ({ page }) => {
-    const response = await page.goto("/en/dev");
-    expect(response?.status()).toBe(404);
+  test("does not serve the developer pages in production", async ({ page }) => {
+    for (const path of ["/en/dev", "/it/dev/showcase", "/it/dev/emails"]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(404);
+    }
   });
 
   test("sends a signed-out visitor from the signed-in area to sign-in", async ({ page }) => {
