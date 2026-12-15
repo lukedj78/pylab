@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileAvatar } from "@/components/account/profile-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,8 +14,8 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Link } from "@/i18n/navigation";
 
-/** The avatar's menu: who is signed in, the account page (board F1), and sign out. */
-export function AccountMenu({ initials, name }: { initials: string; name: string }) {
+/** The avatar's menu: who is signed in (name and avatar, K1), the account page (board F1), and sign out. */
+export function AccountMenu({ avatar, name }: { avatar: string | null; name: string }) {
   const t = useTranslations("App");
   const [leaving, setLeaving] = useState(false);
   const signOut = async () => {
@@ -30,9 +30,7 @@ export function AccountMenu({ initials, name }: { initials: string; name: string
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={t("account")} className="rounded-full">
-        <Avatar size="control">
-          <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
+        <ProfileAvatar avatar={avatar} name={name} px={40} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {/* The label names its group: outside one, the kit's menu throws when it opens. */}

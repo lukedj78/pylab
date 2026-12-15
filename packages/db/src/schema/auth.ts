@@ -1,29 +1,52 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Better Auth core tables (user, session, account, verification), with Better Auth's column shape: text ids that
 // Better Auth generates, camelCase fields mapped to snake_case columns, every instant timezone-aware. Issue #4 wires
 // Better Auth onto them; they live here so every user-owned table can reference user.id. No row-level security:
 // Better Auth's adapter reads them outside any user context, so isolation on these tables is in the application.
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").default(false).notNull(),
-  image: text("image"),
-  // Better Auth's admin plugin (packages/auth, migration 0001). role: user, editor or admin (packages/auth/src/access.ts);
-  // null reads as user. A banned person cannot sign in until ban_expires (null: for good).
-  role: text("role"),
-  banned: boolean("banned").default(false),
-  banReason: text("ban_reason"),
-  banExpires: timestamp("ban_expires", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    /** The display name (1 to 40 characters): the greeting in the app and in the emails, and the initials of the avatar. */
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").default(false).notNull(),
+    image: text("image"),
+    // Better Auth's admin plugin (packages/auth, migration 0001). role: user, editor or admin (packages/auth/src/access.ts);
+    // null reads as user. A banned person cannot sign in until ban_expires (null: for good).
+    role: text("role"),
+    banned: boolean("banned").default(false),
+    banReason: text("ban_reason"),
+    banExpires: timestamp("ban_expires", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    // The profile (migration 0016, boards K1 to K3). username: 3 to 20 letters, digits or underscores, unique whatever the
+    // letter case (user_username_lower_idx); null for an account made before the profile existed, until the person
+    // picks one. avatar: one of AVATARS (@pylab/contracts), null reads as the initials. profile_completed_at: when the
+    // person finished or skipped "Your profile" (K1), so the step is shown once; accounts older than the step have it set.
+    username: text("username"),
+    avatar: text("avatar"),
+    profileCompletedAt: timestamp("profile_completed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("user_username_lower_idx").on(sql`lower(${t.username})`)],
+);
 
 export const session = pgTable(
   "session",

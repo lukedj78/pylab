@@ -5,6 +5,7 @@ export * from "./analytics.ts";
 export * from "./exam.ts";
 export { ASSESSOR_TIMEOUT_MS, modelRubricAssessor } from "./exam-assessor.ts";
 export type { RubricAssessor, RubricAssessorCall, RubricTryOutcome } from "./exam-rubric.ts";
+export * from "./identity.ts";
 export * from "./invites.ts";
 export * from "./item-bank.ts";
 export * from "./learner.ts";

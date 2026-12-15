@@ -1321,8 +1321,6 @@
     "title": "Account",
     "profile": {
       "heading": "Profile",
-      "name": "Name",
-      "email": "Email",
       "language": "Language",
       "theme": "Theme",
       "themes": {
@@ -1384,6 +1382,63 @@
         "session": "Your session has ended: sign in again to delete the account.",
         "failed": "The account was not deleted. Try again in a moment."
       }
+    }
+  },
+  "Profile": {
+    "setup": {
+      "metaTitle": "Your profile",
+      "step": "Step 1 of 2 · Your profile",
+      "title": "What should we call you?",
+      "body": "Pick a name and an avatar. You and whoever runs the beta can see them; change them whenever you like from Account.",
+      "skip": "Skip for now",
+      "continue": "Continue",
+      "note": "If you skip, we will use the part of your email before the @ and your initials. After this step we offer you a passkey."
+    },
+    "name": {
+      "label": "Display name",
+      "hint": "How we greet you in the app and in emails.",
+      "invalid": "Use 1 to 40 characters.",
+      "unsafe": "Use letters, spaces, apostrophes, hyphens and dots only, and no web address.",
+      "empty": "Your name"
+    },
+    "username": {
+      "label": "Username",
+      "hint": "3 to 20 characters: letters, numbers and underscore.",
+      "invalid": "Use 3 to 20 letters, numbers or underscores, with no spaces.",
+      "taken": "This username is already taken.",
+      "try": "Try",
+      "or": "or"
+    },
+    "avatar": {
+      "label": "Avatar",
+      "choose": "Choose an avatar",
+      "initialsNote": "The first circle uses your initials.",
+      "names": {
+        "initials": "Your initials",
+        "rings": "Rings",
+        "brackets": "Brackets",
+        "triangle": "Triangle",
+        "bars": "Bars",
+        "dots": "Dots",
+        "diamond": "Diamond",
+        "wave": "Wave",
+        "moons": "Half moons"
+      }
+    },
+    "edit": {
+      "open": "Edit profile",
+      "title": "Edit profile",
+      "description": "Change your avatar, display name and username.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "close": "Close"
+    },
+    "errors": {
+      "session": "Your session has ended. Sign in again to save.",
+      "forbidden": "You cannot change this profile while seeing the app as someone else.",
+      "failed": "We could not save your profile. Try again in a moment.",
+      "avatar": "Pick one of the avatars shown.",
+      "missing": "We could not find your account."
     }
   },
   "System": {

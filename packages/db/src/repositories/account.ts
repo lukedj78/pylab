@@ -32,6 +32,10 @@ export type AccountExport = {
     email: string;
     emailVerified: boolean;
     createdAt: string;
+    /** The profile (K1 to K3): the display name is `name`; null until the person picks a username or an avatar. */
+    username: string | null;
+    avatar: string | null;
+    profileCompletedAt: string | null;
     /** user, editor or admin (null reads as user). */
     role: string | null;
     banned: boolean;
@@ -99,6 +103,9 @@ export const accountRepository = {
         email: person.email,
         emailVerified: person.emailVerified,
         createdAt: person.createdAt.toISOString(),
+        username: person.username,
+        avatar: person.avatar,
+        profileCompletedAt: iso(person.profileCompletedAt),
         role: person.role,
         banned: person.banned ?? false,
       },

@@ -14,6 +14,7 @@ export async function AppHeader({
   earned = null,
   estimated = true,
   name,
+  avatar = null,
 }: {
   band: string | null;
   /** The band earned by exam: shown as earned (Pass Wash) while no higher estimate replaces it. */
@@ -21,15 +22,10 @@ export async function AppHeader({
   /** False when no placement test was taken: the band is the path's, not an estimate. */
   estimated?: boolean;
   name: string;
+  /** The avatar the person chose (K1): null for the initials. */
+  avatar?: string | null;
 }) {
   const t = await getTranslations("App");
-  const initials =
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "?";
   return (
     <header className="sticky top-0 z-20 border-b border-halo bg-background">
       <div className="mx-auto flex h-14 max-w-(--page-max-width) items-center gap-6 px-(--page-gutter)">
@@ -47,7 +43,7 @@ export async function AppHeader({
               {estimated ? t("bandEstimate", { band }) : band}
             </Badge>
           ) : null}
-          <AccountMenu initials={initials} name={name} />
+          <AccountMenu avatar={avatar} name={name} />
         </div>
       </div>
     </header>

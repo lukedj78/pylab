@@ -1,5 +1,6 @@
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { skipProfileStep } from "./invitee";
 import { codesTo, latestCode, signInWithCode } from "./outbox";
 
 const GUEST = `guest-${Date.now()}@e2e.test`;
@@ -23,7 +24,8 @@ test.describe
 
       // The whole code pasted at once fills the six boxes and signs in.
       await page.getByRole("textbox", { name: "Six-digit code" }).fill(code);
-      await page.waitForURL(/\/en\/app$/);
+      // A first sign-in goes through "Your profile" (K1, profile.e2e.ts); a later one lands on Today.
+      await skipProfileStep(page, "en");
       const session = await page.request.get("/api/auth/get-session");
       expect(await session.json()).toMatchObject({ user: { email: ADMIN_EMAIL, role: "admin" } });
     });
@@ -53,7 +55,7 @@ test.describe
       await page.getByLabel("Email").fill(GUEST);
       await page.getByRole("button", { name: "Create the account" }).click();
       await page.getByRole("textbox", { name: "Six-digit code" }).fill(await latestCode(GUEST));
-      await page.waitForURL(/\/en\/app$/);
+      await skipProfileStep(page, "en");
 
       await page.goto(inviteLink);
       await expect(page.getByText("This invite has expired or has already been used.")).toBeVisible();

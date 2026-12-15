@@ -40,6 +40,7 @@ export {
   type NewExamResponse,
   type NewExamRubricRun,
 } from "./repositories/exam.ts";
+export { type IdentityPatch, type IdentityRow, identityRepository } from "./repositories/identity.ts";
 export {
   type MetricsAccount,
   type MetricsFacts,

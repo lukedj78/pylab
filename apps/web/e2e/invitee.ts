@@ -33,15 +33,30 @@ export async function makeInvite({ expired = false } = {}): Promise<string> {
   return code;
 }
 
-/** A new person, not an admin, opens an invite, creates the account with the emailed code and lands on Today. */
-export async function signUpWithInvite(page: Page, lang: Lang, email: string) {
+/**
+ * "Your profile" (K1) after a first sign-in: leaves it by "Skip for now", as a person who has no wish to choose does.
+ * Without the step in front (an account that has done it already) it does nothing.
+ */
+export async function skipProfileStep(page: Page, lang: Lang) {
+  await page.waitForURL(new RegExp(`/${lang}/app(/profile)?$`));
+  if (!page.url().endsWith("/profile")) return;
+  await page.getByRole("button", { name: say(lang, "Profile.setup.skip") }).click();
+  await page.waitForURL(new RegExp(`/${lang}/app$`));
+}
+
+/**
+ * A new person, not an admin, opens an invite, creates the account with the emailed code and lands on "Your profile"
+ * (K1). By default it skips the step and ends on Today; `profile: "stay"` stops on K1 for a test that goes through it.
+ */
+export async function signUpWithInvite(page: Page, lang: Lang, email: string, { profile = "skip" } = {}) {
   const code = await makeInvite();
   await page.goto(`/${lang}/invite/${code}`);
   await expect(page.getByText(say(lang, "Invite.title"))).toBeVisible();
   await page.getByLabel(say(lang, "Auth.fields.email")).fill(email);
   await page.getByRole("button", { name: say(lang, "Invite.submit") }).click();
   await page.getByRole("textbox", { name: say(lang, "Auth.code.label") }).fill(await latestCode(email));
-  await page.waitForURL(new RegExp(`/${lang}/app$`));
+  if (profile === "stay") await page.waitForURL(new RegExp(`/${lang}/app/profile$`));
+  else await skipProfileStep(page, lang);
 }
 
 /** A unique address for this run, so the tests can run again on the same database. */
