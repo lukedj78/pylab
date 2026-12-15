@@ -273,6 +273,9 @@ export const aiModuleEntrySchema = z
     if (module.lessons.length > module.plan.lessons.length) {
       ctx.addIssue({ code: "custom", message: "more lessons than planned" });
     }
+    if (module.project !== null && module.lessons.length < module.plan.lessons.length) {
+      ctx.addIssue({ code: "custom", message: "the project comes once every planned lesson is published" });
+    }
     if (module.project !== null && module.project !== `${module.id}-project`) {
       ctx.addIssue({ code: "custom", message: `project ${module.project} is not ${module.id}-project` });
     }

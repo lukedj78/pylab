@@ -1,8 +1,9 @@
 import { getLessonView, PracticeError } from "@pylab/services";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
+import { getLocale, setRequestLocale } from "next-intl/server";
 import { LessonFlow } from "@/components/lesson/lesson-flow";
+import { redirect } from "@/i18n/navigation";
 import { requireLearner } from "@/lib/session";
 
 // Server Actions on this page can wait for a Vercel Sandbox (microVM start, 5 s of run, stop): give them room.
@@ -16,6 +17,10 @@ async function load(id: string) {
     return { learner, view: await getLessonView(learner, id) };
   } catch (error) {
     if (error instanceof PracticeError && error.code === "not_found") notFound();
+    // A lesson of the AI track before the track opens (#13): Percorso shows it closed, with what is missing.
+    if (error instanceof PracticeError && error.code === "not_reachable") {
+      return redirect({ href: "/app/path", locale: await getLocale() });
+    }
     throw error;
   }
 }

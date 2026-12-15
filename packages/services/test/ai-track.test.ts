@@ -6,13 +6,17 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import {
   advanceLesson,
+  answerClosedItem,
+  checkPracticeCode,
   getAiTrack,
   getLessonDone,
   getLessonView,
   getReviewSession,
   getTodayOverview,
+  giveHint,
   markAiIntroSeen,
   PracticeError,
+  revealSolution,
 } from "../src/index.ts";
 import { seedFakeContent } from "./support.ts";
 
@@ -53,6 +57,23 @@ describe("the AI track's state (#13)", () => {
     expect((await getAiTrack(anna, { db })).state.kind).toBe("closed");
     await expect(getLessonView(anna, "a1-l1", { db })).rejects.toMatchObject({ code: "not_reachable" });
     await expect(advanceLesson(anna, "a1-l1", 1, { db })).rejects.toBeInstanceOf(PracticeError);
+  });
+
+  it("refuses every way into an AI lesson while the track is closed: answers, checks, hints, the solution", async () => {
+    const db = await database();
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P3", currentPath: "P3_P4" });
+    const closed = { code: "not_reachable" };
+    await expect(
+      answerClosedItem(anna, { lessonId: "a1-l1", itemId: "mc-a1-01", choice: 1 }, { db }),
+    ).rejects.toMatchObject(closed);
+    await expect(
+      checkPracticeCode(anna, { lessonId: "a1-l1", itemId: "ex-a1-01", code: "print(1)", browser: null }, { db }),
+    ).rejects.toMatchObject(closed);
+    await expect(
+      giveHint(anna, { lessonId: "a1-l1", itemId: "ex-a1-01", code: "", lang: "en" }, { db }),
+    ).rejects.toMatchObject(closed);
+    await expect(revealSolution(anna, { lessonId: "a1-l1", itemId: "ex-a1-01" }, { db })).rejects.toMatchObject(closed);
+    expect(await lessonProgressRepository.list(db, anna.userId)).toEqual([]);
   });
 
   it("opens after the P3 exam with A1's first lesson next, and stores the moments once", async () => {

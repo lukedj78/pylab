@@ -274,7 +274,7 @@ export interface LessonView {
   };
 }
 
-interface StepOf {
+export interface StepOf {
   step: PathStep;
   track: Track;
   path: LearningPath | null;
@@ -299,7 +299,7 @@ function stepOf(curriculum: Curriculum, lessonId: string): StepOf {
  * A step the learner may work on: any Python step (the ladder is free to browse), an AI step only once the track is
  * open, after the P3 exam (#13). The AI track's lessons are published module by module, so a step that exists is out.
  */
-async function openStepOf(db: Db, learner: Learner, curriculum: Curriculum, lessonId: string): Promise<StepOf> {
+export async function openStepOf(db: Db, learner: Learner, curriculum: Curriculum, lessonId: string): Promise<StepOf> {
   const found = stepOf(curriculum, lessonId);
   if (found.track === "ai") {
     const profile = await profileRepository.get(db, learner.userId);
@@ -370,12 +370,15 @@ export async function getLessonView(
   };
 }
 
-function itemIndexIn(
+/** An item of a lesson the learner may work on (an AI lesson only once the track is open), and where it sits. */
+async function itemIndexIn(
+  db: Db,
+  learner: Learner,
   curriculum: Curriculum,
   lessonId: string,
   itemId: string,
-): { pages: readonly LessonPage[]; index: number } {
-  const { step } = stepOf(curriculum, lessonId);
+): Promise<{ pages: readonly LessonPage[]; index: number }> {
+  const { step } = await openStepOf(db, learner, curriculum, lessonId);
   const pages = lessonPages(step);
   const index = pages.findIndex((page) => page.kind === "item" && page.itemId === itemId);
   if (index === -1) throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
@@ -461,7 +464,7 @@ export async function answerClosedItem(
 ): Promise<{ correct: boolean; answer: number; rationale: Localized; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  await itemIndexIn(db, learner, curriculum, input.lessonId, input.itemId);
   const item = itemOrThrow(curriculum, input.itemId);
   if (item.kind !== "multiple_choice" && item.kind !== "predict_output") {
     throw new PracticeError("bad_request", "not a closed item");
@@ -541,7 +544,7 @@ export async function checkPracticeCode(
 ): Promise<CheckOutcome> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  await itemIndexIn(db, learner, curriculum, input.lessonId, input.itemId);
   const item = codeItem(itemOrThrow(curriculum, input.itemId));
   if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
   const visible = visibleTests(item);
