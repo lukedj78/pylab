@@ -18,6 +18,7 @@ export const USER_DATA_TABLES = [
   "placement_responses",
   "exam_attempts",
   "exam_responses",
+  "exam_rubric_runs",
   "daily_usage",
   "subscriptions",
   "billing_events",

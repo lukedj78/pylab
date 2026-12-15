@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The P5 path and the exam that completes the scale. P5 has no lessons or exam written yet (#169, #170), so this file
- * stands them in: two synthetic P5 modules, and for the P5 exam the P2 forms graded by the P2 rules. What is under
+ * stands them in: two synthetic P5 modules, and for the P5 exam the P2 forms graded by the P2 rules (no final project, so no rubric). What is under
  * test is what the P5 exam changes: no band above it, no next path, "completed" in place of "promoted".
  */
 vi.mock("@pylab/curriculum", async (importOriginal) => {
@@ -54,6 +54,10 @@ vi.mock("@pylab/exam", async (importOriginal) => {
   const original = await importOriginal<typeof import("@pylab/exam")>();
   return {
     ...original,
+    examRules: (band: import("@pylab/contracts").Band, ...rest: unknown[]) =>
+      band === "P5"
+        ? { ...(original.examRules as (...args: unknown[]) => object)("P2", ...rest), band: "P5" }
+        : (original.examRules as (...args: unknown[]) => unknown)(band, ...rest),
     gradeExam: (band: import("@pylab/contracts").Band, ...rest: unknown[]) =>
       (original.gradeExam as (...args: unknown[]) => unknown)(band === "P5" ? "P2" : band, ...rest),
   };

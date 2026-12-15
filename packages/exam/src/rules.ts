@@ -1,4 +1,5 @@
 import type { Band, Skill } from "@pylab/contracts";
+import { RUBRIC_V1, type RubricRules } from "./rubric.ts";
 
 /**
  * The level-up exam's rules (PRD §Regole dell'esame, Decisions 4), fixed and written down before anyone sits the
@@ -9,7 +10,7 @@ import type { Band, Skill } from "@pylab/contracts";
  * exam, which promotes to P2). P5 is the top of the scale: its path (P5_TOP) ends with the P5 exam, which completes the
  * scale instead of promoting.
  */
-export const EXAM_RULES_VERSION = "2026-12-14.1";
+export const EXAM_RULES_VERSION = "2026-12-15.1";
 
 export type CodeRule = {
   /** Exercises whose tests must all pass… */
@@ -28,6 +29,8 @@ export type ExamRules = {
   readonly debug: CodeRule;
   /** P4 and P5: a small final project, its tests plus the assessor's rubric (readability, structure). */
   readonly finalProject: boolean;
+  /** The rubric of the final project (rubric.ts); null without one. Versioned with the rest of these rules. */
+  readonly rubric: RubricRules | null;
   /** A skill passed counts for this many days towards a later attempt (partial promotion). */
   readonly partialValidDays: number;
   /** A new attempt opens after this many days and this many practice sessions since the last one. */
@@ -35,6 +38,29 @@ export type ExamRules = {
   readonly retakeAfterSessions: number;
   /** Versions of each exam: a new attempt takes one not seen yet. */
   readonly versions: number;
+};
+
+/**
+ * Version 2026-12-14.1, the first rules: the same thresholds, but no rubric written yet for the final project. Kept as
+ * it was for the attempts it decided; no P4 or P5 exam was ever taken under it.
+ */
+const COMMON_2026_12_14_1 = {
+  version: "2026-12-14.1",
+  closedThreshold: 0.65,
+  debug: { required: 2, of: 2 },
+  partialValidDays: 30,
+  retakeAfterDays: 7,
+  retakeAfterSessions: 5,
+  versions: 3,
+  rubric: null,
+} as const;
+
+const RULES_2026_12_14_1: Readonly<Record<Band, ExamRules>> = {
+  P1: { ...COMMON_2026_12_14_1, band: "P1", writeCode: { required: 3, of: 4 }, finalProject: false },
+  P2: { ...COMMON_2026_12_14_1, band: "P2", writeCode: { required: 3, of: 4 }, finalProject: false },
+  P3: { ...COMMON_2026_12_14_1, band: "P3", writeCode: { required: 3, of: 4 }, finalProject: false },
+  P4: { ...COMMON_2026_12_14_1, band: "P4", writeCode: { required: 2, of: 3 }, finalProject: true },
+  P5: { ...COMMON_2026_12_14_1, band: "P5", writeCode: { required: 2, of: 3 }, finalProject: true },
 };
 
 const COMMON = {
@@ -47,13 +73,16 @@ const COMMON = {
   versions: 3,
 } as const;
 
-/** The rules of each band's exam, as they are now (version `EXAM_RULES_VERSION`). */
+/**
+ * The rules of each band's exam, as they are now (version `EXAM_RULES_VERSION`). 2026-12-15.1 adds the final
+ * project's rubric (RUBRIC_V1, #164) to P4 and P5; every threshold is as in 2026-12-14.1.
+ */
 export const EXAM_RULES: Readonly<Record<Band, ExamRules>> = {
-  P1: { ...COMMON, band: "P1", writeCode: { required: 3, of: 4 }, finalProject: false },
-  P2: { ...COMMON, band: "P2", writeCode: { required: 3, of: 4 }, finalProject: false },
-  P3: { ...COMMON, band: "P3", writeCode: { required: 3, of: 4 }, finalProject: false },
-  P4: { ...COMMON, band: "P4", writeCode: { required: 2, of: 3 }, finalProject: true },
-  P5: { ...COMMON, band: "P5", writeCode: { required: 2, of: 3 }, finalProject: true },
+  P1: { ...COMMON, band: "P1", writeCode: { required: 3, of: 4 }, finalProject: false, rubric: null },
+  P2: { ...COMMON, band: "P2", writeCode: { required: 3, of: 4 }, finalProject: false, rubric: null },
+  P3: { ...COMMON, band: "P3", writeCode: { required: 3, of: 4 }, finalProject: false, rubric: null },
+  P4: { ...COMMON, band: "P4", writeCode: { required: 2, of: 3 }, finalProject: true, rubric: RUBRIC_V1 },
+  P5: { ...COMMON, band: "P5", writeCode: { required: 2, of: 3 }, finalProject: true, rubric: RUBRIC_V1 },
 };
 
 /**
@@ -61,6 +90,7 @@ export const EXAM_RULES: Readonly<Record<Band, ExamRules>> = {
  * version that decided it. A change of rules adds a version here and moves `EXAM_RULES_VERSION`; it never edits one.
  */
 export const EXAM_RULES_BY_VERSION: Readonly<Record<string, Readonly<Record<Band, ExamRules>>>> = {
+  "2026-12-14.1": RULES_2026_12_14_1,
   [EXAM_RULES_VERSION]: EXAM_RULES,
 };
 

@@ -281,6 +281,9 @@ importers:
       '@pylab/email-templates':
         specifier: workspace:*
         version: link:../../packages/email-templates
+      '@pylab/exam':
+        specifier: workspace:*
+        version: link:../../packages/exam
       '@pylab/feedback':
         specifier: workspace:*
         version: link:../../packages/feedback

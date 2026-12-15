@@ -57,6 +57,57 @@ describe("exam attempts", () => {
     );
   });
 
+  it("stores the rubric's runs append-only, once per run and try, into the owner's open attempt (#164)", async () => {
+    const { db, pg } = await testDatabase();
+    const { attempt } = await examRepository.start(db, USER_A, { ...P1, band: "P4", rulesVersion: "2026-12-15.1" });
+    const entry = { criterion: "clear_names", met: true, line: 1, function: null, note: "Clear names." };
+    const run = { attemptId: attempt.id, rulesVersion: "2026-12-15.1" };
+    const refused = await examRepository.recordRubricRun(db, USER_A, {
+      ...run,
+      run: 1,
+      try: 1,
+      outcome: "invalid",
+      criteria: null,
+      problems: ["verdict_talk"],
+    });
+    expect(refused).toMatchObject({ run: 1, try: 1, outcome: "invalid", problems: ["verdict_talk"], criteria: null });
+    const held = { ...run, run: 1, try: 2, outcome: "met" as const, criteria: [entry], problems: null };
+    expect(await examRepository.recordRubricRun(db, USER_A, held)).toMatchObject({ outcome: "met", criteria: [entry] });
+    // The same run and try again (two gradings at once): the first one stays.
+    expect(await examRepository.recordRubricRun(db, USER_A, { ...held, outcome: "not_met" })).toBeNull();
+    await examRepository.recordRubricRun(db, USER_A, { ...held, run: 2, try: 1, outcome: "not_met" });
+    expect((await examRepository.rubricRuns(db, USER_A, attempt.id)).map((r) => [r.run, r.try, r.outcome])).toEqual([
+      [1, 1, "invalid"],
+      [1, 2, "met"],
+      [2, 1, "not_met"],
+    ]);
+
+    // Out of range, or a shape that does not match the outcome, is refused by the table.
+    for (const bad of [
+      { ...held, run: 4, try: 1 },
+      { ...held, run: 3, try: 3 },
+      { ...held, run: 3, try: 1, criteria: null },
+      { ...held, run: 3, try: 1, outcome: "invalid" as const },
+    ]) {
+      await expect(examRepository.recordRubricRun(db, USER_A, bad)).rejects.toThrow();
+    }
+
+    // Another learner neither reads nor writes them; nobody changes one once stored.
+    expect(await examRepository.rubricRuns(db, USER_B, attempt.id)).toEqual([]);
+    await expect(examRepository.recordRubricRun(db, USER_B, { ...held, run: 3 })).rejects.toThrow(
+      "no open exam attempt",
+    );
+    await pg.exec("select set_config('app.user', 'user-a', false)");
+    await expect(pg.exec(`update exam_rubric_runs set outcome = 'met'`)).rejects.toThrow();
+    await pg.exec("select set_config('app.user', '', false)");
+
+    // A finished attempt takes no more runs.
+    await examRepository.finish(db, USER_A, attempt.id, { promoted: false, passedNow: [], verdict: {} });
+    await expect(examRepository.recordRubricRun(db, USER_A, { ...held, run: 3 })).rejects.toThrow(
+      "no open exam attempt",
+    );
+  });
+
   it("keeps the band earned by exam on the profile", async () => {
     const { db } = await testDatabase();
     await profileRepository.upsert(db, USER_A, { overallBand: "P1" });

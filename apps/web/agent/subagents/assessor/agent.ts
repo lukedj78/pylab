@@ -7,7 +7,8 @@ import { turnModelSelection } from "../../lib/model";
  * the sandbox decide it, before the assessor is asked anything. It never talks to the learner.
  *
  * - `tool: false`: the root model cannot call it. Only a workflow tool reaches it, through `ctx.agent("assessor")`
- *   with the draft schema as `outputSchema`, and then checks the draft in code (the final project review, a later issue).
+ *   with the draft schema as `outputSchema`: tools/review_final_project.ts (#164), which hands the draft to
+ *   @pylab/services to be checked in code and stored.
  * - Model: the ModelRouter's `assess` task (AI_MODEL_ASSESS, else AI_MODEL_DEFAULT, else Claude Sonnet 5.5), at the
  *   effort of `code_review_final` in AI_CALLS (high, #55). The only Sonnet call in PyLab. The spend ledger records it
    as `code_review_final`, for the person whose project it is: a child session runs with the sender's auth (#149).

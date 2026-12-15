@@ -7,6 +7,7 @@ const USER_OWNED = [
   "daily_usage",
   "exam_attempts",
   "exam_responses",
+  "exam_rubric_runs",
   "item_answers",
   "learner_milestones",
   "lesson_progress",

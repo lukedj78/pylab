@@ -11,6 +11,4 @@ export function turnLearner(session: TurnSession): Learner | null {
   return learnerFromPrincipal(session.auth.current ?? session.auth.initiator);
 }
 
-export const NO_SESSION = {
-  error: "No PyLab session: this tool only works for a signed-in learner. Tell the person to sign in.",
-} as const;
+export { NO_SESSION } from "./no-session";

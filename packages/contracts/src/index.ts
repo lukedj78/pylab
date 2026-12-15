@@ -3,3 +3,4 @@ export { type PlanId, planIdSchema, type SubscriptionStatus, subscriptionStatusS
 export { type Caller, callerSchema } from "./caller.ts";
 export * from "./events.ts";
 export * from "./levels.ts";
+export * from "./rubric.ts";

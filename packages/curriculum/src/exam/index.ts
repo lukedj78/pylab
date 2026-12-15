@@ -42,6 +42,11 @@ export interface ExamForm {
   readonly band: Band;
   readonly version: number;
   readonly items: Readonly<Record<Skill, readonly string[]>>;
+  /**
+   * P4–P5: the final project, a longer `code_exercise` item graded by its tests and then by the assessor's rubric
+   * (#164). Part of writing code; how the exam asks it comes with #166.
+   */
+  readonly project?: string;
 }
 
 /** The version-th block of a list, `size` items each (the bank lists version 1, then 2, then 3). */

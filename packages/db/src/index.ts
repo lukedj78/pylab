@@ -34,9 +34,11 @@ export {
   ExamConflictError,
   type ExamGrade,
   type ExamResponseRow,
+  type ExamRubricRunRow,
   examRepository,
   type NewExamAttempt,
   type NewExamResponse,
+  type NewExamRubricRun,
 } from "./repositories/exam.ts";
 export { type LearnerMilestoneRow, milestoneRepository } from "./repositories/milestones.ts";
 export {

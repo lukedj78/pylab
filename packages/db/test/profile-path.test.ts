@@ -24,7 +24,7 @@ describe("the learning path on the profile", () => {
   });
 
   it("is an additive migration: rows written before it stay as they are, and the old values still hold", async () => {
-    // The migrations up to the one before the P5 path, then a profile on P4→P5, then the P5 migration on top.
+    // The migrations before the P5 path's, then a profile on P4→P5, then the P5 migration on top.
     const before = mkdtempSync(join(tmpdir(), "pylab-migrations-"));
     cpSync(migrations, before, { recursive: true });
     const journalPath = join(before, "meta", "_journal.json");

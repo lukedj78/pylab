@@ -113,6 +113,8 @@ export function defineAgentTools<const T extends Record<string, AgentToolSpec>>(
 export const agentTools = defineAgentTools({
   explain_traceback: { role: "tutor", action: "explain_traceback" },
   give_hint: { role: "tutor", action: "give_hint" },
+  // The final project's rubric (#164): a workflow that asks the assessor subagent, never the learner.
+  review_final_project: { role: "assessor", action: "review_final_project" },
 });
 export type AgentToolName = keyof typeof agentTools;
 

@@ -1,4 +1,11 @@
-import { type Band, bandSchema, type LearningPath, pathBands, type Skill } from "@pylab/contracts";
+import {
+  type Band,
+  bandSchema,
+  type JsonSchemaObject,
+  type LearningPath,
+  pathBands,
+  type Skill,
+} from "@pylab/contracts";
 import {
   EXAM_PARTS,
   type ExamForm,
@@ -32,7 +39,13 @@ import {
   gradeExam,
   pickVersion,
   type RetakeStatus,
+  RUBRIC_V1,
+  type RubricEntry,
   retakeStatus,
+  rubricDraftJsonSchemaOf,
+  rubricDraftSchemaOf,
+  rubricFeedback,
+  rubricMaxCalls,
   type SkillVerdict,
 } from "@pylab/exam";
 import { pathForBand, pathHasContent } from "@pylab/paths";
@@ -46,6 +59,18 @@ import {
 } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
 import { trackProductEvent } from "./analytics.ts";
+import {
+  NO_ANSWER,
+  projectIdOf,
+  type RubricAssessor,
+  type RubricTryOutcome,
+  rubricMessageOf,
+  rubricOf,
+  rubricPlan,
+  rubricRunsOf,
+  rubricVerdicts,
+  storeRubricTry,
+} from "./exam-rubric.ts";
 import type { Learner } from "./learner.ts";
 import { earnMilestones } from "./milestones.ts";
 import {
@@ -69,7 +94,17 @@ import { consumeDailyQuota, DailyLimitError } from "./usage-limits.ts";
  * start (@pylab/exam); a promotion writes the earned band on the profile.
  */
 
-type ExamOptions = PracticeOptions & { locale?: string };
+type ExamOptions = PracticeOptions & {
+  locale?: string;
+  /**
+   * The final project's assessor (#164). With it, grading a P4–P5 attempt asks it for the rubric's runs it still
+   * needs; without it, such an attempt stays being assessed until the agent's `review_final_project` asks them.
+   */
+  assessor?: RubricAssessor;
+  log?: Pick<Console, "error" | "warn">;
+};
+
+const langOf = (locale: string | undefined): "en" | "it" => (locale === "it" ? "it" : "en");
 
 const BANDS = bandSchema.options;
 
@@ -133,6 +168,8 @@ export type ExamStatus =
       readonly sessionsMissing: number;
     }
   | { readonly kind: "in_progress"; readonly band: Band; readonly intro: ExamIntro; readonly attemptId: string }
+  /** Every answer is in and the final project's rubric has not decided yet (#164): no result, no new attempt. */
+  | { readonly kind: "assessing"; readonly band: Band; readonly intro: ExamIntro; readonly attemptId: string }
   | { readonly kind: "ready"; readonly band: Band; readonly intro: ExamIntro; readonly retake: boolean };
 
 /** The items an attempt asks, part by part, carried skills left out. */
@@ -216,8 +253,17 @@ function stateOf(attempt: ExamAttemptRow, rows: readonly ExamResponseRow[]) {
   };
 }
 
-/** The attempt graded from its answers, under the rules version it started with. */
-function gradeOf(attempt: ExamAttemptRow, form: ExamForm, answered: ReadonlyMap<string, ExamResponseRow>) {
+/**
+ * The attempt graded from its answers and its rubric runs so far (the verdicts of the runs that held, in order), under
+ * the rules version it started with. A P4–P5 attempt whose rubric has not decided yet is `needs_rubric` or
+ * `third_run`, never an error.
+ */
+function gradeOf(
+  attempt: ExamAttemptRow,
+  form: ExamForm,
+  answered: ReadonlyMap<string, ExamResponseRow>,
+  rubricRuns: readonly boolean[] = [],
+) {
   const carried = new Set<Skill>(attempt.carried);
   const answers: { -readonly [K in keyof ExamAnswers]?: ExamAnswers[K] } = {};
   const correct = (id: string) => answered.get(id)?.correct === true;
@@ -230,13 +276,78 @@ function gradeOf(attempt: ExamAttemptRow, form: ExamForm, answered: ReadonlyMap<
     if (carried.has(skill)) continue;
     answers[skill] = { kind: "code", passed: form.items[skill].map(correct) };
   }
-  const verdict = gradeExam(attempt.band, answers, { carried: attempt.carried, rulesVersion: attempt.rulesVersion });
-  // A final project (P4, P5) needs the assessor's rubric; no such exam is written yet.
-  if (verdict.status !== "decided") throw new Error(`exam ${attempt.band} needs a rubric, not supported yet`);
-  return verdict;
+  if (!carried.has("write_code") && examRules(attempt.band, attempt.rulesVersion).finalProject) {
+    // The project's tests decide first; its rubric is asked only when they passed (gradeExam). One stored run is not
+    // a verdict yet: the second is still to come.
+    const project = answered.get(projectIdOf(attempt, form));
+    answers.project = {
+      testsPassed: project?.correct === true,
+      rubric: rubricRuns.length >= 2 ? [...rubricRuns] : [],
+    };
+  }
+  return gradeExam(attempt.band, answers, { carried: attempt.carried, rulesVersion: attempt.rulesVersion });
 }
 
-/** The end of an attempt: graded and marked finished, once; a promotion is then written on the profile. */
+/** The verdicts of an attempt's rubric runs that held, as stored. */
+async function storedRubric(learner: Learner, attempt: ExamAttemptRow, db: Db) {
+  return rubricVerdicts(await examRepository.rubricRuns(db, learner.userId, attempt.id));
+}
+
+/**
+ * Asks the assessor for the rubric runs an attempt still needs, one by one, each stored before the next: two, a third
+ * when they disagree, a refused draft once more. Stops, leaving the attempt being assessed, when the assessor does
+ * not answer or a run is refused twice; both are logged as errors. Never more than six calls for one attempt.
+ */
+async function driveRubric(
+  learner: Learner,
+  attempt: ExamAttemptRow,
+  form: ExamForm,
+  assessor: RubricAssessor,
+  options: ExamOptions & { db: Db },
+) {
+  const { db } = options;
+  const log = options.log ?? console;
+  const rubric = rubricOf(attempt);
+  for (let call = 0; call < rubricMaxCalls(rubric); call++) {
+    const plan = rubricPlan(await examRepository.rubricRuns(db, learner.userId, attempt.id), rubric);
+    if (plan.kind === "decided") return;
+    if (plan.kind === "stuck") {
+      log.error(`[exam] rubric run ${plan.run} of attempt ${attempt.id} refused twice: the attempt stays assessed`);
+      return;
+    }
+    const request = await rubricMessageOf(db, learner, attempt, form, langOf(options.locale));
+    if (!request) {
+      log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
+      return;
+    }
+    let draft: unknown;
+    try {
+      draft = await assessor({
+        attemptId: attempt.id,
+        run: plan.run,
+        try: plan.try,
+        message: request.message,
+        outputSchema: rubricDraftSchemaOf(rubric),
+      });
+    } catch (error) {
+      log.error(
+        `[exam] the assessor did not answer run ${plan.run} try ${plan.try} of attempt ${attempt.id} (${error instanceof Error ? error.message : "error"})`,
+      );
+      // Stored as a try, so the calls stay bounded; the next grading asks the next try.
+      await storeRubricTry(db, learner, attempt, plan, NO_ANSWER, request);
+      return;
+    }
+    const outcome = await storeRubricTry(db, learner, attempt, plan, draft, request);
+    if (outcome.kind === "refused") {
+      log.warn(`[exam] rubric run ${plan.run} try ${plan.try} refused: ${outcome.problems.join(", ")}`);
+    }
+  }
+}
+
+/**
+ * The end of an attempt: graded and marked finished, once; a promotion is then written on the profile. A P4–P5
+ * attempt whose rubric has not decided is left open (`assessing`).
+ */
 async function finishAttempt(
   learner: Learner,
   attempt: ExamAttemptRow,
@@ -245,13 +356,20 @@ async function finishAttempt(
   options: ExamOptions,
 ) {
   const db = options.db ?? getDb();
-  const verdict = gradeOf(attempt, form, answered);
+  let verdict = gradeOf(attempt, form, answered, await storedRubric(learner, attempt, db));
+  if (verdict.status !== "decided" && options.assessor) {
+    await driveRubric(learner, attempt, form, options.assessor, { ...options, db });
+    verdict = gradeOf(attempt, form, answered, await storedRubric(learner, attempt, db));
+  }
+  // The rubric has not decided: the attempt stays open, being assessed, and is graded again on the next read.
+  if (verdict.status !== "decided") return "assessing" as const;
   const finished = await examRepository.finish(db, learner.userId, attempt.id, {
     promoted: verdict.promoted,
     passedNow: verdict.passedNow,
     verdict: { rulesVersion: verdict.rulesVersion, skills: verdict.skills },
   });
   if (finished) await applyPromotion(learner, finished, options, true);
+  return "finished" as const;
 }
 
 /**
@@ -299,7 +417,10 @@ async function lastFinishedAttempt(learner: Learner, options: ExamOptions) {
   return last;
 }
 
-/** The open attempt and its state; one whose last answer was stored but whose finish was lost is finished here. */
+/**
+ * The open attempt and its state; one whose last answer was stored but whose finish was lost is finished here, and
+ * one waiting for its rubric is graded again (`assessing` while it still waits).
+ */
 async function openAttempt(learner: Learner, options: ExamOptions) {
   const db = options.db ?? getDb();
   const open = await examRepository.open(db, learner.userId);
@@ -307,10 +428,10 @@ async function openAttempt(learner: Learner, options: ExamOptions) {
   const rows = await examRepository.responses(db, learner.userId, open.id);
   const state = stateOf(open, rows);
   if (!state.current) {
-    await finishAttempt(learner, open, state.form, state.answered, { ...options, db });
-    return null;
+    const end = await finishAttempt(learner, open, state.form, state.answered, { ...options, db });
+    if (end === "finished") return null;
   }
-  return { attempt: open, rows, state };
+  return { attempt: open, rows, state, assessing: !state.current };
 }
 
 const PRACTICE_ITEM_IDS = new Set(ITEMS.map((item) => item.id));
@@ -341,7 +462,13 @@ async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: Exam
   const db = options.db ?? getDb();
   const rows = await examRepository.responses(db, learner.userId, attempt.id);
   const form = formOrThrow(attempt.band, attempt.version);
-  const verdict = gradeOf(attempt, form, new Map(rows.map((row) => [row.itemId, row])));
+  const verdict = gradeOf(
+    attempt,
+    form,
+    new Map(rows.map((row) => [row.itemId, row])),
+    await storedRubric(learner, attempt, db),
+  );
+  if (verdict.status !== "decided") throw new Error(`exam attempt ${attempt.id} is finished but its grade is not`);
   const failed = EXAM_SKILLS.filter((skill) => !verdict.skills[skill].passed);
   const asked = new Set(rows.map((row) => row.itemId));
   // In the order the exam asks them, so the objectives to train follow the exam's own order.
@@ -402,7 +529,7 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
       attempt.carried,
       examRules(attempt.band, attempt.rulesVersion),
     );
-    return { kind: "in_progress", band: attempt.band, intro, attemptId: attempt.id };
+    return { kind: open.assessing ? "assessing" : "in_progress", band: attempt.band, intro, attemptId: attempt.id };
   }
   const path: LearningPath | null = profile?.currentPath ?? null;
   if (!path) return { kind: "no_path" };
@@ -482,7 +609,7 @@ export async function getExamCard(learner: Learner, options: ExamOptions = {}): 
   if (status.kind === "passed") {
     return { kind: "passed", band: status.band, earned: status.earned, completed: status.completed };
   }
-  if (status.kind === "in_progress") return { kind: "in_progress", band: status.band };
+  if (status.kind === "in_progress" || status.kind === "assessing") return { kind: "in_progress", band: status.band };
   if (status.kind === "retake_closed") {
     return { kind: "retry", band: status.band, opensOn: status.opensOn, sessionsMissing: status.sessionsMissing };
   }
@@ -501,7 +628,7 @@ export async function startExam(learner: Learner, options: ExamOptions & { seed?
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
   const status = await getExamStatus(learner, { ...options, db });
-  if (status.kind === "in_progress") return { attemptId: status.attemptId };
+  if (status.kind === "in_progress" || status.kind === "assessing") return { attemptId: status.attemptId };
   if (status.kind !== "ready") throw new PracticeError("not_reachable", `the exam is not open (${status.kind})`);
   const { past, carried, rules } = await historyOf(learner, status.band, now, { ...options, db });
   const version = pickVersion(
@@ -595,8 +722,8 @@ export type ExamAnswer =
 export async function answerExam(
   learner: Learner,
   answer: ExamAnswer,
-  options: CheckOptions & { locale?: string } = {},
-): Promise<{ done: boolean }> {
+  options: CheckOptions & ExamOptions = {},
+): Promise<{ done: boolean; assessing?: boolean }> {
   const db = options.db ?? getDb();
   const attempt = await examRepository.get(db, learner.userId, answer.attemptId);
   if (!attempt || attempt.finishedAt) throw new PracticeError("not_found", "no open exam attempt");
@@ -675,8 +802,8 @@ export async function answerExam(
   // Read again: another item of this part may have been handed in meanwhile (two tabs), and the last one finishes.
   const after = stateOf(attempt, row ? await examRepository.responses(db, learner.userId, attempt.id) : rows);
   if (after.current) return { done: false };
-  await finishAttempt(learner, attempt, after.form, after.answered, { ...options, db });
-  return { done: true };
+  const end = await finishAttempt(learner, attempt, after.form, after.answered, { ...options, db });
+  return { done: true, ...(end === "assessing" ? { assessing: true } : {}) };
 }
 
 /** E3 (and E4, #31): the last finished attempt, as the result page shows it. */
@@ -699,6 +826,12 @@ export type ExamOutcome = {
     readonly needed: number;
   }[];
   readonly skills: Readonly<Record<Skill, SkillVerdict>>;
+  /**
+   * P4–P5, when writing code was asked: the final project's tests, the rubric (null when it was never asked: the
+   * exercises or the tests already decided), and what the run that decided it says to improve and does well. The
+   * assessor's notes are about the learner's code, never an item's text.
+   */
+  readonly project: ProjectOutcome | null;
   /** The path that follows, and whether its lessons are written yet. */
   readonly nextPath: LearningPath | null;
   readonly nextPathReady: boolean;
@@ -706,6 +839,43 @@ export type ExamOutcome = {
   readonly partialValidDays: number;
   readonly training: Training | null;
 };
+
+/** One criterion of the rubric as the learner reads it: the line (and function) it is about, and the note. */
+export type RubricNote = Pick<RubricEntry, "criterion" | "line" | "function" | "note">;
+
+export type ProjectOutcome = {
+  readonly testsPassed: boolean;
+  readonly rubric: "met" | "not_met" | null;
+  readonly improve: readonly RubricNote[];
+  readonly good: readonly RubricNote[];
+};
+
+const noteOf = (entry: RubricEntry): RubricNote => ({
+  criterion: entry.criterion,
+  line: entry.line,
+  function: entry.function,
+  note: entry.note,
+});
+
+async function projectOutcome(
+  learner: Learner,
+  attempt: ExamAttemptRow,
+  form: ExamForm,
+  answered: ReadonlyMap<string, ExamResponseRow>,
+  db: Db,
+): Promise<ProjectOutcome | null> {
+  if (attempt.carried.includes("write_code") || !examRules(attempt.band, attempt.rulesVersion).finalProject) {
+    return null;
+  }
+  const testsPassed = answered.get(projectIdOf(attempt, form))?.correct === true;
+  const feedback = rubricFeedback(rubricRunsOf(await examRepository.rubricRuns(db, learner.userId, attempt.id)));
+  return {
+    testsPassed,
+    rubric: feedback?.verdict ?? null,
+    improve: feedback?.improve.map(noteOf) ?? [],
+    good: feedback?.good.map(noteOf) ?? [],
+  };
+}
 
 export async function getExamOutcome(learner: Learner, options: ExamOptions = {}): Promise<ExamOutcome | null> {
   const db = options.db ?? getDb();
@@ -716,7 +886,8 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
   const rows = await examRepository.responses(db, learner.userId, last.id);
   const form = formOrThrow(last.band, last.version);
   const answered = new Map(rows.map((row) => [row.itemId, row]));
-  const verdict = gradeOf(last, form, answered);
+  const verdict = gradeOf(last, form, answered, await storedRubric(learner, last, db));
+  if (verdict.status !== "decided") throw new Error(`exam attempt ${last.id} is finished but its grade is not`);
   const carried = new Set<Skill>(last.carried);
   const rules = examRules(last.band, last.rulesVersion);
   const parts = EXAM_PARTS.map((part) => {
@@ -745,6 +916,7 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
     finishedAt: last.finishedAt ?? last.startedAt,
     parts,
     skills: verdict.skills,
+    project: await projectOutcome(learner, last, form, answered, db),
     nextPath,
     nextPathReady: nextPath ? pathHasContent(nextPath) : false,
     partialValidDays: rules.partialValidDays,
@@ -799,4 +971,125 @@ export async function getTraining(learner: Learner, options: ExamOptions = {}): 
     next: sessions.find((session) => !session.done) ?? null,
     retry: retake.open ? null : { opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing },
   };
+}
+
+/**
+ * The learner's attempt waiting for its rubric (#164): open, every answer in, its grade not decided. Null for any
+ * other attempt, another learner's included.
+ */
+async function assessedAttempt(learner: Learner, attemptId: string, db: Db) {
+  const attempt = await examRepository.get(db, learner.userId, attemptId);
+  if (!attempt || attempt.finishedAt) return null;
+  const state = stateOf(attempt, await examRepository.responses(db, learner.userId, attempt.id));
+  if (state.current) return null;
+  const verdict = gradeOf(attempt, state.form, state.answered, await storedRubric(learner, attempt, db));
+  if (verdict.status === "decided") return null;
+  return { attempt, state };
+}
+
+/** What the final project's rubric needs next, for the agent's `review_final_project` (one step of its workflow). */
+export type RubricAsk =
+  /** Nothing to ask: the attempt is not waiting for its rubric (decided, not the learner's, not over). */
+  | { readonly kind: "none" }
+  /** A run was refused twice, or the handed-in project is missing: logged, nothing more is asked. */
+  | { readonly kind: "stuck" }
+  /** Ask the assessor this run, this try, with this message, for an answer in this JSON Schema. */
+  | {
+      readonly kind: "ask";
+      readonly run: number;
+      readonly try: number;
+      readonly message: string;
+      readonly outputSchema: JsonSchemaObject;
+    };
+
+/** The most assessor calls one attempt can take (three runs, each tried twice): a bound for the agent's loop. */
+export const RUBRIC_MAX_CALLS = rubricMaxCalls(RUBRIC_V1);
+
+export async function nextRubricAsk(
+  learner: Learner,
+  input: { attemptId: string; lang: "en" | "it" },
+  options: ExamOptions = {},
+): Promise<RubricAsk> {
+  const db = options.db ?? getDb();
+  const log = options.log ?? console;
+  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  if (!assessed) return { kind: "none" };
+  const { attempt, state } = assessed;
+  const plan = rubricPlan(await examRepository.rubricRuns(db, learner.userId, attempt.id), rubricOf(attempt));
+  if (plan.kind === "decided") {
+    // Stored meanwhile by another grading: finish the attempt now.
+    await finishAttempt(learner, attempt, state.form, state.answered, { ...options, db });
+    return { kind: "none" };
+  }
+  if (plan.kind === "stuck") {
+    log.error(`[exam] rubric run ${plan.run} of attempt ${attempt.id} refused twice: the attempt stays assessed`);
+    return { kind: "stuck" };
+  }
+  const request = await rubricMessageOf(db, learner, attempt, state.form, input.lang);
+  if (!request) {
+    log.error(`[exam] attempt ${attempt.id} has no handed-in project to assess`);
+    return { kind: "stuck" };
+  }
+  return {
+    kind: "ask",
+    run: plan.run,
+    try: plan.try,
+    message: request.message,
+    outputSchema: rubricDraftJsonSchemaOf(rubricOf(attempt)),
+  };
+}
+
+/**
+ * The assessor's draft for the run `nextRubricAsk` asked: checked in code and stored, held or refused. `answered:
+ * false` stores a try the assessor did not answer (a failed turn), which counts like a refused draft. When the runs
+ * stored then decide, the attempt is graded and finished (`finished`). A draft for a run that is no longer the one
+ * asked (another grading got there first) is not stored: `stale`.
+ */
+export async function submitRubricDraft(
+  learner: Learner,
+  input: { attemptId: string; run: number; try: number; draft: unknown; lang: "en" | "it"; answered?: boolean },
+  options: ExamOptions = {},
+): Promise<RubricTryOutcome & { readonly finished: boolean }> {
+  const db = options.db ?? getDb();
+  const log = options.log ?? console;
+  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  if (!assessed) return { kind: "stale", finished: false };
+  const { attempt, state } = assessed;
+  const plan = rubricPlan(await examRepository.rubricRuns(db, learner.userId, attempt.id), rubricOf(attempt));
+  if (plan.kind !== "ask" || plan.run !== input.run || plan.try !== input.try)
+    return { kind: "stale", finished: false };
+  const request = await rubricMessageOf(db, learner, attempt, state.form, input.lang);
+  if (!request) return { kind: "stale", finished: false };
+  const outcome = await storeRubricTry(
+    db,
+    learner,
+    attempt,
+    plan,
+    input.answered === false ? NO_ANSWER : input.draft,
+    request,
+  );
+  if (outcome.kind === "refused") {
+    log.warn(`[exam] rubric run ${plan.run} try ${plan.try} refused: ${outcome.problems.join(", ")}`);
+  }
+  const end = await finishAttempt(learner, attempt, state.form, state.answered, {
+    ...options,
+    db,
+    assessor: undefined,
+  });
+  return { ...outcome, finished: end === "finished" };
+}
+
+/**
+ * Grades an attempt waiting for its rubric with this assessor: the runs it still needs, then the result. `finished`
+ * once it is decided; `assessing` while it still waits (the assessor did not answer, or a run was refused twice).
+ */
+export async function assessFinalProject(
+  learner: Learner,
+  input: { attemptId: string },
+  options: ExamOptions & { assessor: RubricAssessor },
+): Promise<"finished" | "assessing" | "none"> {
+  const db = options.db ?? getDb();
+  const assessed = await assessedAttempt(learner, input.attemptId, db);
+  if (!assessed) return "none";
+  return finishAttempt(learner, assessed.attempt, assessed.state.form, assessed.state.answered, { ...options, db });
 }

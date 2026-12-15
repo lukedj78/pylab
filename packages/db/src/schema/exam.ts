@@ -97,3 +97,59 @@ export const examResponses = pgTable(
     check("exam_responses_choice_check", sql`${t.choice} is null or ${t.choice} between 0 and 3`),
   ],
 );
+
+/** What a run of the rubric came to: the rubric met or not, or a draft the checks refused. */
+export const RUBRIC_OUTCOMES = ["met", "not_met", "invalid"] as const;
+export type RubricOutcome = (typeof RUBRIC_OUTCOMES)[number];
+
+/** One criterion as a run judged it (@pylab/exam RubricEntry): the assessor's note, never an exam item's text. */
+export type StoredRubricEntry = {
+  criterion: string;
+  met: boolean;
+  line: number;
+  function: string | null;
+  note: string;
+};
+
+/**
+ * One try of a run of the assessor's rubric on a P4–P5 final project (#164): two runs, a third when they disagree,
+ * each tried at most twice when its draft fails the checks. A run that holds stores its criteria and whether the
+ * rubric is met; a refused draft stores only why (`problems`). Stored as it happens, so a later grading never asks the
+ * assessor again for a run that is already here, and at most six model calls are ever made for one attempt.
+ * Append-only. RLS on user_id (0013).
+ */
+export const examRubricRuns = pgTable(
+  "exam_rubric_runs",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => examAttempts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** 1, 2, or 3 when the first two disagree. */
+    run: integer("run").notNull(),
+    /** 1, or 2 after a refused draft. */
+    try: integer("try").notNull(),
+    /** The exam rules version (and so the rubric's) that judged it: the attempt's. */
+    rulesVersion: text("rules_version").notNull(),
+    outcome: text("outcome", { enum: RUBRIC_OUTCOMES }).notNull(),
+    /** The criteria of a run that holds; null for a refused draft. */
+    criteria: jsonb("criteria").$type<StoredRubricEntry[]>(),
+    /** Why a draft was refused (@pylab/exam RubricProblem); null for a run that holds. */
+    problems: jsonb("problems").$type<string[]>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("exam_rubric_runs_attempt_run_try_unique").on(t.attemptId, t.run, t.try),
+    index("exam_rubric_runs_user_idx").on(t.userId),
+    check("exam_rubric_runs_run_check", sql`${t.run} between 1 and 3`),
+    check("exam_rubric_runs_try_check", sql`${t.try} between 1 and 2`),
+    check("exam_rubric_runs_outcome_check", oneOf(t.outcome, RUBRIC_OUTCOMES)),
+    check(
+      "exam_rubric_runs_shape_check",
+      sql`(${t.outcome} = 'invalid') = (${t.criteria} is null) and (${t.outcome} = 'invalid') = (${t.problems} is not null)`,
+    ),
+  ],
+);

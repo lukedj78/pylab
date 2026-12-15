@@ -4,4 +4,5 @@
  */
 export * from "./attempts.ts";
 export * from "./grade.ts";
+export * from "./rubric.ts";
 export * from "./rules.ts";

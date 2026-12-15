@@ -1,10 +1,29 @@
 import type { Band } from "@pylab/contracts";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { type Db, withUser } from "../client.ts";
-import { type ExamSkill, examAttempts, examResponses } from "../schema/exam.ts";
+import {
+  type ExamSkill,
+  examAttempts,
+  examResponses,
+  examRubricRuns,
+  type RubricOutcome,
+  type StoredRubricEntry,
+} from "../schema/exam.ts";
 
 export type ExamAttemptRow = typeof examAttempts.$inferSelect;
 export type ExamResponseRow = typeof examResponses.$inferSelect;
+export type ExamRubricRunRow = typeof examRubricRuns.$inferSelect;
+
+/** One try of a rubric run: criteria for a run that holds, problems for a refused draft. */
+export type NewExamRubricRun = {
+  attemptId: string;
+  run: number;
+  try: number;
+  rulesVersion: string;
+  outcome: RubricOutcome;
+  criteria: StoredRubricEntry[] | null;
+  problems: string[] | null;
+};
 
 export type NewExamAttempt = {
   band: Band;
@@ -153,6 +172,38 @@ export const examRepository = {
         .update(examAttempts)
         .set({ finishedAt: at, promoted: grade.promoted, passedNow: [...grade.passedNow], verdict: grade.verdict })
         .where(and(eq(examAttempts.userId, userId), eq(examAttempts.id, attemptId), isNull(examAttempts.finishedAt)))
+        .returning();
+      return row ?? null;
+    }),
+
+  /** The tries of the attempt's rubric runs, by run then try. */
+  rubricRuns: (db: Db, userId: string, attemptId: string) =>
+    withUser(db, userId, (tx) =>
+      tx
+        .select()
+        .from(examRubricRuns)
+        .where(and(eq(examRubricRuns.userId, userId), eq(examRubricRuns.attemptId, attemptId)))
+        .orderBy(asc(examRubricRuns.run), asc(examRubricRuns.try)),
+    ),
+
+  /**
+   * Stores one try of a rubric run on the learner's own open attempt. The same run and try stored meanwhile (two
+   * gradings at once) keeps the first: null is returned and nothing changes.
+   */
+  recordRubricRun: (db: Db, userId: string, input: NewExamRubricRun) =>
+    withUser(db, userId, async (tx) => {
+      const [attempt] = await tx
+        .select({ id: examAttempts.id })
+        .from(examAttempts)
+        .where(
+          and(eq(examAttempts.userId, userId), eq(examAttempts.id, input.attemptId), isNull(examAttempts.finishedAt)),
+        )
+        .limit(1);
+      if (!attempt) throw new Error("no open exam attempt with this id for this learner");
+      const [row] = await tx
+        .insert(examRubricRuns)
+        .values({ ...input, userId })
+        .onConflictDoNothing()
         .returning();
       return row ?? null;
     }),
