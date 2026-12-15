@@ -226,7 +226,8 @@
       "users": "Utenti",
       "invites": "Inviti",
       "spend": "Spesa AI",
-      "items": "Esercizi"
+      "items": "Esercizi",
+      "metrics": "Misure"
     },
     "backToApp": "Torna all'app"
   },
@@ -451,6 +452,55 @@
       "xhigh": "molto alto",
       "max": "massimo"
     }
+  },
+  "AdminMetrics": {
+    "title": "Misure",
+    "firstSession": {
+      "eyebrow": "Prima sessione",
+      "sub": "{count, plural, one {mediana dalla registrazione · # persona attivata} other {mediana dalla registrazione · # persone attivate}}",
+      "within": "entro {minutes} min",
+      "over": "oltre {minutes} min",
+      "none": "nessuno ha ancora fatto una sessione dopo il test d'ingresso"
+    },
+    "retention": {
+      "sub": "{met} su {eligible} con {sessions} sessioni in {days} giorni",
+      "reached": "soglia del {share} raggiunta",
+      "below": "sotto la soglia del {share}",
+      "open": "la finestra di {days} giorni non è ancora chiusa per nessuno"
+    },
+    "cost": {
+      "eyebrow": "Costo AI per utente attivo",
+      "sub": "{count, plural, one {# utente attivo} other {# utenti attivi}} · soglia {limit} al mese",
+      "ok": "sotto la soglia",
+      "reached": "soglia raggiunta"
+    },
+    "funnel": {
+      "eyebrow": "Imbuto per mese di registrazione",
+      "open": "finestra ancora aperta",
+      "columns": {
+        "month": "Mese",
+        "invited": "Invitati",
+        "registered": "Registrati",
+        "placement": "Test d'ingresso",
+        "activated": "Attivati",
+        "d7": "D7 · soglia {share}",
+        "d30": "D30 · soglia {share}"
+      }
+    },
+    "exams": {
+      "eyebrow": "Esami di {month}",
+      "none": "Nessun esame finito a {month}.",
+      "columns": {
+        "band": "Esame",
+        "attempts": "Tentativi",
+        "passed": "Promossi"
+      }
+    },
+    "empty": {
+      "title": "Ancora nessuna misura",
+      "body": "Quando i colleghi si registrano e fanno il test d'ingresso, qui vedi l'imbuto, D7, D30 e il tempo della prima sessione. Gli account admin non contano."
+    },
+    "note": "Solo conteggi e percentuali: nessun nome, email o id. Gli account admin non sono contati, tranne nel costo AI, che è la cifra della pagina Spesa AI per tutti gli account. Una sessione è un giorno con pratica, come nei traguardi; D7 e D30 contano dal giorno della prima sessione e solo per chi ha finito la finestra. Mesi in UTC, giorni nel fuso {zone}."
   },
   "App": {
     "home": "Home di PyLab",

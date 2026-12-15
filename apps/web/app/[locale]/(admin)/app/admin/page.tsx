@@ -13,6 +13,8 @@ export default async function AdminIndex({ params }: Props) {
       ? "/app/admin/invites"
       : areas.items
         ? "/app/admin/items"
-        : "/app/admin/spend";
+        : areas.spend
+          ? "/app/admin/spend"
+          : "/app/admin/metrics";
   return redirect({ href, locale });
 }

@@ -162,3 +162,40 @@ test("an editor sees no AI cost target field and cannot open the AI spend page",
   await expect(page.getByTestId("spend-threshold")).toHaveCount(0);
   await context.close();
 });
+
+test("the admin reads the Measures page, in both languages", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/metrics");
+  await expect(page.getByRole("heading", { name: "Measures", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Measures" })).toHaveAttribute("aria-current", "page");
+  // Either the empty state, or the four figures, the funnel with a row for the current month and the exams card.
+  await expect(page.getByTestId("metrics-empty").or(page.getByTestId("metrics-funnel"))).toBeVisible();
+  if (await page.getByTestId("metrics-funnel").isVisible()) {
+    await expect(page.getByTestId("metrics-first-session")).toBeVisible();
+    await expect(page.getByTestId("metrics-d7")).toContainText("D7");
+    await expect(page.getByTestId("metrics-d30")).toContainText("D30");
+    await expect(page.getByTestId("metrics-cohort-row").first()).toBeVisible();
+    await expect(page.getByTestId("metrics-exams")).toBeVisible();
+    // Counts only: no email address anywhere on the page.
+    await expect(page.getByTestId("metrics-funnel")).not.toContainText("@");
+  }
+
+  await page.goto("/it/app/admin/metrics");
+  await expect(page.getByRole("heading", { name: "Misure", level: 1 })).toBeVisible();
+});
+
+test("an editor cannot open the Measures page", async ({ browser }) => {
+  const email = freshEmail("editor-metrics");
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signUpWithInvite(page, "en", email);
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  await client.query('update "user" set role = $1 where email = $2', ["editor", email]);
+  await client.end();
+  await page.goto("/en/app/admin/metrics");
+  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Measures" })).toHaveCount(0);
+  await expect(page.getByTestId("metrics-funnel")).toHaveCount(0);
+  await context.close();
+});

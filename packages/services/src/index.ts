@@ -9,6 +9,7 @@ export * from "./invites.ts";
 export * from "./item-bank.ts";
 export * from "./learner.ts";
 export * from "./lesson-done.ts";
+export * from "./metrics.ts";
 export * from "./milestones.ts";
 export * from "./module-done.ts";
 export * from "./path.ts";

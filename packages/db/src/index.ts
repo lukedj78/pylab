@@ -40,6 +40,12 @@ export {
   type NewExamResponse,
   type NewExamRubricRun,
 } from "./repositories/exam.ts";
+export {
+  type MetricsAccount,
+  type MetricsFacts,
+  type MetricsInvite,
+  metricsRepository,
+} from "./repositories/metrics.ts";
 export { type LearnerMilestoneRow, milestoneRepository } from "./repositories/milestones.ts";
 export {
   type NewPlacementResponse,

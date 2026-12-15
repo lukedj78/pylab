@@ -226,7 +226,8 @@
       "users": "Users",
       "invites": "Invites",
       "spend": "AI spend",
-      "items": "Exercises"
+      "items": "Exercises",
+      "metrics": "Measures"
     },
     "backToApp": "Back to the app"
   },
@@ -451,6 +452,55 @@
       "xhigh": "extra high",
       "max": "max"
     }
+  },
+  "AdminMetrics": {
+    "title": "Measures",
+    "firstSession": {
+      "eyebrow": "First session",
+      "sub": "{count, plural, one {median from sign-up · # person activated} other {median from sign-up · # people activated}}",
+      "within": "within {minutes} min",
+      "over": "over {minutes} min",
+      "none": "no one has done a session after the placement test yet"
+    },
+    "retention": {
+      "sub": "{met} of {eligible} with {sessions} sessions in {days} days",
+      "reached": "target {share} reached",
+      "below": "below the {share} target",
+      "open": "no one's first {days} days are over yet"
+    },
+    "cost": {
+      "eyebrow": "AI cost per active user",
+      "sub": "{count, plural, one {# active user} other {# active users}} · target {limit} a month",
+      "ok": "under the target",
+      "reached": "target reached"
+    },
+    "funnel": {
+      "eyebrow": "Funnel by registration month",
+      "open": "window still open",
+      "columns": {
+        "month": "Month",
+        "invited": "Invited",
+        "registered": "Registered",
+        "placement": "Placement test",
+        "activated": "Activated",
+        "d7": "D7 · target {share}",
+        "d30": "D30 · target {share}"
+      }
+    },
+    "exams": {
+      "eyebrow": "Exams in {month}",
+      "none": "No exam finished in {month}.",
+      "columns": {
+        "band": "Exam",
+        "attempts": "Attempts",
+        "passed": "Passed"
+      }
+    },
+    "empty": {
+      "title": "No measures yet",
+      "body": "Once colleagues sign up and take the placement test, you see the funnel, D7, D30 and the time to the first session here. Admin accounts are not counted."
+    },
+    "note": "Counts and percentages only: no name, email or id. Admin accounts are not counted, except in the AI cost, which is the AI spend page's figure for all accounts. A session is a day of practice, as in the milestones; D7 and D30 count from the day of the first session, and only for people whose window is over. Months are UTC, days are in the {zone} time zone."
   },
   "App": {
     "home": "PyLab home",

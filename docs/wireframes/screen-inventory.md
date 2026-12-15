@@ -2,7 +2,7 @@
 
 Every screen of the beta, mapped to the PRD's user stories. States: `L` loading, `E` empty, `Er` error, `S` success, `—` none. Copy is drawn in Italian (the app ships English and Italian).
 
-Drawn state boards: skeletons (`-loading`) for C1, C2, C6, D1, B4 and the admin tables (I1, shared by I2–I4); the screens without a drawn board (B1, B2/B3, E1, E2, E3/E4, F1, G3) have a skeleton built from their own layout, block for block; empty states (`-empty`) for C1, C6, D1, I2, I3 (no search results), I4. Skeletons mirror the page layout and appear only after 300 ms without data.
+Drawn state boards: skeletons (`-loading`) for C1, C2, C6, D1, B4 the admin tables (I1, shared by I2–I4) and I5 (its own, with the four figures); the screens without a drawn board (B1, B2/B3, E1, E2, E3/E4, F1, G3) have a skeleton built from their own layout, block for block; empty states (`-empty`) for C1, C6, D1, I2, I3 (no search results), I4, I5. Skeletons mirror the page layout and appear only after 300 ms without data.
 
 ## A — Access
 
@@ -68,6 +68,7 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 | I2 | Invites (create single-use invite, list) | `/app/admin/invites` | admin | US-3 | E, S |
 | I3 | Item bank and test console (run reference solution against tests) | `/app/admin/items` | admin, author, editor | US-16 | L, E, Er |
 | I4 | AI spend by day and function, with the AI cost target per active user (field for admins, amber badge when the cost per user reaches it) | `/app/admin/spend` | admin | US-17 | L, E |
+| I5 | Metrics: activation funnel by registration month (invited, registered, placement test, activated, D7, D30), median time to the first session, exams of the month by band, AI cost per active user against the target | `/app/admin/metrics` | admin | US-17 | L, E |
 
 ## X — Edges
 

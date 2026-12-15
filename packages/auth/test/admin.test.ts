@@ -74,6 +74,8 @@ describe("roles and permissions", () => {
     expect(roleCan("author", { itemBank: ["read", "author"] })).toBe(true);
     expect(roleCan("author", { user: ["list"] })).toBe(false);
     expect(roleCan("editor", { aiSpend: ["read"] })).toBe(false);
+    expect(roleCan("admin", { metrics: ["read"] })).toBe(true);
+    for (const role of ["editor", "author", "user", null]) expect(roleCan(role, { metrics: ["read"] })).toBe(false);
     expect(roleCan("editor", { user: ["list"] })).toBe(false);
     expect(roleCan("user", { itemBank: ["read"] })).toBe(false);
     expect(roleCan(null, { itemBank: ["read"] })).toBe(false);
