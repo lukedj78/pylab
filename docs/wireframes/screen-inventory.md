@@ -30,7 +30,7 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 
 | ID | Screen | Route | Roles | Stories | States |
 |---|---|---|---|---|---|
-| C1 | Today: "Continue the lesson" card, module bar, current module map, week | `/app` | user | US-7, US-11, US-13 | L, E |
+| C1 | Today: "Continue the lesson" card, module bar, current module map, week (P5 completed: the exam card says the scale is complete) | `/app` | user | US-7, US-11, US-13 | L, E |
 | C2 | Lesson: concept (runnable example), exercises (outline, instruction, editor, feedback, tests), check | `/app/lesson/[id]` | user | US-7, US-8 | L, Er, S |
 | C3 | Error explained in plain words, raw traceback collapsed | `panel` | user | US-9 | Er |
 | C4 | Tutor drawer: graded hints (1–3), free questions, solution after the third hint | `drawer` | user | US-10 | — |
@@ -41,7 +41,7 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 
 | ID | Screen | Route | Roles | Stories | States |
 |---|---|---|---|---|---|
-| D1 | Path P2→P3: objectives with status, concepts, readiness | `/app/path` | user | US-7, US-13 | L, E |
+| D1 | Path P2→P3: objectives with status, concepts, readiness (P5 completed: the exam row reads "Passed: you completed P5") | `/app/path` | user | US-7, US-13 | L, E |
 | D2 | Change path (confirmation) | `dialog` | user | US-7 | — |
 
 ## E — Level exam
@@ -50,7 +50,7 @@ Linear flow: Today → concept → 3 exercises → check → done. Variant A, tu
 |---|---|---|---|---|---|
 | E1 | Exam intro: fixed rules, parts, no paste, no tutor | `/app/exam` | user | US-13, US-14 | — |
 | E2 | Exam in progress (part, timer, editor without tutor) | `/app/exam/run` | user | US-14 | L, Er |
-| E3 | Exam passed: new level earned | `/app/exam/result` | user | US-14 | S |
+| E3 | Exam passed: new level earned (P5 variant: "You completed P5", no next level or path) | `/app/exam/result` | user | US-14 | S |
 | E4 | Exam not passed: what's missing, retry date, path updated | `/app/exam/result` | user | US-15 | — |
 
 ## F — Account

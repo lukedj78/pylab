@@ -103,6 +103,7 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId("path-choice-P1_P2").getByRole("radio")).toBeChecked();
   await expect(page.getByTestId("path-choice-P4_P5").getByRole("radio")).toBeDisabled();
+  await expect(page.getByTestId("path-choice-P5_TOP").getByRole("radio")).toBeDisabled();
   await axe(page);
   await page.getByTestId("path-choice-P2_P3").click();
   await page.getByRole("button", { name: say(lang, "Path.cancel") }).click();

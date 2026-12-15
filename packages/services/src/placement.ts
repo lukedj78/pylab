@@ -301,8 +301,8 @@ export type PlacementOutcome = {
   readonly skills: Readonly<Record<Skill, { readonly score: number; readonly band: Band; readonly answered: number }>>;
   readonly weakest: Skill | null;
   /**
-   * The path the test points to (P5, the top, keeps P4→P5), never below the band earned by exam, and whether its
-   * lessons exist yet.
+   * The path the test points to (the one that starts at the estimated band; P5 gets the last one, P5_TOP), never
+   * below the band earned by exam, and whether its lessons exist yet.
    */
   readonly path: LearningPath;
   readonly pathReady: boolean;
@@ -342,7 +342,7 @@ export async function getPlacementOutcome(
       overallBand: placementBand(result.overall.band, profile?.earnedBand),
     });
   }
-  const path = pathForBand(placementBand(result.overall.band, profile?.earnedBand)) ?? "P4_P5";
+  const path = pathForBand(placementBand(result.overall.band, profile?.earnedBand));
   const ready = pathHasContent(path);
   return {
     attemptId: latest.id,

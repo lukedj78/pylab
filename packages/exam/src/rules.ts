@@ -6,8 +6,8 @@ import type { Band, Skill } from "@pylab/contracts";
  * the version that decided it, and a change of rules is a new version, never an edit of an old one.
  *
  * An exam belongs to a band: the band of the path's modules, whose items it asks (the P1→P2 path ends with the P1
- * exam, which promotes to P2). P5 is the top of the scale and has no path of its own yet; its row exists so the table
- * covers the whole scale.
+ * exam, which promotes to P2). P5 is the top of the scale: its path (P5_TOP) ends with the P5 exam, which completes the
+ * scale instead of promoting.
  */
 export const EXAM_RULES_VERSION = "2026-12-14.1";
 

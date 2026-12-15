@@ -36,14 +36,17 @@ export function bandOf(score: number): Band {
 export const skillSchema = z.enum(["read_code", "write_code", "debug", "concepts"]);
 export type Skill = z.infer<typeof skillSchema>;
 
-/** The learning paths, one band step each. Order matters: it is the ladder. */
-export const learningPathSchema = z.enum(["P1_P2", "P2_P3", "P3_P4", "P4_P5"]);
+/**
+ * The learning paths, one band step each, then the last one: `P5_TOP`, the modules of the top band, closed by the P5
+ * exam, which completes the scale instead of promoting (there is no band above P5). Order matters: it is the ladder.
+ */
+export const learningPathSchema = z.enum(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
 export type LearningPath = z.infer<typeof learningPathSchema>;
 
-/** The band a path starts from and the one it leads to. */
+/** The band a path starts from and the one it leads to; the top path leads to the band it starts from. */
 export function pathBands(path: LearningPath): { from: Band; to: Band } {
-  const [from, to] = path.split("_") as [Band, Band];
-  return { from, to };
+  const [from, to] = path.split("_") as [Band, Band | "TOP"];
+  return { from, to: to === "TOP" ? from : to };
 }
 
 /**

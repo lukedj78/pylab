@@ -215,7 +215,7 @@ describe("the placement test", () => {
       if ((await answerPlacement(anna, rightAnswer(attemptId, view.item.id), options(db))).done) break;
     }
     const outcome = await getPlacementOutcome(anna, { db });
-    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P4_P5", pathReady: false, startPath: "P1_P2" });
+    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P5_TOP", pathReady: false, startPath: "P1_P2" });
     expect((await getProfile(anna, { db }))?.overallBand).toBe("P5");
     expect(await startPlacementPath(anna, attemptId, { db })).toBe("P1_P2");
   }, 120_000);

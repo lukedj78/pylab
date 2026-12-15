@@ -32,6 +32,8 @@ export default async function ExamResultPage({ params }: Props) {
   const tExam = await getTranslations("Exam");
   const tBands = await getTranslations("PlacementResult.bands");
   const promoted = outcome.promoted;
+  // The top exam completes the scale: "you completed P5", not a new level.
+  const completed = promoted && outcome.completesScale;
 
   return (
     <main className="mx-auto flex w-full max-w-[600px] flex-col items-center gap-5 px-(--page-gutter) py-12 text-center max-md:py-8">
@@ -47,16 +49,20 @@ export default async function ExamResultPage({ params }: Props) {
         </Badge>
       ) : null}
       <h1 className="m-0 font-heading text-heading-lg" data-testid="exam-result-title">
-        {promoted
-          ? t("promotedTitle", { band: outcome.target, name: tBands(outcome.target) })
-          : t("notPromotedTitle", { band: outcome.band })}
+        {completed
+          ? t("completedTitle", { band: outcome.target, name: tBands(outcome.target) })
+          : promoted
+            ? t("promotedTitle", { band: outcome.target, name: tBands(outcome.target) })
+            : t("notPromotedTitle", { band: outcome.band })}
       </h1>
       <p className="m-0 text-body text-muted-foreground">
-        {promoted
-          ? outcome.nextPathReady
-            ? t("promotedLead")
-            : t("promotedNextSoon", { band: outcome.target })
-          : t("notPromotedLead")}
+        {completed
+          ? t("completedLead")
+          : promoted
+            ? outcome.nextPathReady
+              ? t("promotedLead")
+              : t("promotedNextSoon", { band: outcome.target })
+            : t("notPromotedLead")}
       </p>
 
       <Card size="sm" className="w-full text-start">

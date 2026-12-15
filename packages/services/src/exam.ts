@@ -78,6 +78,20 @@ export function nextBand(band: Band): Band | null {
   return BANDS[BANDS.indexOf(band) + 1] ?? null;
 }
 
+/** The top of the scale: its exam completes the scale instead of promoting. */
+const TOP_BAND: Band = BANDS[BANDS.length - 1] as Band;
+
+/** The band an exam is about reaching: the next one, or for the top band's exam, that same band, now completed. */
+const examTarget = (band: Band): Band => nextBand(band) ?? band;
+
+/**
+ * Whether the learner passed the exam of the top band, which completes the scale. The earned band cannot say so: P5 is
+ * also earned by passing P4's exam, and then the P5 path is still ahead.
+ */
+async function scaleCompleted(db: Db, userId: string): Promise<boolean> {
+  return (await examRepository.finished(db, userId, TOP_BAND)).some((attempt) => attempt.promoted);
+}
+
 const bandRank = (band: Band | null | undefined) => (band ? BANDS.indexOf(band) : -1);
 
 /** The exam's parts as E1 lists them: what each asks and what it needs. */
@@ -106,8 +120,8 @@ export type ExamStatus =
   | { readonly kind: "no_path" }
   /** This band's exam is not written yet. */
   | { readonly kind: "no_exam"; readonly band: Band }
-  /** The band was already earned by exam. */
-  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band }
+  /** The band was already earned by exam; `completed` for the top band's exam, which completes the scale. */
+  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band; readonly completed: boolean }
   /** Some step of the path is not done yet. */
   | { readonly kind: "not_ready"; readonly band: Band; readonly intro: ExamIntro }
   /** A failed attempt and the wait before the next is not over. */
@@ -237,7 +251,7 @@ async function finishAttempt(
     passedNow: verdict.passedNow,
     verdict: { rulesVersion: verdict.rulesVersion, skills: verdict.skills },
   });
-  if (finished) await applyPromotion(learner, finished, options);
+  if (finished) await applyPromotion(learner, finished, options, true);
 }
 
 /**
@@ -245,23 +259,30 @@ async function finishAttempt(
  * when its lessons exist, and `exam_passed`. Idempotent: it acts only while the earned band is below the target, so
  * it also repairs a promotion whose profile write was lost after the finish (every read of the exam calls it), and
  * the event goes out once, with the write that earns the band.
+ *
+ * The top band's exam (P5) completes the scale: there is no next band or path. Its promotion earns P5 if the learner
+ * only reached it by the placement test; a learner who already earned P5 with the P4 exam has nothing to write, so the
+ * event goes out once, when the attempt is finished (`fresh`), and the completion itself is the passed attempt.
  */
-async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions) {
+async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions, fresh = false) {
   if (!attempt.promoted || !attempt.finishedAt) return;
-  const target = nextBand(attempt.band);
-  if (!target) return;
+  const target = examTarget(attempt.band);
+  const completes = target === attempt.band;
   const db = options.db ?? getDb();
   const profile = await profileRepository.get(db, learner.userId);
-  if (bandRank(profile?.earnedBand) >= bandRank(target)) return;
-  const path = pathForBand(target);
-  await profileRepository.upsert(db, learner.userId, {
-    earnedBand: target,
-    overallBand: bandRank(profile?.overallBand) >= bandRank(target) ? (profile?.overallBand ?? target) : target,
-    ...(path && pathHasContent(path) ? { currentPath: path } : {}),
-  });
+  if (bandRank(profile?.earnedBand) >= bandRank(target) && !(completes && fresh)) return;
+  const path = completes ? null : pathForBand(target);
+  if (bandRank(profile?.earnedBand) < bandRank(target)) {
+    await profileRepository.upsert(db, learner.userId, {
+      earnedBand: target,
+      overallBand: bandRank(profile?.overallBand) >= bandRank(target) ? (profile?.overallBand ?? target) : target,
+      ...(path && pathHasContent(path) ? { currentPath: path } : {}),
+    });
+  }
   const past = await examRepository.finished(db, learner.userId, attempt.band);
   await trackProductEvent("exam_passed", learner.userId, {
     target,
+    completes_scale: completes,
     retake: past.length > 1,
     duration_seconds: Math.max(0, Math.round((attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000)),
     locale: options.locale ?? "en",
@@ -373,7 +394,7 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   const profile = await profileRepository.get(db, learner.userId);
   if (open) {
     const { attempt } = open;
-    const target = nextBand(attempt.band) ?? attempt.band;
+    const target = examTarget(attempt.band);
     const intro = introOf(
       attempt.band,
       target,
@@ -386,17 +407,22 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   const path: LearningPath | null = profile?.currentPath ?? null;
   if (!path) return { kind: "no_path" };
   const band = pathBands(path).from;
-  const target = nextBand(band);
-  if (!target || !hasExam(band)) {
+  const target = examTarget(band);
+  const completes = target === band;
+  // The top band's exam completes the scale: it is passed once an attempt at it was, whatever band was earned before.
+  if (completes && (await scaleCompleted(db, learner.userId))) {
+    return { kind: "passed", band, earned: band, completed: true };
+  }
+  if (!hasExam(band)) {
     // A learner who has just earned this band (the next path is open but its exam is not written) sees the level
-    // earned, not "not ready".
-    if (target && profile?.earnedBand === band) {
-      return { kind: "passed", band, earned: profile.earnedBand };
+    // earned, not "not ready". The top band is earned before its path starts: nothing to show there.
+    if (!completes && profile?.earnedBand === band) {
+      return { kind: "passed", band, earned: profile.earnedBand, completed: false };
     }
     return { kind: "no_exam", band };
   }
-  if (profile?.earnedBand && bandRank(profile.earnedBand) >= bandRank(target)) {
-    return { kind: "passed", band, earned: profile.earnedBand };
+  if (!completes && profile?.earnedBand && bandRank(profile.earnedBand) >= bandRank(target)) {
+    return { kind: "passed", band, earned: profile.earnedBand, completed: false };
   }
   const { past, carried, retake, rules } = await historyOf(learner, band, now, { ...options, db });
   // The intro shows the parts of version 1: every version has the same shape.
@@ -428,7 +454,7 @@ export type ExamCard =
     }
   | { readonly kind: "in_progress"; readonly band: Band }
   | { readonly kind: "retry"; readonly band: Band; readonly opensOn: Date; readonly sessionsMissing: number }
-  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band }
+  | { readonly kind: "passed"; readonly band: Band; readonly earned: Band; readonly completed: boolean }
   /** Every module finished, but this band's exam is not written yet. */
   | { readonly kind: "soon"; readonly band: Band };
 
@@ -453,7 +479,9 @@ export async function getExamCard(learner: Learner, options: ExamOptions = {}): 
   const db = options.db ?? getDb();
   const status = await getExamStatus(learner, { ...options, db });
   if (status.kind === "no_path") return { kind: "none" };
-  if (status.kind === "passed") return { kind: "passed", band: status.band, earned: status.earned };
+  if (status.kind === "passed") {
+    return { kind: "passed", band: status.band, earned: status.earned, completed: status.completed };
+  }
   if (status.kind === "in_progress") return { kind: "in_progress", band: status.band };
   if (status.kind === "retake_closed") {
     return { kind: "retry", band: status.band, opensOn: status.opensOn, sessionsMissing: status.sessionsMissing };
@@ -541,7 +569,7 @@ export async function getExamView(
     kind: "item",
     attemptId: attempt.id,
     band: attempt.band,
-    target: nextBand(attempt.band) ?? attempt.band,
+    target: examTarget(attempt.band),
     item: clientItem(itemOrThrow(itemId)),
     skill: skillOf(state.form, itemId),
     part: current.part,
@@ -659,6 +687,8 @@ export type ExamOutcome = {
   readonly band: Band;
   readonly target: Band;
   readonly promoted: boolean;
+  /** The top band's exam: passing it completes the scale instead of promoting to a next band (E3 "P5 completed"). */
+  readonly completesScale: boolean;
   readonly finishedAt: Date;
   /** The three parts: part 1 as a share right, parts 2 and 3 as exercises passed of those asked. */
   readonly parts: readonly {
@@ -705,13 +735,15 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
         part.part === 1 ? rules.closedThreshold : part.part === 2 ? rules.writeCode.required : rules.debug.required,
     };
   });
-  const target = nextBand(last.band) ?? last.band;
-  const nextPath = pathForBand(target);
+  const target = examTarget(last.band);
+  // The top band's exam completes the scale: no path follows it.
+  const nextPath = nextBand(last.band) ? pathForBand(target) : null;
   return {
     attemptId: last.id,
     band: last.band,
     target,
     promoted: last.promoted === true,
+    completesScale: nextBand(last.band) === null,
     finishedAt: last.finishedAt ?? last.startedAt,
     parts,
     skills: verdict.skills,

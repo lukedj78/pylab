@@ -507,7 +507,9 @@
     "examResult": "See what to train",
     "examSoonTitle": "You finished the path: the {band} exam is being written",
     "examSoonText": "Today will offer it as soon as it is ready.",
-    "trainingNext": "Session {number}: {lesson}"
+    "trainingNext": "Session {number}: {lesson}",
+    "examCompletedTitle": "You completed {band}: the whole scale is behind you",
+    "examCompletedText": "There is no level above this one. Practice and review stay open whenever you want them."
   },
   "Path": {
     "title": "Path",
@@ -560,7 +562,8 @@
     "trainingTitle": "Training before the retry",
     "trainingSession": "Session {number} · {focus}",
     "trainingNote": "Added after the exam, on the objectives you missed. A day of practice on them counts as one session.",
-    "retake": "Want to measure your progress? <link>Take the placement test again</link>: it is an estimate and never lowers a level earned by exam."
+    "retake": "Want to measure your progress? <link>Take the placement test again</link>: it is an estimate and never lowers a level earned by exam.",
+    "examCompleted": "Passed: you completed {band}."
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -855,7 +858,9 @@
       "failed": "The answer was not saved. Try again.",
       "stale": "This item was already answered: here is the next one.",
       "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow."
-    }
+    },
+    "completedTitle": "You completed {band} · {name}",
+    "completedText": "You passed the exam of the top level: the scale is complete."
   },
   "ExamResult": {
     "eyebrow": "Exam result",
@@ -883,7 +888,9 @@
     "nextSession": "Go to the next session",
     "retryOn": "You can try again from {date}{sessions, plural, =0 {} one {, after one more session} other {, after # more sessions}}.",
     "retryOpen": "You can try again now: only the parts you missed.",
-    "goExam": "Go to the exam"
+    "goExam": "Go to the exam",
+    "completedTitle": "You completed {band} · {name}",
+    "completedLead": "You passed every part. There is no level above this one: you went through the whole scale."
   },
   "Milestones": {
     "toast": {

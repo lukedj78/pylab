@@ -507,7 +507,9 @@
     "examResult": "Vedi cosa allenare",
     "examSoonTitle": "Hai finito il percorso: l'esame {band} è in scrittura",
     "examSoonText": "Oggi te lo proporrà appena è pronto.",
-    "trainingNext": "Sessione {number}: {lesson}"
+    "trainingNext": "Sessione {number}: {lesson}",
+    "examCompletedTitle": "Hai completato {band}: la scala è tutta alle spalle",
+    "examCompletedText": "Sopra questo non c'è un altro livello. Pratica e ripasso restano aperti quando vuoi."
   },
   "Path": {
     "title": "Percorso",
@@ -560,7 +562,8 @@
     "trainingTitle": "Allenamento prima del nuovo tentativo",
     "trainingSession": "Sessione {number} · {focus}",
     "trainingNote": "Aggiunte dopo l'esame, sugli obiettivi mancati. Un giorno di pratica su di essi vale una sessione.",
-    "retake": "Vuoi misurare i progressi? <link>Rifai il test d'ingresso</link>: è una stima e non abbassa mai un livello ottenuto con l'esame."
+    "retake": "Vuoi misurare i progressi? <link>Rifai il test d'ingresso</link>: è una stima e non abbassa mai un livello ottenuto con l'esame.",
+    "examCompleted": "Superato: hai completato {band}."
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -855,7 +858,9 @@
       "failed": "La risposta non è stata salvata. Riprova.",
       "stale": "A questa domanda hai già risposto: ecco la prossima.",
       "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani."
-    }
+    },
+    "completedTitle": "Hai completato {band} · {name}",
+    "completedText": "Hai superato l'esame del livello più alto: la scala è completa."
   },
   "ExamResult": {
     "eyebrow": "Risultato dell'esame",
@@ -883,7 +888,9 @@
     "nextSession": "Vai alla prossima sessione",
     "retryOn": "Puoi riprovare dal {date}{sessions, plural, =0 {} one {, dopo un'altra sessione} other {, dopo altre # sessioni}}.",
     "retryOpen": "Puoi già riprovare: solo le parti mancate.",
-    "goExam": "Vai all'esame"
+    "goExam": "Vai all'esame",
+    "completedTitle": "Hai completato {band} · {name}",
+    "completedLead": "Hai superato tutte le parti. Sopra questo non c'è un altro livello: hai percorso tutta la scala."
   },
   "Milestones": {
     "toast": {

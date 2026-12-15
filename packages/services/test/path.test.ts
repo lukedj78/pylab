@@ -27,9 +27,10 @@ describe("the Path page (D1, D2)", () => {
 
   it("offers every path, only those with lessons as a choice", () => {
     const choices = pathChoices();
-    expect(choices.map((choice) => choice.path)).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5"]);
+    expect(choices.map((choice) => choice.path)).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
     expect(choices.find((choice) => choice.path === "P1_P2")?.ready).toBe(true);
     expect(choices.find((choice) => choice.path === "P4_P5")?.ready).toBe(false);
+    expect(choices.find((choice) => choice.path === "P5_TOP")?.ready).toBe(false);
   });
 
   it("changes path keeping the lessons finished, and goes back to find them", async () => {

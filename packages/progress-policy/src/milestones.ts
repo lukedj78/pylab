@@ -96,7 +96,7 @@ const flag = (id: MilestoneId, key: string, earned: boolean): MilestoneStatus =>
 
 /**
  * The state of every milestone for these facts. `levelBand` is the band the learner's current path leads to (P1→P2
- * leads to P2); without one (the top of the scale) the level milestone is left out.
+ * leads to P2; the top path leads to P5); without one the level milestone is left out.
  */
 export function evaluateMilestones(facts: MilestoneFacts, levelBand: Band | null): MilestoneStatus[] {
   const m = POLICY.milestones;

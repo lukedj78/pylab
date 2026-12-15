@@ -31,7 +31,7 @@ export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "
                 sessions: card.sessionsMissing,
               })
             : card.kind === "passed"
-              ? t("examPassed", { band: card.earned })
+              ? t(card.completed ? "examCompleted" : "examPassed", { band: card.earned })
               : t("examSoon", { band: card.band });
   return (
     <Card size="sm" data-testid="path-exam" data-state={card.kind}>

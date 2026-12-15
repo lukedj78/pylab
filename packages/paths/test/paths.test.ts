@@ -4,6 +4,7 @@ import {
   isProject,
   lessonPages,
   moduleSteps,
+  PATHS,
   pathForBand,
   pathHasContent,
   pathMap,
@@ -14,10 +15,11 @@ import {
 } from "../src/index.ts";
 
 describe("paths from the curriculum", () => {
-  it("one path per band step, none from the top band", () => {
+  it("one path per band, the last one from the top band", () => {
     expect(pathForBand("P1")).toBe("P1_P2");
     expect(pathForBand("P4")).toBe("P4_P5");
-    expect(pathForBand("P5")).toBeNull();
+    expect(pathForBand("P5")).toBe("P5_TOP");
+    expect(PATHS).toEqual(["P1_P2", "P2_P3", "P3_P4", "P4_P5", "P5_TOP"]);
   });
 
   it("P1→P2 is the P1 modules in order, each lessons then project", () => {

@@ -213,7 +213,16 @@ export async function ExamCard({
 }
 
 /** The exam of this band is passed: the level earned, and the next path on its way (the lessons of the next band are not written yet). */
-export async function ExamPassedCard({ band, earned }: { band: Band; earned: Band }) {
+export async function ExamPassedCard({
+  band,
+  earned,
+  completed = false,
+}: {
+  band: Band;
+  earned: Band;
+  /** The top band's exam: the scale is complete, there is no next path to wait for. */
+  completed?: boolean;
+}) {
   const t = await getTranslations("Today");
   const tBands = await getTranslations("PlacementResult.bands");
   return (
@@ -224,8 +233,10 @@ export async function ExamPassedCard({ band, earned }: { band: Band; earned: Ban
           {earned} · {tBands(earned)}
         </Badge>
       </div>
-      <h2 className="m-0 font-heading text-heading-lg">{t("examPassedTitle", { band: earned })}</h2>
-      <p className="m-0 text-muted-foreground">{t("examPassedText")}</p>
+      <h2 className="m-0 font-heading text-heading-lg">
+        {t(completed ? "examCompletedTitle" : "examPassedTitle", { band: earned })}
+      </h2>
+      <p className="m-0 text-muted-foreground">{t(completed ? "examCompletedText" : "examPassedText")}</p>
     </Card>
   );
 }

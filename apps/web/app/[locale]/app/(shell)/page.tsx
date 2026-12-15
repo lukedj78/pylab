@@ -86,7 +86,7 @@ export default async function TodayPage({ params }: Props) {
               reviewCards={overview.reviewCards}
             />
           ) : exam?.kind === "passed" ? (
-            <ExamPassedCard band={exam.band} earned={exam.earned} />
+            <ExamPassedCard band={exam.band} earned={exam.earned} completed={exam.completed} />
           ) : exam && exam.kind !== "none" && exam.kind !== "locked" ? (
             <ExamCard card={exam} next={training?.next ?? null} lang={lang} />
           ) : null}

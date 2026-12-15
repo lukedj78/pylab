@@ -1,0 +1,2 @@
+ALTER TABLE "user_profiles" DROP CONSTRAINT "user_profiles_current_path_check";--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profiles_current_path_check" CHECK ("user_profiles"."current_path" in ('P1_P2', 'P2_P3', 'P3_P4', 'P4_P5', 'P5_TOP'));

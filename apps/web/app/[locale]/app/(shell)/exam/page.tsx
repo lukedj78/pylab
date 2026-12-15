@@ -35,11 +35,14 @@ export default async function ExamPage({ params }: Props) {
         <p className={eyebrowClass}>{t("eyebrow")}</p>
         <h1 className="m-0 font-heading text-heading-lg">
           {status.kind === "passed"
-            ? t("passedTitle", { band: status.earned, name: tBands(status.earned) })
+            ? t(status.completed ? "completedTitle" : "passedTitle", {
+                band: status.earned,
+                name: tBands(status.earned),
+              })
             : t("noExamTitle", { band: status.band })}
         </h1>
         <p className="m-0 text-body text-muted-foreground">
-          {status.kind === "passed" ? t("passedText") : t("noExamText")}
+          {status.kind === "passed" ? t(status.completed ? "completedText" : "passedText") : t("noExamText")}
         </p>
         <div className="flex gap-3">
           {status.kind === "passed" ? (

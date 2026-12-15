@@ -3,7 +3,8 @@ import { type Lesson, MODULES, type Module, type ModuleProject } from "@pylab/cu
 
 /**
  * @pylab/paths — the learning paths (PRD §Solution overview, 4): P1→P2, P2→P3, P3→P4, P4→P5, each one band step,
- * built from the curriculum. A path is the modules of its starting band in curriculum order, then the level-up exam.
+ * and the last one, P5 (`P5_TOP`), which closes the scale. Built from the curriculum. A path is the modules of its
+ * starting band in curriculum order, then the level exam (the P5 exam completes the scale instead of promoting).
  * Linear: a lesson comes after the one before it. Pure logic; the services store the path in use
  * (`user_profiles.current_path`).
  */
@@ -13,9 +14,11 @@ export const PATHS: readonly LearningPath[] = learningPathSchema.options;
 /** A lesson or a module's mini-project: one step of the path. */
 export type PathStep = Lesson | ModuleProject;
 
-/** The path that starts at a band: P1 → P1_P2. P5 is the top of the scale and has none. */
-export function pathForBand(band: Band): LearningPath | null {
-  return PATHS.find((path) => pathBands(path).from === band) ?? null;
+/** The path that starts at a band: P1 → P1_P2, P5 → P5_TOP (the last one: no band above it). */
+export function pathForBand(band: Band): LearningPath {
+  const path = PATHS.find((candidate) => pathBands(candidate).from === band);
+  if (!path) throw new Error(`no path starts at ${band}`);
+  return path;
 }
 
 /** The modules a path is made of: those of its starting band, in curriculum order. */

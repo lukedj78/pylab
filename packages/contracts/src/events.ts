@@ -30,8 +30,8 @@ export type ProductEvents = {
   hint_requested: { itemId: string; level: number };
   /** A level-up exam attempt starts (not when one in progress is resumed). */
   exam_started: { target: Band; retake: boolean; locale: string };
-  /** The level-up is passed. */
-  exam_passed: { target: Band; retake: boolean; duration_seconds: number; locale: string };
+  /** The level-up is passed; `completes_scale` for the P5 exam, which has no band above it (its target is P5 too). */
+  exam_passed: { target: Band; retake: boolean; duration_seconds: number; locale: string; completes_scale: boolean };
   /** A subscription gives access for the first time (only once billing is open to the public). */
   subscription_started: { plan: PlanId; trial: boolean; status: SubscriptionStatus };
   /** The subscription is cancelled. */
