@@ -1,4 +1,4 @@
-import type { AiRecording, LearningPath, Track } from "@pylab/contracts";
+import { type AiRecording, aiModuleIdSchema, type LearningPath, type Track } from "@pylab/contracts";
 import type { Curriculum, Item, Localized, RunnableExample } from "@pylab/curriculum";
 import { visibleTests } from "@pylab/curriculum";
 import {
@@ -330,8 +330,11 @@ export async function getLessonView(
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
   const { step, track, path, position, of, module } = await openStepOf(db, learner, curriculum, lessonId);
-  // Opening a lesson of the AI track opens the track (from N4, Percorso or Today): stored the first time only.
-  if (track === "ai") await trackProgressRepository.markOpened(db, learner.userId, "ai", options.now);
+  // Opening a lesson of the AI track opens the track (from N4, Percorso or Today): stored the first time only, and
+  // `track_opened` goes out with the call that stored it (#21).
+  if (track === "ai" && (await trackProgressRepository.markOpened(db, learner.userId, "ai", options.now))) {
+    await trackProductEvent("track_opened", learner.userId, { track: "ai", lessonId: step.id });
+  }
   const pages = lessonPages(step);
   const itemIds = pages.flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
   const [row, resolved] = await Promise.all([
@@ -398,7 +401,8 @@ export async function advanceLesson(
 ): Promise<{ step: number; completed: boolean; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { step } = await openStepOf(db, learner, curriculum, lessonId);
+  const place = await openStepOf(db, learner, curriculum, lessonId);
+  const { step } = place;
   const pages = lessonPages(step);
   if (!Number.isInteger(toStep) || toStep < 0 || toStep > pages.length) {
     throw new PracticeError("bad_request", "no such step");
@@ -429,7 +433,10 @@ export async function advanceLesson(
   );
   // The first completion of a lesson ends a session: the event the beta is measured on (activation when it is the first).
   // Decided by what was stored: two calls at once both read an open lesson, only the one that stamped it fires.
-  if (complete && saved.completedAt?.getTime() === now.getTime()) await trackSessionCompleted(db, learner, saved, now);
+  if (complete && saved.completedAt?.getTime() === now.getTime()) {
+    await trackSessionCompleted(db, learner, saved, now);
+    if (place.track === "ai") await trackAiLessonCompleted(learner, place, saved, now);
+  }
   return {
     step: Math.min(toStep, pages.length - 1),
     completed: Boolean(saved.completedAt),
@@ -454,6 +461,24 @@ async function trackSessionCompleted(db: Db, learner: Learner, saved: LessonProg
   } catch {
     console.warn("[analytics] session_completed was not recorded");
   }
+}
+
+/** `ai_lesson_completed` (#21): the first completion of a lesson or project of the AI track; ids and counts only. */
+async function trackAiLessonCompleted(learner: Learner, place: StepOf, saved: LessonProgressRow, now: Date) {
+  const moduleId = aiModuleIdSchema.safeParse(place.module.id);
+  if (!moduleId.success) return;
+  const seconds = Math.min(
+    SESSION_SECONDS_MAX,
+    Math.max(0, Math.round((now.getTime() - saved.startedAt.getTime()) / 1000)),
+  );
+  await trackProductEvent("ai_lesson_completed", learner.userId, {
+    lessonId: place.step.id,
+    moduleId: moduleId.data,
+    position: place.position,
+    of: place.of,
+    project: isProject(place.step),
+    seconds,
+  });
 }
 
 /** The answer to a closed item, checked against the key on the server. */

@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { type Db, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   advanceLesson,
   answerClosedItem,
@@ -15,8 +15,11 @@ import {
   getTodayOverview,
   giveHint,
   markAiIntroSeen,
+  memoryAnalytics,
   PracticeError,
   revealSolution,
+  setAnalyticsAdapter,
+  trackProductEvent,
 } from "../src/index.ts";
 import { seedFakeContent } from "./support.ts";
 
@@ -137,5 +140,61 @@ describe("an AI lesson counts like a Python one", () => {
     const session = await getReviewSession(anna, { db, now: day("2027-03-20T09:00:00Z") });
     expect(session.totalCards).toBe(2);
     expect(session.cards.map((card) => card.lessonId).sort()).toEqual(["a1-l1", "p3-m1-l1"]);
+  });
+});
+
+describe("the AI track's events (#21)", () => {
+  afterEach(() => {
+    setAnalyticsAdapter(undefined);
+  });
+
+  it("records track_opened once per learner, when a lesson of the track is first opened", async () => {
+    const db = await database();
+    const memory = memoryAnalytics();
+    setAnalyticsAdapter(memory);
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P4", currentPath: "P4_P5" });
+    await getLessonView(anna, "a1-l1", { db });
+    await getLessonView(anna, "a1-l1", { db });
+    await getLessonView(anna, "a1-l2", { db });
+    const opened = memory.events.filter((event) => event.event === "track_opened");
+    expect(opened.map((event) => [event.distinctId, event.properties])).toEqual([
+      [anna.userId, { track: "ai", lessonId: "a1-l1" }],
+    ]);
+    // A closed track opens nothing.
+    await profileRepository.upsert(db, bruno.userId, { earnedBand: "P3" });
+    await expect(getLessonView(bruno, "a1-l1", { db })).rejects.toBeInstanceOf(PracticeError);
+    expect(memory.events.filter((event) => event.event === "track_opened")).toHaveLength(1);
+  });
+
+  it("records ai_lesson_completed at the first completion of an AI lesson, with ids and counts only", async () => {
+    const db = await database();
+    const memory = memoryAnalytics();
+    setAnalyticsAdapter(memory);
+    await profileRepository.upsert(db, anna.userId, { earnedBand: "P4", currentPath: "P4_P5" });
+    const start = day("2027-03-10T09:00:00Z");
+    await lessonProgressRepository.advance(db, anna.userId, "a1-l1", 3, false, start);
+    await answerClosedItem(anna, { lessonId: "a1-l1", itemId: "mc-a1-01", choice: 1 }, { db });
+    const end = day("2027-03-10T09:09:00Z");
+    expect(await advanceLesson(anna, "a1-l1", 4, { db, now: end })).toMatchObject({ completed: true });
+    await advanceLesson(anna, "a1-l1", 4, { db, now: day("2027-03-10T09:30:00Z") });
+    const completed = memory.events.filter((event) => event.event === "ai_lesson_completed");
+    expect(completed).toHaveLength(1);
+    expect(completed[0]?.properties).toEqual({
+      lessonId: "a1-l1",
+      moduleId: "a1",
+      position: 1,
+      of: 3,
+      project: false,
+      seconds: expect.any(Number),
+    });
+    // It ends a session like any lesson: session_completed goes out too.
+    expect(memory.events.filter((event) => event.event === "session_completed")).toHaveLength(1);
+  });
+
+  it("drops an AI event whose properties go beyond its contract", async () => {
+    const memory = memoryAnalytics();
+    setAnalyticsAdapter(memory);
+    await trackProductEvent("track_opened", anna.userId, { track: "ai", lessonId: "a1-l1", code: "x" } as never);
+    expect(memory.events).toEqual([]);
   });
 });

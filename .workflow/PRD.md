@@ -128,6 +128,10 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 - Evento di attivazione: prima sessione completata dopo il test d'ingresso.
 - Obiettivo D7: 40% degli attivati con almeno 3 sessioni; D30: 20% con almeno 10 sessioni.
 - Eventi: `placement_completed`, `session_completed`, `exercise_submitted` (esito), `hint_requested`, `exam_started`, `exam_passed`.
+- Eventi del binario «Python per l'AI» (Decisions 8, #21), solo id, conteggi ed esiti, con un contratto stretto in `packages/contracts/src/events.ts` che rifiuta ogni proprietà non prevista:
+  - `track_opened`: una volta per studente, quando apre il ramo, cioè la prima lezione AI che apre (dalla schermata d'apertura, da Percorso o da Oggi).
+  - `ai_lesson_completed`: alla prima conclusione di ogni lezione o progetto del ramo (modulo, posizione, durata).
+  - `ai_project_started`, `ai_project_submitted` (esito, test, chiamate al modello, costo in centesimi) e `ai_exam_passed`: contratto pronto, li registra l'esame AI (#20).
 
 ## Non-goals
 
