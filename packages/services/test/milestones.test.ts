@@ -184,7 +184,13 @@ describe("the facts behind the rules", () => {
     ...patch,
   });
   const at = (iso: string) => new Date(iso);
-  const attempt = (itemId: string, passed: boolean, when: string) => ({ itemId, passed, at: at(when), verified: true });
+  const attempt = (itemId: string, passed: boolean, when: string) => ({
+    itemId,
+    passed,
+    at: at(when),
+    verified: true,
+    context: "practice" as const,
+  });
   const rome = "Europe/Rome";
 
   it("a module counts as completed only with every lesson and the mini-project", () => {
@@ -241,5 +247,15 @@ describe("the facts behind the rules", () => {
     expect(rome1.practiceDays).toBe(3);
     expect(rome1.bestWeekDays).toBe(2);
     expect(milestoneFacts([], outcomes, "2026-12-14", "UTC").bestWeekDays).toBe(3);
+  });
+
+  it("placement and exam runs are not practice days", () => {
+    const outcomes = [
+      { ...attempt("ex-p1-01", true, "2026-12-14T10:00:00Z"), context: "placement" as const },
+      { ...attempt("ex-p1-01", true, "2026-12-13T10:00:00Z"), context: "exam" as const },
+    ];
+    const facts = milestoneFacts([], outcomes, "2026-12-14", rome);
+    expect(facts.practiceDays).toBe(0);
+    expect(facts.bestWeekDays).toBe(0);
   });
 });

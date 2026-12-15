@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { getItem } from "@pylab/curriculum";
-import { codeSubmissionRepository, type Db, schema } from "@pylab/db";
+import { codeSubmissionRepository, type Db, itemAnswerRepository, schema } from "@pylab/db";
 import type { RunRequest, RunResult, SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
@@ -93,6 +93,19 @@ describe("today", () => {
     expect(await startPath(anna, "P2_P3", { db })).toBe("P1_P2");
     const started = await getTodayOverview(anna, { db });
     expect(started.next).toMatchObject({ kind: "lesson", resumeStep: 0, started: false });
+  });
+
+  it("a learner who only took the placement test has no practice days", async () => {
+    const db = await database();
+    await itemAnswerRepository.record(db, anna.userId, {
+      itemId: "mc-p1-01",
+      context: "placement",
+      choice: 0,
+      correct: true,
+    });
+    const today = await getTodayOverview(anna, { db, now: new Date() });
+    expect(today.week.practisedDays).toBe(0);
+    expect(today.streakWeeks).toBe(0);
   });
 
   it("after a lesson: the next one, the practised day, the last result", async () => {

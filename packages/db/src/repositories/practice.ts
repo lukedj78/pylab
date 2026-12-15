@@ -12,7 +12,14 @@ export type ItemAnswerRow = typeof itemAnswers.$inferSelect;
  * for a code check graded by the learner's browser (runner "browser"): the server never saw it run, so it counts for
  * practice but never towards the exam (PRD Decisions 6). Closed answers and server runs are graded on the server.
  */
-export type ItemOutcome = { itemId: string; passed: boolean; at: Date; verified: boolean };
+export type ItemOutcome = {
+  itemId: string;
+  passed: boolean;
+  at: Date;
+  verified: boolean;
+  /** Where the attempt was made: only `practice` counts as a practice day (placement and exam runs do not). */
+  context: SubmissionContext;
+};
 
 export const lessonProgressRepository = {
   /** Every lesson the learner opened, oldest first. */
@@ -132,11 +139,17 @@ export const practiceHistoryRepository = {
           passed: codeSubmissions.passed,
           at: codeSubmissions.createdAt,
           runner: codeSubmissions.runner,
+          context: codeSubmissions.context,
         })
         .from(codeSubmissions)
         .where(and(eq(codeSubmissions.userId, userId), gte(codeSubmissions.createdAt, since)));
       const closed = await tx
-        .select({ itemId: itemAnswers.itemId, passed: itemAnswers.correct, at: itemAnswers.createdAt })
+        .select({
+          itemId: itemAnswers.itemId,
+          passed: itemAnswers.correct,
+          at: itemAnswers.createdAt,
+          context: itemAnswers.context,
+        })
         .from(itemAnswers)
         .where(and(eq(itemAnswers.userId, userId), gte(itemAnswers.createdAt, since)));
       return [

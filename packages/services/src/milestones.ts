@@ -39,10 +39,10 @@ import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
 
 type LessonRow = import("@pylab/db").LessonProgressRow;
 
-/** The days with a graded attempt or a lesson finished, in the learner's time zone. */
+/** The days with a graded practice attempt or a lesson finished, in the learner's time zone (placement and exam runs left out). */
 function practiceDaysOf(rows: readonly LessonRow[], outcomes: readonly ItemOutcome[], timeZone: string): Set<string> {
   return new Set([
-    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
+    ...outcomes.filter((outcome) => outcome.context === "practice").map((outcome) => dayOf(outcome.at, timeZone)),
     ...rows.flatMap((row) => (row.completedAt ? [dayOf(row.completedAt, timeZone)] : [])),
   ]);
 }

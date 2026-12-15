@@ -96,7 +96,7 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
   const cards = await loadReviewCards(db, learner.userId, rows);
   const today = dayOf(now, timeZone);
   const practiceDays = new Set([
-    ...outcomes.map((outcome) => dayOf(outcome.at, timeZone)),
+    ...outcomes.filter((outcome) => outcome.context === "practice").map((outcome) => dayOf(outcome.at, timeZone)),
     ...records.flatMap((record) => (record.completedAt ? [dayOf(record.completedAt, timeZone)] : [])),
   ]);
   const path = profile?.currentPath ?? null;
