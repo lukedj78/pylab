@@ -97,7 +97,9 @@ test("a P3 lesson: the path, the example, closed answers, and an exercise that r
   // It has a hidden test: the server grades it (#181).
   await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "passed", { timeout: 30_000 });
   await page.getByTestId("next-step").click();
-  await expect(page.getByText("Lesson done")).toBeVisible();
+  // The end of the lesson is its own page (C5, #27).
+  await expect(page).toHaveURL(/\/en\/app\/lesson\/p3-m1-l1\/done/);
+  await expect(page.getByTestId("lesson-done-title")).toHaveText("A list in one line: done");
   await page.getByTestId("back-to-today").click();
   await expect(page.getByRole("heading", { name: "Keeping only some items" })).toBeVisible();
 });

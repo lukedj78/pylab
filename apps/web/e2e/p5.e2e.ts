@@ -92,7 +92,9 @@ test("the P5 path and a threaded lesson: the example and the exercise run on the
 
   // The check step: the missing join is fixed with the reference solution, and the lesson ends.
   await solve(page, "bug-p5-01");
-  await expect(page.getByText("Lesson done")).toBeVisible();
+  // The end of the lesson is its own page (C5, #27).
+  await expect(page).toHaveURL(/\/en\/app\/lesson\/p5-m1-l1\/done/);
+  await expect(page.getByTestId("lesson-done-title")).toBeVisible();
   await page.getByTestId("back-to-today").click();
   await expect(page.getByRole("heading", { name: "Shared data and Lock" })).toBeVisible();
 });

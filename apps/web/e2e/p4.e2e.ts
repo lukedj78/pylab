@@ -92,7 +92,9 @@ test("a P4 lesson: the path, the example, closed answers, and an exercise that r
 
   // The check step: the bug is fixed with the reference solution, and the lesson ends.
   await solve(page, "bug-p4-01");
-  await expect(page.getByText("Lesson done")).toBeVisible();
+  // The end of the lesson is its own page (C5, #27).
+  await expect(page).toHaveURL(/\/en\/app\/lesson\/p4-m1-l1\/done/);
+  await expect(page.getByTestId("lesson-done-title")).toBeVisible();
   await page.getByTestId("back-to-today").click();
   await expect(page.getByRole("heading", { name: "next() and the memory of a generator" })).toBeVisible();
 });
@@ -143,5 +145,6 @@ test("an async P4 lesson: the example and the exercise run on the server", async
 
   // The check step: the missing await is fixed with the reference solution, and the lesson ends.
   await solve(page, "bug-p4-17");
-  await expect(page.getByText("Lesson done")).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/app\/lesson\/p4-m5-l1\/done/);
+  await expect(page.getByTestId("lesson-done-title")).toBeVisible();
 });
