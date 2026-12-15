@@ -6,8 +6,8 @@
 # The key is read without echo and never printed, logged or written to the repository: it goes only to the Vercel
 # project (Production, Preview, Development; sensitive where Vercel allows it) and to apps/web/.env.local
 # (git-ignored, read by `next dev`), plus the root .env.local when there is one.
-# With no domain of our own yet, the sender is Resend's test address, which delivers only to the email of the Resend
-# account: pass --from 'PyLab <hello@your-domain>' once the domain is verified in the EU region.
+# Without --from the sender is Resend's test address, which delivers only to the email of the Resend account. In
+# production pass --from 'PyLab <noreply@pylab.ldglab.dev>', the domain verified in the EU region (deploy-runbook.md, step 4).
 # Options: --from ADDRESS, --local-only (skip Vercel), --vercel-only (skip the local files).
 set -euo pipefail
 

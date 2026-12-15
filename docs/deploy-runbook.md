@@ -53,12 +53,25 @@ aveva, e tutte le pagine da loggato davano errore.
 
 ## 4. Email: Resend nella regione UE
 
-Senza dominio proprio il mittente è `PyLab <onboarding@resend.dev>`, che consegna solo all'email dell'account
-Resend: basta per Luca, non per gli invitati.
+Il mittente di produzione è `PyLab <noreply@pylab.ldglab.dev>`, sul dominio verificato in Resend. Il mittente di prova
+`PyLab <onboarding@resend.dev>` (valore di partenza di `scripts/setup-resend.sh`) consegna solo all'email
+dell'account Resend: basta in locale, non per gli invitati.
 
-**[Luca]** Prima di invitare colleghi: su resend.com aggiungi il dominio (es. `mail.<dominio>`) nella regione **EU
-(eu-west-1)**, record DNS, chiave **sending access** limitata a quel dominio, poi
-`bash scripts/setup-resend.sh --from 'PyLab <ciao@mail.<dominio>>'`.
+**[Luca]** Fatto il 15 dicembre 2026:
+
+1. resend.com → Domains → Add domain → `pylab.ldglab.dev`, regione **Ireland (eu-west-1)**.
+2. Record DNS con **Auto configure** (il DNS di `ldglab.dev` sta su Vercel, quindi SPF, DKIM e MX di invio si
+   aggiungono da soli; in alternativa `vercel dns add ldglab.dev …` con i valori di *Manual setup*). Il dominio deve
+   passare a *Verified*, con SPF e DKIM verdi.
+3. API Keys → chiave **Sending access** limitata a `pylab.ldglab.dev`.
+4. `bash scripts/setup-resend.sh --from 'PyLab <noreply@pylab.ldglab.dev>'`: chiede la chiave senza mostrarla, la
+   verifica e la mette su Vercel (`RESEND_API_KEY`, `EMAIL_FROM`).
+5. Nuovo deploy (il job orario) e invito di prova a un indirizzo esterno da I2, dopo aver impostato gli URL del passo 7
+   (il link dell'invito usa `BETTER_AUTH_URL`): l'email arriva, il link apre A4 sul dominio nuovo e il codice di accesso
+   arriva.
+
+Altro dominio di invio: stessi passi con il nuovo dominio. Resend lascia sul piano gratuito un numero limitato di
+domini: se il limite è raggiunto, togli un dominio che non serve più o passa a un piano a pagamento.
 
 ## 5. Variabili
 
@@ -121,10 +134,27 @@ Controllo: `vercel env ls` deve elencare le variabili sopra (nomi, non valori).
 
 ## 7. Dominio e passkey [Luca]
 
-Finché non c'è un dominio proprio si usa `https://pylab-dev.vercel.app` (dominio di produzione del progetto, scelto da Luca il 14 dicembre 2026). `vercel domains add <dominio>`, record DNS, poi
-aggiorna `BETTER_AUTH_URL` e `NEXT_PUBLIC_APP_URL` e rideploya. Le passkey create su un dominio funzionano solo lì:
-si attivano (task "Add passkey enrolment and management") dopo aver fissato il dominio definitivo. Fino ad allora
-l'accesso è con il codice via email.
+Il dominio di produzione è `https://pylab.ldglab.dev` (scelto da Luca il 15 dicembre 2026, sottodominio di
+`ldglab.dev`, che ha il DNS su Vercel). `pylab-dev.vercel.app` resta sul progetto e rimanda lì con un redirect 308.
+
+**Attenzione al jolly.** Il sito risponde prima grazie al record `*` di `ldglab.dev`, ma appena Resend aggiunge record
+sotto `pylab` (DKIM, `send.pylab`, `rsend.pylab`) il jolly non vale più per quel nome e il sito sparisce. Serve il
+record esplicito che Vercel indica in *Domains*: `vercel dns add ldglab.dev pylab CNAME <valore mostrato da Vercel>`
+(oggi `518c0734ea8aa6ba.vercel-dns-017.com`). Dopo ogni modifica al DNS rilancia lo smoke test sul dominio.
+
+```bash
+vercel domains add pylab.ldglab.dev                          # progetto pylab, Production
+printf 'https://pylab.ldglab.dev' | vercel env add BETTER_AUTH_URL --environment production --force --yes
+printf 'https://pylab.ldglab.dev' | vercel env add NEXT_PUBLIC_APP_URL --environment production --force --yes
+```
+
+Poi il deploy (il job orario, passo 6) e lo smoke test sul dominio nuovo. Il redirect da `pylab-dev.vercel.app` si
+imposta **dopo** quel deploy, cioè quando l'app online usa già il dominio nuovo: prima, un redirect romperebbe
+l'accesso con le passkey e il codice.
+
+**Passkey.** Sono legate al dominio (`rpID` = `pylab.ldglab.dev`): quelle create su `pylab-dev.vercel.app` non valgono
+sul dominio nuovo. Dopo il deploy Luca registra una passkey dalla pagina Account ("Aggiungi una passkey") sul dominio nuovo; nel frattempo
+l'accesso è con il codice via email. Verifica dell'invito: un indirizzo non invitato riceve `403 INVITE_ONLY`.
 
 ## 8. Tornare indietro
 
