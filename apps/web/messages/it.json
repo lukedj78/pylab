@@ -7,13 +7,6 @@
     "back": "Torna alla home"
   },
   "Dev": {
-    "title": "Design system",
-    "intro": "Tutte le primitive che PyLab usa, in tutti gli stati, con il tema di PyLab. Solo in sviluppo.",
-    "colors": "Colori",
-    "colorsHint": "Una sola azione piena per schermata. Verde e rosso solo per gli esiti dei test.",
-    "type": "Tipografia",
-    "typeSample": "Impara Python un passo alla volta",
-    "codeSample": "for n in numeri: if n % 2 == 0:",
     "buttons": "Pulsanti",
     "run": "Esegui",
     "check": "Controlla",
