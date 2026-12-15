@@ -600,7 +600,7 @@
       "P2": "Functions, lists, dictionaries, strings and files.",
       "P3": "Comprehensions, exceptions, the standard library, classes and tests.",
       "P4": "Generators, decorators, typing, context managers and basic async.",
-      "P5": "Concurrency, packaging and performance."
+      "P5": "Concurrency, packaging, performance and metaprogramming."
     },
     "modulesLabel": "Modules of the path",
     "moduleDone": "{total}/{total} lessons · project done",
@@ -808,7 +808,21 @@
       "star_args": "*args or **kwargs",
       "annotation": "a type annotation",
       "async": "async def",
-      "await": "await"
+      "await": "await",
+      "thread": "a thread (threading.Thread)",
+      "lock": "a lock (threading.Lock)",
+      "queue": "a queue (Queue)",
+      "executor": "a ThreadPoolExecutor",
+      "semaphore": "a Semaphore",
+      "all_list": "__all__",
+      "cache_decorator": "@lru_cache or @cache",
+      "property": "@property",
+      "class_decorator": "a decorator on a class",
+      "attr_hook": "__getattr__ or __setattr__",
+      "descriptor": "a descriptor (__get__ or __set__)",
+      "dynamic_class": "type(name, bases, namespace)",
+      "init_subclass": "__init_subclass__",
+      "metaclass": "a metaclass (metaclass=...)"
     },
     "solutionShownNote": "You saw the solution: you can move on, the exercise will not count as solved.",
     "tests": "Tests",
@@ -925,7 +939,7 @@
       "P2": "The estimate says you can already use variables, conditions and loops: your path starts from functions, lists and dictionaries.",
       "P3": "The estimate says you already handle functions, lists and dictionaries: your path starts from comprehensions, exceptions and classes.",
       "P4": "The estimate says you already handle comprehensions, exceptions and classes: your path starts from generators, decorators and typing.",
-      "P5": "The estimate puts you at the top of the scale: concurrency, packaging and performance are your ground."
+      "P5": "The estimate puts you at the top of the scale: concurrency, packaging, performance and metaprogramming are your ground."
     },
     "scale": "The P scale",
     "bySkill": "By skill",

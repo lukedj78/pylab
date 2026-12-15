@@ -49,7 +49,7 @@ describe("ids", () => {
   });
 
   it("number items of each kind without gaps, so a missing id is a deliberate removal", () => {
-    for (const band of ["p1", "p2", "p3", "p4"]) {
+    for (const band of ["p1", "p2", "p3", "p4", "p5"]) {
       for (const prefix of Object.values(ITEM_KIND_PREFIX)) {
         const numbers = ITEMS.filter((item) => item.id.startsWith(`${prefix}-${band}-`))
           .map((item) => Number(item.id.split("-")[2]))

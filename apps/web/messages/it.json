@@ -600,7 +600,7 @@
       "P2": "Funzioni, liste, dizionari, stringhe e file.",
       "P3": "Comprehension, eccezioni, libreria standard, classi e test.",
       "P4": "Generatori, decoratori, typing, context manager e le basi di async.",
-      "P5": "Concorrenza, packaging e prestazioni."
+      "P5": "Concorrenza, packaging, prestazioni e metaprogrammazione."
     },
     "modulesLabel": "Moduli del percorso",
     "moduleDone": "{total}/{total} lezioni · progetto fatto",
@@ -808,7 +808,21 @@
       "star_args": "*args o **kwargs",
       "annotation": "un'annotazione di tipo",
       "async": "async def",
-      "await": "await"
+      "await": "await",
+      "thread": "un thread (threading.Thread)",
+      "lock": "un lock (threading.Lock)",
+      "queue": "una coda (Queue)",
+      "executor": "un ThreadPoolExecutor",
+      "semaphore": "un Semaphore",
+      "all_list": "__all__",
+      "cache_decorator": "@lru_cache o @cache",
+      "property": "@property",
+      "class_decorator": "un decoratore su una classe",
+      "attr_hook": "__getattr__ o __setattr__",
+      "descriptor": "un descrittore (__get__ o __set__)",
+      "dynamic_class": "type(nome, basi, namespace)",
+      "init_subclass": "__init_subclass__",
+      "metaclass": "una metaclasse (metaclass=...)"
     },
     "solutionShownNote": "Hai visto la soluzione: puoi andare avanti, l'esercizio non conterà come risolto.",
     "tests": "Test",
@@ -925,7 +939,7 @@
       "P2": "Secondo la stima sai già usare variabili, condizioni e cicli: il tuo percorso comincia da funzioni, liste e dizionari.",
       "P3": "Secondo la stima sai già usare funzioni, liste e dizionari: il tuo percorso comincia da comprehension, eccezioni e classi.",
       "P4": "Secondo la stima sai già usare comprehension, eccezioni e classi: il tuo percorso comincia da generatori, decoratori e typing.",
-      "P5": "La stima ti mette in cima alla scala: concorrenza, packaging e prestazioni sono il tuo terreno."
+      "P5": "La stima ti mette in cima alla scala: concorrenza, packaging, prestazioni e metaprogrammazione sono il tuo terreno."
     },
     "scale": "La scala P",
     "bySkill": "Per abilità",

@@ -134,7 +134,7 @@ describe("the top of the scale", () => {
     expect(await getExamCard(anna, { db })).toMatchObject({ kind: "locked", band: "P5" });
   });
 
-  it("passing the P4 exam earns P5 but leaves the path alone while the P5 path has no lessons", async () => {
+  it("passing the P4 exam earns P5 and moves the learner onto the P5 path", async () => {
     const db = await database();
     await profileRepository.upsert(db, anna.userId, { overallBand: "P4", earnedBand: "P4", currentPath: "P4_P5" });
     const { attempt } = await examRepository.start(db, anna.userId, {
@@ -145,7 +145,7 @@ describe("the top of the scale", () => {
     });
     await examRepository.finish(db, anna.userId, attempt.id, { promoted: true, passedNow: [], verdict: {} });
     await getExamStatus(anna, { db });
-    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5", currentPath: "P4_P5" });
+    expect(await profileRepository.get(db, anna.userId)).toMatchObject({ earnedBand: "P5", currentPath: "P5_TOP" });
     expect(analytics.events.filter((event) => event.event === "exam_passed")).toHaveLength(1);
   });
 });

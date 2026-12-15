@@ -206,7 +206,7 @@ describe("the placement test", () => {
     expect(await getPlacementOutcome(anna, { db })).toMatchObject({ attemptId, retakeOpen: true });
   }, 120_000);
 
-  it("points a strong result to P4→P5, which has lessons, and starts it", async () => {
+  it("points a strong result to the P5 path, which has lessons, and starts it", async () => {
     const db = await database();
     const { attemptId } = await startPlacement(anna, { db });
     for (;;) {
@@ -215,10 +215,10 @@ describe("the placement test", () => {
       if ((await answerPlacement(anna, rightAnswer(attemptId, view.item.id), options(db))).done) break;
     }
     const outcome = await getPlacementOutcome(anna, { db });
-    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P5_TOP", pathReady: false, startPath: "P4_P5" });
+    expect(outcome).toMatchObject({ overall: { band: "P5" }, path: "P5_TOP", pathReady: true, startPath: "P5_TOP" });
     expect((await getProfile(anna, { db }))?.overallBand).toBe("P5");
-    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P4_P5");
-    expect((await getProfile(anna, { db }))?.currentPath).toBe("P4_P5");
+    expect(await startPlacementPath(anna, attemptId, { db })).toBe("P5_TOP");
+    expect((await getProfile(anna, { db }))?.currentPath).toBe("P5_TOP");
   }, 120_000);
 
   it("a retake never lowers the level earned by exam, and keeps every estimate (US-6)", async () => {

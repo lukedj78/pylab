@@ -39,6 +39,15 @@ describe("paths from the curriculum", () => {
     expect(nearestPathWithContent("P4_P5")).toBe("P4_P5");
   });
 
+  it("P5 is the four P5 modules in order: the path that closes the scale starts at the first concurrency lesson", () => {
+    expect(pathModules("P5_TOP").map((m) => m.id)).toEqual(["p5-m1", "p5-m2", "p5-m3", "p5-m4"]);
+    expect(pathSteps("P5_TOP")[0]?.id).toBe("p5-m1-l1");
+    expect(pathSteps("P5_TOP").at(-1)?.id).toBe("p5-m4-project");
+    expect(pathOfStep("p5-m3-l2")).toBe("P5_TOP");
+    expect(pathHasContent("P5_TOP")).toBe(true);
+    expect(nearestPathWithContent("P5_TOP")).toBe("P5_TOP");
+  });
+
   it("P1→P2 is the P1 modules in order, each lessons then project", () => {
     const modules = pathModules("P1_P2");
     expect(modules.map((m) => m.id)).toEqual(MODULES.filter((m) => m.band === "P1").map((m) => m.id));

@@ -1,6 +1,6 @@
 # PyLab — curriculum
 
-Fonte dei dati: `packages/curriculum` (`@pylab/curriculum`). Questo file riassume la struttura e le bande P1, P3 e P4; i testi
+Fonte dei dati: `packages/curriculum` (`@pylab/curriculum`). Questo file riassume la struttura e le bande P1, P3, P4 e P5; i testi
 degli item non compaiono qui né in messaggi, commit o PR (regola dell'item bank, vedi in fondo).
 
 ## Struttura
@@ -228,9 +228,82 @@ Generatori, decoratori, typing, context manager, async di base. Gli id degli obi
 | p4-m5-l4 | Quando una coroutine fallisce | 10 | P4.ASY.3 | — |
 | p4-m5-project | Progetto: i download lenti | 15 | P4.ASY.1, P4.ASY.2, P4.ASY.3 | — |
 
+## Banda P5 · Esperto (76–90)
+
+Concorrenza, packaging, prestazioni e metaprogrammazione. Gli id degli obiettivi seguono le aree del test d'ingresso (CON, PKG, PRF, MET). «Concorrenza» vuol dire `threading` (`Thread`, `Lock`, `Queue`), `ThreadPoolExecutor` e `asyncio.Semaphore`: ogni item e ogni esempio del modulo 1 dichiara `runner: "server"` (vedi sopra) e gli esiti non dipendono dall'ordine di arrivo dei thread (si stampa dopo `join`, o in ordine fisso). «Packaging» vuol dire quello che si prova in un solo file, senza toccare il disco: `import` e `sys.modules`, `types.ModuleType`, `__all__`, `tomllib.loads` su un `pyproject.toml` scritto come testo, confronto di versioni e `importlib` per gli entry point. «Prestazioni» vuol dire contare il lavoro (non misurare il tempo), scegliere list, set e dict, `lru_cache` e fermarsi presto: gli item di questo modulo girano sul server, il codice lento di partenza supera i test visibili ma sfora i 5 secondi sul test nascosto grande, e nessun test dipende dal tempo misurato (`test/performance.test.ts` controlla che la soluzione di riferimento usi meno di 1 secondo di CPU e che il codice lento vada oltre il limite). «Metaprogrammazione» vuol dire decoratori di classe, `property`, `__getattr__`/`__setattr__`, descrittori, `type()` con `__init_subclass__` e metaclassi.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| P5.CON.1 | Far partire dei thread con threading.Thread, aspettarli con join, e spiegare che i thread condividono le variabili del programma, finiscono in un ordine qualsiasi, e aiutano quando il programma aspetta ma non quando calcola. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.CON.2 | Proteggere i dati condivisi tra thread con threading.Lock e with, tenendo tutto il passo di lettura e modifica dentro un solo blocco con il lock, così che nessun aggiornamento vada perso. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.CON.3 | Passare il lavoro da un thread a un altro con queue.Queue, usando put e get, e fermare un thread lavoratore con un valore sentinella messo dopo l'ultimo lavoro. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.CON.4 | Eseguire tanti piccoli lavori con un ThreadPoolExecutor usando submit e map, leggere ogni risultato con Future.result(), e sapere che un errore sollevato in un lavoro esce da result(). | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.CON.5 | Limitare quante coroutine lavorano nello stesso momento con asyncio.Semaphore e async with, e scegliere tra thread, asyncio e i limiti del GIL per il lavoro che aspetta e per quello che calcola. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PKG.1 | Spiegare cosa fa import (guarda in sys.modules, esegue il modulo una volta sola, e tiene l'oggetto modulo), e costruire un modulo in memoria con types.ModuleType e importarlo per nome con importlib. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PKG.2 | Decidere cosa un modulo mostra all'esterno con __all__ e con il trattino basso iniziale, e prevedere cosa porta from modulo import *. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PKG.3 | Leggere un pyproject.toml con tomllib.loads, prendere nome, versione e dipendenze dalla sua tabella [project], e gestire una chiave che può mancare. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PKG.4 | Confrontare le versioni come tuple di numeri e non come testo, e controllare una versione contro una dipendenza come >=1.2,<2.0, dove ogni condizione deve valere. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PKG.5 | Trasformare un entry point scritto come modulo:funzione nella funzione stessa con importlib.import_module e getattr, e segnalare un modulo o una funzione che manca. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PRF.1 | Stimare come cresce il lavoro di un programma con l'input contando i passi dei suoi cicli, e distinguere un ciclo da un ciclo dentro un ciclo (n passi da n × n passi). | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PRF.2 | Scegliere il contenitore adatto alla domanda: un set o un dict per «c'è dentro?», un deque per prendere dall'inizio, e una lista solo per l'ordine e la posizione. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PRF.3 | Fare una volta sola il lavoro ripetuto: portare un calcolo fuori da un ciclo, costruire un totale parziale invece di risommare una fetta ogni volta, e ordinare una volta così che bisect possa cercare. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PRF.4 | Ricordare i risultati di una funzione con functools.lru_cache o cache, in modo che un calcolo ricorsivo non ripeta lavoro, e sapere che gli argomenti devono essere hashable. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.PRF.5 | Fermarsi appena la risposta è nota, con any, all e next su una generator expression, e tenere solo ciò che serve con heapq.nsmallest e heapq.nlargest invece di ordinare tutto. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.1 | Scrivere un decoratore di classe, con o senza argomenti, che cambia o registra la classe e la restituisce. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.2 | Usare @property per calcolare un valore quando viene letto, e un setter per controllare un valore quando viene assegnato, tenendo il valore vero in un attributo con il trattino basso iniziale. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.3 | Intercettare gli attributi con __getattr__ (solo quando la ricerca fallisce) e __setattr__ (ogni assegnazione, salvata con super().__setattr__), e usare getattr, setattr e hasattr con nomi tenuti in stringhe. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.4 | Scrivere un descrittore con __get__, __set__ e __set_name__ che applica una regola a tanti attributi, tenendo il valore di ogni oggetto nel suo __dict__. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.5 | Costruire una classe a run time con type(nome, basi, namespace), e usare __init_subclass__ per registrare o controllare ogni sottoclasse quando viene definita. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+| P5.MET.6 | Scrivere una metaclasse semplice con __new__ o __init__ che controlla o cambia ogni classe costruita con essa, e dire quando un decoratore di classe o __init_subclass__ è la scelta migliore. | ≥ 70 % on closed items, 1 program solved, 1 fix solved |
+
+**p5-m1 · La concorrenza** (Concurrency): Eseguire lavori nello stesso momento con i thread, condividere i dati in sicurezza con lock e code, usare un gruppo di lavoratori, e limitare le coroutine.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p5-m1-l1 | Thread e join | 10 | P5.CON.1 | thread |
+| p5-m1-l2 | Dati condivisi e Lock | 10 | P5.CON.2 | lock |
+| p5-m1-l3 | Code tra thread | 10 | P5.CON.3 | queue |
+| p5-m1-l4 | Executor e future | 10 | P5.CON.4 | executor |
+| p5-m1-l5 | Limitare le coroutine | 10 | P5.CON.5 | semaphore |
+| p5-m1-project | Progetto: il conteggio parallelo | 15 | P5.CON.1, P5.CON.2, P5.CON.4 | — |
+
+**p5-m2 · Il packaging** (Packaging): Capire come import trova e carica il codice, decidere cosa mostra un modulo, leggere pyproject.toml, confrontare le versioni, e trasformare un entry point in una funzione.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p5-m2-l1 | Come funziona import | 10 | P5.PKG.1 | — |
+| p5-m2-l2 | Cosa mostra un modulo | 10 | P5.PKG.2 | all_list |
+| p5-m2-l3 | pyproject.toml con tomllib | 10 | P5.PKG.3 | — |
+| p5-m2-l4 | Versioni e dipendenze | 10 | P5.PKG.4 | — |
+| p5-m2-l5 | Entry point con importlib | 10 | P5.PKG.5 | — |
+| p5-m2-project | Progetto: il controllo del pacchetto | 15 | P5.PKG.3, P5.PKG.4 | — |
+
+**p5-m3 · Le prestazioni** (Performance): Contare il lavoro che fa un programma, scegliere il contenitore adatto alla domanda, fare una volta sola il lavoro ripetuto, ricordare i risultati, e fermarsi appena la risposta è nota.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p5-m3-l1 | Contare il lavoro | 10 | P5.PRF.1 | — |
+| p5-m3-l2 | Il contenitore giusto | 10 | P5.PRF.2 | — |
+| p5-m3-l3 | Fare il lavoro una volta | 10 | P5.PRF.3 | — |
+| p5-m3-l4 | Ricordare i risultati | 10 | P5.PRF.4 | cache_decorator |
+| p5-m3-l5 | Fermarsi presto | 10 | P5.PRF.5 | — |
+| p5-m3-project | Progetto: il rapporto lento | 15 | P5.PRF.2, P5.PRF.3, P5.PRF.5 | — |
+
+**p5-m4 · La metaprogrammazione** (Metaprogramming): Scrivere codice che cambia classi e attributi: decoratori di classe, property, hook sugli attributi, descrittori, classi costruite a run time, e metaclassi.
+
+| Lezione | Titolo | Minuti | Obiettivi | Introduce |
+|---|---|---|---|---|
+| p5-m4-l1 | Decoratori di classe | 10 | P5.MET.1 | class_decorator |
+| p5-m4-l2 | Le property | 10 | P5.MET.2 | property |
+| p5-m4-l3 | __getattr__ e __setattr__ | 10 | P5.MET.3 | attr_hook |
+| p5-m4-l4 | I descrittori | 10 | P5.MET.4 | descriptor |
+| p5-m4-l5 | type() e __init_subclass__ | 10 | P5.MET.5 | dynamic_class, init_subclass |
+| p5-m4-l6 | Le metaclassi | 10 | P5.MET.6 | metaclass |
+| p5-m4-project | Progetto: il registro delle figure | 15 | P5.MET.2, P5.MET.4, P5.MET.5 | — |
+
 ## Item bank
 
-- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`, `-p4-`), numerati senza buchi per tipo. Un item riscritto
+- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`, `-p4-`, `-p5-`), numerati senza buchi per tipo. Un item riscritto
   prende un id nuovo e il vecchio si toglie; un id non si riusa mai.
 - Ogni lotto inizia con `// Lot <n> (<yyyy-mm>)`.
 - Messaggi, commit e PR riportano solo numeri: `pnpm --filter @pylab/curriculum items:report`.

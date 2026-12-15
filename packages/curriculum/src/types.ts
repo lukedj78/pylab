@@ -74,7 +74,22 @@ export type Construct =
   | "star_args" // *args and **kwargs, in a def or in a call
   | "annotation" // def f(x: int) -> str, and name: type = value
   | "async" // async def (and async for, async with)
-  | "await";
+  | "await"
+  // Band P5
+  | "thread" // threading.Thread(...)
+  | "lock" // threading.Lock() or RLock()
+  | "queue" // queue.Queue(), LifoQueue, PriorityQueue, SimpleQueue (and asyncio.Queue)
+  | "executor" // ThreadPoolExecutor(...)
+  | "semaphore" // Semaphore(...) or BoundedSemaphore(...), threading or asyncio
+  | "all_list" // __all__ = [...], or module.__all__ = [...]
+  | "cache_decorator" // @lru_cache or @cache
+  | "property" // @property, and @name.setter
+  | "class_decorator" // a decorator above a class, other than @dataclass
+  | "attr_hook" // __getattr__, __setattr__, __getattribute__, __delattr__
+  | "descriptor" // a class with __get__, __set__, __delete__ or __set_name__
+  | "dynamic_class" // type(name, bases, namespace)
+  | "init_subclass" // __init_subclass__
+  | "metaclass"; // class Name(metaclass=Meta)
 
 /** A minimal piece of evidence an objective needs before it counts as mastered. */
 export type EvidenceCheck =

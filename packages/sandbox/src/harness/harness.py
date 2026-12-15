@@ -319,6 +319,43 @@ def _open_mode(call):
     return mode.value if isinstance(mode, ast.Constant) and isinstance(mode.value, str) else None
 
 
+_LIBRARIES = ("threading", "queue", "concurrent", "asyncio")
+# What `from threading import *` (and the others) brings in that a P5 construct names.
+_STAR_NAMES = ("Thread", "Lock", "RLock", "Semaphore", "BoundedSemaphore", "ThreadPoolExecutor", "Queue", "LifoQueue", "PriorityQueue", "SimpleQueue")
+
+
+def _library_callee(func, imported, modules):
+    """The name of a threading, queue, concurrent.futures or asyncio class a call names, else None: a class of the
+    program's own called Queue or Lock is not the library's."""
+    if isinstance(func, ast.Name):
+        return imported.get(func.id)
+    if isinstance(func, ast.Attribute):
+        root = func.value
+        while isinstance(root, ast.Attribute):
+            root = root.value
+        return func.attr if isinstance(root, ast.Name) and root.id in modules else None
+    return None
+
+
+def _library_names(tree):
+    """What the program imports from those libraries: `from queue import Queue` as {"Queue": "Queue"}, and the local
+    names that stand for a library (`import queue`, `from concurrent import futures`)."""
+    imported, modules = {}, set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in _LIBRARIES:
+                    modules.add((alias.asname or alias.name).split(".")[0])
+        elif isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] in _LIBRARIES:
+            for alias in node.names:
+                if alias.name == "*":
+                    imported.update({name: name for name in _STAR_NAMES})
+                    continue
+                imported[alias.asname or alias.name] = alias.name
+                modules.add(alias.asname or alias.name)
+    return imported, modules
+
+
 def _constructs(source):
     """The constructs `source` uses; None when it does not parse, an empty set when it is too deep to scan."""
     try:
@@ -329,7 +366,56 @@ def _constructs(source):
         # Nesting that ast gives up on can still compile and run: fail closed, every required construct is missing.
         return set()
     found = set()
+    imported, modules = _library_names(tree)
     for node in ast.walk(tree):
+        # Band P5
+        if isinstance(node, ast.Call):
+            callee = _library_callee(node.func, imported, modules)
+            if callee == "Thread":
+                found.add("thread")
+            elif callee in ("Lock", "RLock"):
+                found.add("lock")
+            elif callee in ("Semaphore", "BoundedSemaphore"):
+                found.add("semaphore")
+            elif callee == "ThreadPoolExecutor":
+                found.add("executor")
+            elif callee in ("Queue", "LifoQueue", "PriorityQueue", "SimpleQueue"):
+                found.add("queue")
+            elif isinstance(node.func, ast.Name) and node.func.id == "type" and len(node.args) == 3:
+                found.add("dynamic_class")
+        if isinstance(node, ast.Assign) and any(
+            (isinstance(target, ast.Name) and target.id == "__all__")
+            or (isinstance(target, ast.Attribute) and target.attr == "__all__")
+            for target in node.targets
+        ):
+            found.add("all_list")
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+            found.add("all_list")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for decorator in node.decorator_list:
+                target = decorator.func if isinstance(decorator, ast.Call) else decorator
+                name = target.id if isinstance(target, ast.Name) else target.attr if isinstance(target, ast.Attribute) else None
+                if isinstance(node, ast.ClassDef):
+                    if name != "dataclass":
+                        found.add("class_decorator")
+                elif name in ("lru_cache", "cache"):
+                    found.add("cache_decorator")
+                elif name == "property" or (isinstance(target, ast.Attribute) and name in ("setter", "getter", "deleter")):
+                    found.add("property")
+        if isinstance(node, ast.ClassDef):
+            if any(keyword.arg == "metaclass" for keyword in node.keywords):
+                found.add("metaclass")
+            # A subclass of Thread starts threads as well.
+            if any(_library_callee(base, imported, modules) == "Thread" for base in node.bases):
+                found.add("thread")
+            for member in node.body:
+                if isinstance(member, ast.FunctionDef):
+                    if member.name in ("__get__", "__set__", "__delete__", "__set_name__"):
+                        found.add("descriptor")
+                    elif member.name in ("__getattr__", "__setattr__", "__getattribute__", "__delattr__"):
+                        found.add("attr_hook")
+                    elif member.name == "__init_subclass__":
+                        found.add("init_subclass")
         # Band P4
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.decorator_list:
             found.add("decorator")

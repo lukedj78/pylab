@@ -1,50 +1,19 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import type { Module } from "@pylab/curriculum";
 import { type Db, examRepository, milestoneRepository, profileRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The P5 path and the exam that completes the scale. P5 has no lessons or exam written yet (#169, #170), so this file
- * stands them in: two synthetic P5 modules, and for the P5 exam the P2 forms graded by the P2 rules (no final project, so no rubric). What is under
- * test is what the P5 exam changes: no band above it, no next path, "completed" in place of "promoted".
+ * The P5 path and the exam that completes the scale. The P5 lessons are written (#169) and the P5 exam is not yet
+ * (#170), so this file stands the exam in: for the P5 exam, the P2 forms graded by the P2 rules (no final project, so no rubric). What is under test is
+ * what the P5 exam changes: no band above it, no next path, "completed" in place of "promoted".
  */
 vi.mock("@pylab/curriculum", async (importOriginal) => {
   const original = await importOriginal<typeof import("@pylab/curriculum")>();
-  const text = (value: string) => ({ en: value, it: value });
-  const lesson = (id: string, objective: string) => ({
-    id,
-    title: text(id),
-    minutes: 10,
-    objectives: [objective],
-    introduces: [],
-    discover: { text: text(id), example: { code: "print(1)", output: "1" } },
-    practice: [`${id}-a`, `${id}-b`, `${id}-c`],
-    check: [`${id}-d`],
-    remember: text(id),
-  });
-  const module = (id: string): Module =>
-    ({
-      id,
-      band: "P5",
-      title: text(id),
-      summary: text(id),
-      lessons: [lesson(`${id}-l1`, `${id}.a`)],
-      project: {
-        id: `${id}-project`,
-        title: text(id),
-        minutes: 20,
-        objectives: [`${id}.a`],
-        brief: text(id),
-        item: `${id}-item`,
-        remember: text(id),
-      },
-    }) as unknown as Module;
   return {
     ...original,
-    MODULES: [...original.MODULES, module("p5-m1")],
     examForm: (band: import("@pylab/contracts").Band, version: number) =>
       original.examForm(band === "P5" ? "P2" : band, version),
     hasExam: (band: import("@pylab/contracts").Band) => original.hasExam(band === "P5" ? "P2" : band),
@@ -137,7 +106,12 @@ describe("the exam that completes the scale", () => {
     const db = await database();
     await readyOnP5(db, "P5");
     expect(await getExamStatus(anna, { db })).toMatchObject({ kind: "ready", band: "P5", intro: { target: "P5" } });
-    expect(await getExamCard(anna, { db })).toMatchObject({ kind: "ready", band: "P5", retake: false });
+    expect(await getExamCard(anna, { db })).toMatchObject({
+      kind: "ready",
+      band: "P5",
+      retake: false,
+      objectives: { covered: 0 },
+    });
     // A promoted P4 attempt (what earned P5) is not a P5 attempt: the scale is still open.
     const { attempt } = await examRepository.start(db, anna.userId, {
       band: "P4",
