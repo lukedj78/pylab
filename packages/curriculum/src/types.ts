@@ -1,3 +1,4 @@
+import type { AiRecording } from "@pylab/contracts";
 import type { Band, ItemKind, Skill } from "./vocabulary.ts";
 
 /** Text shown to the learner, in both interface languages. Code is never translated. */
@@ -178,6 +179,13 @@ export interface PredictOutputItem extends ItemBase {
   readonly rationale: Localized;
 }
 
+/**
+ * The recorded responses of the simulated model (`pylab_ai`, #231) for an exercise of the "Python for AI" track:
+ * public, like the starter code, because the browser runs them; they must not reveal hidden tests or the solution
+ * (`aiRecordingLeaks`). See docs/ai-recordings.md.
+ */
+export type AiRecordings = readonly AiRecording[];
+
 export interface CompleteLineItem extends ItemBase {
   readonly kind: "complete_line";
   /** The program with one line written as `____`; the indentation before it is kept. */
@@ -185,6 +193,7 @@ export interface CompleteLineItem extends ItemBase {
   /** The reference line, without indentation. */
   readonly solution: string;
   readonly tests: readonly ItemTest[];
+  readonly ai?: AiRecordings;
 }
 
 export interface CodeExerciseItem extends ItemBase {
@@ -194,6 +203,7 @@ export interface CodeExerciseItem extends ItemBase {
   readonly tests: readonly ItemTest[];
   /** Constructs the solution must use (checked on the learner's code too), e.g. `for` in a loop exercise. */
   readonly requires?: readonly Construct[];
+  readonly ai?: AiRecordings;
 }
 
 export interface FixBugItem extends ItemBase {
@@ -203,6 +213,7 @@ export interface FixBugItem extends ItemBase {
   readonly solution: string;
   readonly tests: readonly ItemTest[];
   readonly mistake: string;
+  readonly ai?: AiRecordings;
 }
 
 export type Item = MultipleChoiceItem | PredictOutputItem | CompleteLineItem | CodeExerciseItem | FixBugItem;
@@ -216,6 +227,8 @@ export interface RunnableExample {
   readonly error?: string;
   /** `"server"`: "Run" sends the example to the server sandbox (see `Runner`). Default: the browser. */
   readonly runner?: Runner;
+  /** The simulated model's recorded responses, when the example calls `pylab_ai`. */
+  readonly ai?: AiRecordings;
 }
 
 /** A lesson of about ten minutes: Scopri → Prova → Verifica → Fatto. */

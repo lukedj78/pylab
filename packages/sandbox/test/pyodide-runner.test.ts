@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FromWorker, WorkerPort } from "../src/pyodide/protocol.ts";
 import { createPyodideRunner } from "../src/pyodide/runner.ts";
+import { aiSuite } from "./support/ai-suite.ts";
 import { nodePyodideWorker } from "./support/node-worker-port.ts";
 import { securitySuite } from "./support/security-suite.ts";
 
@@ -20,6 +21,7 @@ afterAll(() => runner.dispose());
 
 describe("Pyodide runner", () => {
   securitySuite("pyodide", () => runner, { server: false, timeoutMs: limits.timeoutMs });
+  aiSuite("pyodide", () => runner);
 
   it("blocks the JavaScript bridge", async () => {
     const result = await runner.run({ code: "import js" });

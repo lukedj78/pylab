@@ -1,6 +1,7 @@
 import { describe } from "vitest";
 import { localProcessClient } from "../src/server/local-client.ts";
 import { createServerRunner } from "../src/server/runner.ts";
+import { aiSuite } from "./support/ai-suite.ts";
 import { concurrencySuite } from "./support/concurrency-suite.ts";
 import { securitySuite } from "./support/security-suite.ts";
 
@@ -15,4 +16,5 @@ describe("server runner with a local python3", () => {
     memoryCap: process.platform === "linux",
   });
   concurrencySuite("local", () => runner, { timeoutMs: limits.timeoutMs });
+  aiSuite("local", () => runner);
 });

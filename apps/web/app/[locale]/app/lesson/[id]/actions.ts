@@ -1,5 +1,6 @@
 "use server";
 
+import type { AiRecording } from "@pylab/contracts";
 import type { PublicRunResult } from "@pylab/sandbox";
 import {
   advanceLesson,
@@ -62,8 +63,12 @@ export async function checkCodeAction(
   return guarded((learner) => checkPracticeCode(learner, { lessonId, itemId, code, browser }));
 }
 
-export async function runOnServerAction(code: string, stdin?: string): Promise<ActionResult<PublicRunResult>> {
-  return guarded((learner) => runOnServer(learner, { code, stdin }));
+export async function runOnServerAction(
+  code: string,
+  stdin?: string,
+  ai?: AiRecording[],
+): Promise<ActionResult<PublicRunResult>> {
+  return guarded((learner) => runOnServer(learner, { code, stdin, ai }));
 }
 
 export type TutorError = { type: string; message: string; line: number | null; traceback: string };

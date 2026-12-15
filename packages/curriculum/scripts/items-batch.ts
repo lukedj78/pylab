@@ -13,6 +13,9 @@ const isCodeItem = (item: Item): item is CodeItem => item.kind !== "multiple_cho
 const requiresOf = (item: CodeItem) =>
   item.kind === "code_exercise" && item.requires ? [...item.requires] : undefined;
 
+/** The simulated model's recorded responses, which the learner's run gets too. */
+const aiOf = (item: CodeItem) => (item.ai?.length ? [...item.ai] : undefined);
+
 /** The program that must pass the tests: the reference solution (in its template, for complete_line). */
 function referenceProgram(item: CodeItem): string {
   return item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
@@ -34,6 +37,7 @@ const practice = ITEMS.filter(isCodeItem).map((item) => ({
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
   requires: requiresOf(item),
+  ai: aiOf(item),
 }));
 
 // The placement bank: graded on the server sandbox only, so it is checked there, hidden tests included.
@@ -44,6 +48,7 @@ const placement = PLACEMENT_ITEMS.filter(isCodeItem).map((item) => ({
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
   requires: requiresOf(item),
+  ai: aiOf(item),
 }));
 
 // The exam bank: also server-only (hidden tests), grouped by the version of the exam each item belongs to.
@@ -61,6 +66,7 @@ const exam = EXAM_ITEMS.filter(isCodeItem).map((item) => ({
   code: referenceProgram(item),
   cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
   requires: requiresOf(item),
+  ai: aiOf(item),
 }));
 
 process.stdout.write(JSON.stringify([...practice, ...placement, ...exam]));

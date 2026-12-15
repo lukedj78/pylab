@@ -1,3 +1,4 @@
+import type { AiRecording } from "@pylab/contracts";
 import { z } from "zod";
 import {
   DEFAULT_LIMITS,
@@ -23,6 +24,8 @@ export interface HarnessConfig {
   /** Constructs the code must use, checked with `ast` before it runs. */
   requires: string[];
   stdin: string;
+  /** The recorded responses of the simulated model (`pylab_ai`). */
+  ai: AiRecording[];
   timeoutMs: number;
   memoryMb: number;
   maxOutputBytes: number;
@@ -97,6 +100,7 @@ export function buildHarnessConfig(
     cases: request.cases ? request.cases.map((c) => c.stdin ?? "") : null,
     requires: request.requires ?? [],
     stdin: request.stdin ?? "",
+    ai: request.ai ?? [],
     timeoutMs: limits.timeoutMs,
     memoryMb: limits.memoryMb,
     maxOutputBytes: limits.maxOutputBytes,

@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { COMMON_ERRORS, explainCommonError, verdictOf } from "../src/index.ts";
+import { AI_ERRORS, COMMON_ERRORS, explainCommonError, verdictOf } from "../src/index.ts";
 
 describe("the static map of common errors", () => {
   it("has eleven entries, each with both languages", () => {
     expect(COMMON_ERRORS).toHaveLength(11);
     for (const entry of COMMON_ERRORS) {
+      expect(entry.explanation.en.length).toBeGreaterThan(20);
+      expect(entry.explanation.it.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("explains the simulated model's errors in both languages (#231)", () => {
+    expect(AI_ERRORS.map((entry) => entry.type)).toEqual(["NoRecordedResponse", "SchemaMismatchError"]);
+    for (const entry of AI_ERRORS) {
       expect(entry.explanation.en.length).toBeGreaterThan(20);
       expect(entry.explanation.it.length).toBeGreaterThan(20);
     }
@@ -23,6 +31,8 @@ describe("the static map of common errors", () => {
     [{ type: "ZeroDivisionError", message: "division by zero" }, "zero_division"],
     [{ type: "IndexError", message: "list index out of range" }, "index_out_of_range"],
     [{ type: "EOFError", message: "EOF when reading a line" }, "input_without_data"],
+    [{ type: "NoRecordedResponse", message: "the simulated model has no recorded answer" }, "ai_no_recorded_response"],
+    [{ type: "SchemaMismatchError", message: "answer['label'] is 'ok'" }, "ai_schema_mismatch"],
   ])("explains %o without a model", (error, code) => {
     expect(explainCommonError(error)?.code).toBe(code);
   });

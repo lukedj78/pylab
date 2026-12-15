@@ -1,3 +1,4 @@
+import { type AiRecording, aiRecordingsSchema } from "@pylab/contracts";
 import { z } from "zod";
 import type {
   CodeExerciseItem,
@@ -92,6 +93,8 @@ export const publicCompleteLineSchema = z.strictObject({
   kind: z.literal("complete_line"),
   template: text,
   tests: z.array(visibleTest),
+  /** The simulated model's recorded responses: public, the browser runs them (#231). */
+  ai: aiRecordingsSchema.optional(),
 });
 
 export const publicCodeExerciseSchema = z.strictObject({
@@ -100,6 +103,7 @@ export const publicCodeExerciseSchema = z.strictObject({
   starter: z.string(),
   tests: z.array(visibleTest),
   requires: z.array(construct).optional(),
+  ai: aiRecordingsSchema.optional(),
 });
 
 export const publicFixBugSchema = z.strictObject({
@@ -108,6 +112,7 @@ export const publicFixBugSchema = z.strictObject({
   code: text,
   tests: z.array(visibleTest),
   mistake: text,
+  ai: aiRecordingsSchema.optional(),
 });
 
 /** The part of an item a learner may see, for every kind. */
@@ -171,6 +176,7 @@ export const lessonSchema = z.strictObject({
       stdout: z.string(),
       error: z.string().optional(),
       runner: runner.optional(),
+      ai: aiRecordingsSchema.optional(),
     }),
   }),
   practice: z.array(itemIdSchema).min(1),
@@ -285,7 +291,8 @@ export function assembleItem(shown: PublicItem, key: unknown): Item {
 // field added to one side and not the other breaks the typecheck here.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Assert<T extends true> = T;
-type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;
+// Recorded responses are the contract's own (mutable) type: their JSON values are recursive, so they are not unwrapped.
+type Mutable<T> = T extends AiRecording ? T : T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;
 type Shown<T> = Mutable<Omit<T, "answer" | "rationale" | "solution" | "tests">>;
 export type SchemaDriftChecks = [
   Assert<Same<z.infer<typeof localized>, Mutable<Localized>>>,

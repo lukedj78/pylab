@@ -1,4 +1,4 @@
-import type { LearningPath } from "@pylab/contracts";
+import type { AiRecording, LearningPath } from "@pylab/contracts";
 import { getItem, type Item, type Localized, type RunnableExample, visibleTests } from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
@@ -187,6 +187,11 @@ export type ClientItem =
       readonly requires: readonly string[];
       /** Async or threaded code (#163): "Run" and "Check" go to the server sandbox, never to Pyodide. */
       readonly serverOnly: boolean;
+      /**
+       * The simulated model's recorded responses (#231), for exercises that call `pylab_ai`: public, the browser runs
+       * them; `aiRecordingLeaks` checks they reveal no hidden test and no solution.
+       */
+      readonly ai: readonly AiRecording[];
     };
 
 export function clientItem(item: Item): ClientItem {
@@ -223,6 +228,7 @@ export function clientItem(item: Item): ClientItem {
         hiddenTests: item.tests.length - tests.length,
         requires: item.kind === "code_exercise" ? (item.requires ?? []) : [],
         serverOnly: item.runner === "server",
+        ai: item.ai ?? [],
       };
     }
   }
@@ -595,7 +601,7 @@ export function statusError(status: RunResult["status"]): string {
  */
 export async function runOnServer(
   learner: Learner,
-  input: { code: string; stdin?: string },
+  input: { code: string; stdin?: string; ai?: readonly AiRecording[] },
   options: CheckOptions = {},
 ): Promise<PublicRunResult> {
   const db = options.db ?? getDb();
@@ -603,7 +609,10 @@ export async function runOnServer(
   const quota = await consumeDailyQuota(learner, "server_run", { ...options, db });
   if (!quota.allowed) throw new DailyLimitError("server_run", quota.limit);
   const runner = options.runner ?? serverRunner();
-  return toPublicResult(await runner.run({ code: input.code, stdin: input.stdin }));
+  // The recordings come from the page (public content, as the browser has them): the sandbox validates their shape,
+  // and a run on the server is never graded.
+  const ai = input.ai?.length ? [...input.ai] : undefined;
+  return toPublicResult(await runner.run({ code: input.code, stdin: input.stdin, ai }));
 }
 
 /** The learner's profile (band, path), or null before the first choice. */

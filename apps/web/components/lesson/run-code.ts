@@ -1,5 +1,6 @@
 "use client";
 
+import type { AiRecording } from "@pylab/contracts";
 import type { PythonError, RunResult } from "@pylab/sandbox";
 import { runOnServerAction } from "@/app/[locale]/app/lesson/[id]/actions";
 import type { OutputLine } from "@/components/ui/output-console";
@@ -34,14 +35,17 @@ export async function runCode(
   context: LessonContext,
   code: string,
   stdin?: string,
+  /** The simulated model's recorded responses, for code that calls `pylab_ai` (#231). */
+  ai?: readonly AiRecording[],
 ): Promise<RunView | "session" | "limit" | "failed"> {
+  const recordings = ai?.length ? [...ai] : undefined;
   if (context.serverMode) {
-    const result = await runOnServerAction(code, stdin);
+    const result = await runOnServerAction(code, stdin, recordings);
     if (!result.ok) return result.error === "session" ? "session" : result.error === "limit" ? "limit" : "failed";
     return viewOf(result.value);
   }
   try {
-    return viewOf(await context.python.run({ code, stdin }));
+    return viewOf(await context.python.run({ code, stdin, ai: recordings }));
   } catch {
     return "failed";
   }

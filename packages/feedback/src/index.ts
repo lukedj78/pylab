@@ -123,9 +123,32 @@ export const COMMON_ERRORS: readonly CommonError[] = [
   },
 ];
 
+/**
+ * The errors of `pylab_ai`, the simulated model of the "Python for AI" exercises (#231): explained like the common
+ * errors, without a model.
+ */
+export const AI_ERRORS: readonly CommonError[] = [
+  {
+    code: "ai_no_recorded_response",
+    type: "NoRecordedResponse",
+    explanation: {
+      en: "The exercise's model has no answer for this request: it only answers what the exercise asks. Read the task again and check your prompt (and the tools you pass).",
+      it: "Il modello dell'esercizio non ha una risposta per questa richiesta: risponde solo a quello che chiede l'esercizio. Rileggi la consegna e controlla il prompt (e gli strumenti che passi).",
+    },
+  },
+  {
+    code: "ai_schema_mismatch",
+    type: "SchemaMismatchError",
+    explanation: {
+      en: "The model's answer does not follow your schema: compare the fields, types and allowed values you ask for with what the task describes.",
+      it: "La risposta del modello non segue il tuo schema: confronta campi, tipi e valori ammessi che chiedi con quello che descrive la consegna.",
+    },
+  },
+];
+
 /** The static explanation of an error, or null when it is not one of the common ones (the tutor explains it). */
 export function explainCommonError(error: PythonErrorInfo): { code: string; explanation: Localized } | null {
-  for (const entry of COMMON_ERRORS) {
+  for (const entry of [...COMMON_ERRORS, ...AI_ERRORS]) {
     if (entry.type !== error.type) continue;
     const found = entry.match ? entry.match.exec(error.message) : null;
     if (entry.match && !found) continue;

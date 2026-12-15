@@ -45,7 +45,7 @@ export function ConceptPage({
   const run = async () => {
     if (!ready || running) return;
     setRunning(true);
-    const result = await runCode(context, code, example?.stdin);
+    const result = await runCode(context, code, example?.stdin, example?.ai);
     setRunning(false);
     if (result === "session") return context.onSessionLost();
     if (typeof result === "string") {

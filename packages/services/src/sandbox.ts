@@ -38,7 +38,8 @@ type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
 /**
  * How the sandbox grades a code item: every test (hidden ones included) as an output case, whose expected output never
- * enters Python, and the constructs the code must use (`requires`, e.g. `open` in a file exercise). Same request in
+ * enters Python, the constructs the code must use (`requires`, e.g. `open` in a file exercise) and the simulated
+ * model's recorded responses for an AI exercise (`ai`, #231). Same request in
  * practice, placement, exams and the author console.
  */
 export function gradingRequest(item: CodeItem, code: string): RunRequest {
@@ -46,5 +47,6 @@ export function gradingRequest(item: CodeItem, code: string): RunRequest {
     code,
     cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
     ...(item.kind === "code_exercise" && item.requires?.length ? { requires: [...item.requires] } : {}),
+    ...(item.ai?.length ? { ai: [...item.ai] } : {}),
   };
 }

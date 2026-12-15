@@ -96,7 +96,7 @@ export function CodeItem({
     if (blankLeft) return setProblem(t("fillBlank"));
     setBusy("run");
     setProblem(null);
-    const result = await runCode(context, code, firstInput);
+    const result = await runCode(context, code, firstInput, item.ai);
     setBusy(null);
     if (result === "session") return context.onSessionLost();
     if (typeof result === "string") return setProblem(t(result === "limit" ? "limitReached" : "runFailed"));
@@ -118,6 +118,7 @@ export function CodeItem({
           code,
           cases: item.tests.map((test) => ({ name: test.name, stdin: test.stdin, stdout: test.stdout })),
           requires: [...item.requires],
+          ai: item.ai.length ? [...item.ai] : undefined,
         });
         for (const test of result.tests) received[test.name] = test.stdout ?? "";
         error = result.error;
@@ -127,6 +128,7 @@ export function CodeItem({
           const again = await context.python.run({
             code,
             stdin: item.tests.find((test) => test.name === failing.name)?.stdin,
+            ai: item.ai.length ? [...item.ai] : undefined,
           });
           error = again.error;
         }

@@ -1,5 +1,5 @@
 import { buildHarnessConfig, emptyResult, newNonce, normalizeRequest, parseHarnessOutput } from "../core.ts";
-import { HARNESS_SOURCE } from "../harness/source.ts";
+import { HARNESS_SOURCE, PYLAB_AI_SOURCE } from "../harness/source.ts";
 import {
   DEFAULT_LIMITS,
   type RunOptions,
@@ -62,6 +62,7 @@ export function createServerRunner(options: ServerRunnerOptions): SandboxRunner 
       try {
         await sandbox.writeFiles([
           { path: "harness.py", content: HARNESS_SOURCE },
+          { path: "pylab_ai.py", content: PYLAB_AI_SOURCE },
           { path: "request.json", content: JSON.stringify(config) },
         ]);
         const runStarted = performance.now();

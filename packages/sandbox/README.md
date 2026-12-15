@@ -83,6 +83,14 @@ def test_rejects_none():
 
 A run is `allPassed` only when the code ran, the tests loaded, there is at least one test and every test passed.
 
+## The simulated model (`pylab_ai`)
+
+Both adapters ship `src/harness/pylab_ai.py` next to the harness, and the harness installs a fresh copy as `pylab_ai` before every run (and every output case). It answers only from the request's `ai` recordings (an AI exercise's recorded responses, contract in `@pylab/contracts`), with the standard library only and no network: the same request gets the same response on both runners, and a request with no recording raises `NoRecordedResponse`. How to record answers for an exercise: [docs/ai-recordings.md](../../docs/ai-recordings.md).
+
+```ts
+await runner.run({ code, cases, ai: item.ai });
+```
+
 ## Limits and what the harness blocks
 
 | Limit | Server | Browser |

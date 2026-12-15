@@ -286,7 +286,9 @@ function CodeQuestion({
     setRunning(true);
     setRunFailed(false);
     try {
-      setOutput(viewOf(await python.run({ code, stdin: example?.stdin })));
+      setOutput(
+        viewOf(await python.run({ code, stdin: example?.stdin, ai: item.ai.length ? [...item.ai] : undefined })),
+      );
     } catch {
       setRunFailed(true);
     }

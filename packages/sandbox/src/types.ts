@@ -1,3 +1,4 @@
+import { aiRecordingsSchema } from "@pylab/contracts";
 import { z } from "zod";
 
 /**
@@ -61,6 +62,11 @@ export const runRequestSchema = z.object({
     .optional(),
   /** Text served to `input()`. `input("prompt")` never writes its prompt, so prompts do not change graded output. */
   stdin: z.string().max(100_000).optional(),
+  /**
+   * The recorded responses `pylab_ai` answers from (an AI exercise's `ai`, #231). The simulated model never makes an
+   * answer up: a request none of them matches raises `NoRecordedResponse`. Without it, every call raises.
+   */
+  ai: aiRecordingsSchema.optional(),
   limits: sandboxLimitsSchema.partial().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;

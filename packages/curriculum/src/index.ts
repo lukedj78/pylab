@@ -20,6 +20,8 @@ import { P5_MODULES } from "./p5/modules/index.ts";
 import { P5_OBJECTIVES } from "./p5/objectives.ts";
 import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "./types.ts";
 
+export { AI_FIXTURE_ITEM } from "./ai-fixture.ts";
+export { aiRecordingLeaks } from "./ai-recordings.ts";
 export {
   buildContent,
   ContentError,

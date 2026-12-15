@@ -1,4 +1,4 @@
-import { HARNESS_SOURCE } from "../harness/source.ts";
+import { HARNESS_SOURCE, PYLAB_AI_SOURCE } from "../harness/source.ts";
 import type { FromWorker, ToWorker } from "./protocol.ts";
 
 /** The slice of the Pyodide API the worker uses. */
@@ -26,6 +26,7 @@ export function createWorkerHandler(load: (indexURL?: string) => Promise<Pyodide
         pyodide.setStderr({ batched: () => {} });
         pyodide.FS.mkdirTree(HARNESS_DIR);
         pyodide.FS.writeFile(`${HARNESS_DIR}/pylab_harness.py`, HARNESS_SOURCE);
+        pyodide.FS.writeFile(`${HARNESS_DIR}/pylab_ai.py`, PYLAB_AI_SOURCE);
         const sys = pyodide.pyimport("sys") as unknown as { path: { insert(i: number, p: string): void } };
         sys.path.insert(0, HARNESS_DIR);
         const harness = pyodide.pyimport("pylab_harness");

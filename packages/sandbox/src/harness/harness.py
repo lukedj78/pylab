@@ -16,6 +16,10 @@ browser it is the Web Worker. On top of that the harness:
 * reads the request (including hidden tests) and deletes the file before the
   learner's code runs, so the code cannot read the tests from disk.
 
+Before the learner's code runs it also installs ``pylab_ai`` (pylab_ai.py, next
+to this file), the simulated model client of the "Python for AI" track, with
+the request's recorded responses.
+
 Known limit: tests run in the same interpreter as the learner's code, so a
 determined learner can tamper with the interpreter (for example by walking
 frames). Forged results still need the per-run nonce. See README.md.
@@ -37,6 +41,8 @@ import traceback
 
 STUDENT_FILE = "main.py"
 TESTS_FILE = "<tests>"
+# The model client of the "Python for AI" track, shipped next to this file (see pylab_ai.py).
+AI_MODULE = "pylab_ai"
 PROTOCOL_VERSION = 1
 MAX_MESSAGE = 2000
 MAX_REPR = 200
@@ -256,10 +262,34 @@ def _quiet_input(prompt=""):
     return line[:-1] if line.endswith("\n") else line
 
 
-def _run_cases(code, stdins, limit, runs):
+def _ai_installer(recordings_json):
+    """A function that installs a fresh ``pylab_ai`` module with the request's recorded responses.
+
+    The module is loaded from the file next to the harness before the learner's code runs, once per run (and per
+    output case), so nothing a program does to it, or to its recordings, carries over to the next run.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), AI_MODULE + ".py")
+    try:
+        with open(path, encoding="utf-8") as f:
+            compiled = compile(f.read(), path, "exec")
+    except OSError:
+        return lambda: None
+
+    def install():
+        module = type(sys)(AI_MODULE)
+        module.__file__ = path
+        exec(compiled, module.__dict__)
+        module._use_recordings(json.loads(recordings_json))
+        sys.modules[AI_MODULE] = module
+
+    return install
+
+
+def _run_cases(code, stdins, limit, runs, install_ai):
     """Runs the program once per stdin, each time from a fresh namespace. Expected outputs never reach Python."""
     compiled = compile(code, STUDENT_FILE, "exec")
     for stdin in stdins:
+        install_ai()
         out = _CappedStream(limit)
         err = _CappedStream(limit)
         sys.stdout, sys.stderr = out, err
@@ -614,6 +644,7 @@ def run_request(config_json):
     limit = int(cfg.get("maxOutputBytes", 64 * 1024))
     enforce = bool(cfg.get("enforceLimits", True))
     encode = _encode
+    install_ai = _ai_installer(json.dumps(cfg.get("ai") or []))
 
     linecache.cache[STUDENT_FILE] = (len(code), None, code.splitlines(True), STUDENT_FILE)
     stdout = _CappedStream(limit)
@@ -643,8 +674,9 @@ def run_request(config_json):
         if cases is not None:
             # A syntax error is reported once, as the program's error. Runs finished before a timeout are kept.
             case_runs = []
-            _run_cases(code, cases, limit, case_runs)
+            _run_cases(code, cases, limit, case_runs, install_ai)
         else:
+            install_ai()
             try:
                 exec(compile(code, STUDENT_FILE, "exec"), namespace)
             except SystemExit:
@@ -697,6 +729,7 @@ def run_request(config_json):
         builtins.input = real_input
         sys.stdout, sys.stderr, sys.stdin = real
         sys.modules.pop("solution", None)
+        sys.modules.pop(AI_MODULE, None)
 
     payload = {
         "v": PROTOCOL_VERSION,

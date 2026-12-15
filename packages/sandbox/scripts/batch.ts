@@ -1,3 +1,4 @@
+import { aiRecordingsSchema } from "@pylab/contracts";
 import { z } from "zod";
 import type { RunResult, SandboxRunner } from "../src/types.ts";
 
@@ -19,6 +20,8 @@ export const batchSchema = z
         .max(50),
       /** Constructs the program must use (the item's `requires`), enforced as for a learner. */
       requires: z.array(z.string()).optional(),
+      /** The simulated model's recorded responses (an AI exercise's `ai`), as the learner's run gets them. */
+      ai: aiRecordingsSchema.optional(),
       /**
        * Graded on the server sandbox only (the placement and exam banks): not run in Pyodide, which has no threads and
        * runs its own event loop. Practice items run on both.
@@ -94,7 +97,12 @@ export async function runBatch(
     const entries = runner.kind === "pyodide" ? batch.filter((entry) => !entry.serverOnly) : batch;
     await pool(entries, options.concurrency ?? 4, async (entry) => {
       try {
-        const result = await runner.run({ code: entry.code, cases: entry.cases, requires: entry.requires });
+        const result = await runner.run({
+          code: entry.code,
+          cases: entry.cases,
+          requires: entry.requires,
+          ai: entry.ai,
+        });
         const failure = failureOf(entry, runner.kind, result);
         if (failure) failures.push(failure);
       } catch (error) {
