@@ -238,7 +238,9 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
         expect(result.allPassed).toBe(false);
       });
 
-      it("fails closed on code too deeply nested to scan", async () => {
+      // Server only: in Pyodide the parser overflows the WebAssembly stack first, the worker dies with a fatal error and
+      // the run is "crashed", never a pass; reproducing that here only reboots Pyodide for the tests that follow.
+      it.runIf(options.server)("fails closed on code too deeply nested to scan", async () => {
         // About 10 000 terms: ast.parse gives up a little before compile does, so the program can still run.
         const pad = `pad = ${Array.from({ length: 9_996 }, () => "1").join("+")}`;
         const result = await getRunner().run({ code: `${pad}\nprint('Day 1')\nprint(input())`, cases, requires });
