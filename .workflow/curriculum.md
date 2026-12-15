@@ -302,9 +302,104 @@ Concorrenza, packaging, prestazioni e metaprogrammazione. Gli id degli obiettivi
 | p5-m4-l6 | Le metaclassi | 10 | P5.MET.6 | metaclass |
 | p5-m4-project | Progetto: il registro delle figure | 15 | P5.MET.2, P5.MET.4, P5.MET.5 | — |
 
+## Binario «Python per l'AI» (ramo da P3)
+
+Un secondo binario che si stacca da P3 (PRD Decisions 8, #12): si apre dopo l'esame P3 e non dipende da P4 o P5. Moduli `a1`–`a5` (entry `module` con `track: "ai"` e banda P3), lezioni `a<n>-l<k>` e `a<n>-project`, item `<tipo>-a<n>-<nn>`, obiettivi `A<n>.<AREA>.<k>` con le aree DAT, LLM, TLS, AGT, TRN. Lezioni da 10 minuti come in Python; negli esercizi solo libreria standard (`csv`, `json`, `statistics`, `collections`, `math`, `random`) e, da A2, il modello simulato `pylab_ai` (docs/ai-recordings.md). A5 è facoltativo: l'esame AI richiede A1–A4. Un modulo senza lezioni pubblicate è «in preparazione». Il piano dei moduli (lezioni previste e obiettivi coperti) sta nel contenuto, fuori dal repository; qui la sintesi.
+
+**a1 · Lavorare con i dati** (Working with data): Leggere un file, pulirlo, farci domande.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| A1.DAT.1 | Leggere un file CSV in una lista di dizionari con csv.DictReader, e contarne e sceglierne le righe. | ≥ 70 % on closed items, 1 program solved |
+| A1.DAT.2 | Leggere e scrivere JSON con json.loads e json.dumps, e raggiungere un valore dentro liste e dizionari annidati. | ≥ 70 % on closed items, 1 program solved |
+| A1.DAT.3 | Pulire i dati: saltare o riempire i valori mancanti, trasformare il testo in numeri e togliere le righe doppie. | ≥ 70 % on closed items, 1 program solved |
+| A1.DAT.4 | Fare domande ai dati: filtrare le righe, raggrupparle e contarle con un dizionario o Counter, e calcolare medie con statistics. | ≥ 70 % on closed items, 1 program solved |
+| A1.DAT.5 | Presentare un risultato: ordinarlo, tenere le prime voci e stamparlo come tabella allineata o come JSON. | ≥ 70 % on closed items, 1 program solved |
+
+| Lezione prevista | Titolo | Obiettivi |
+|---|---|---|
+| a1-l1 | Leggere un file CSV | A1.DAT.1 |
+| a1-l2 | JSON in entrata e in uscita | A1.DAT.2 |
+| a1-l3 | Pulire i dati | A1.DAT.3 |
+| a1-l4 | Filtrare, raggruppare, contare | A1.DAT.4 |
+| a1-l5 | Medie e un risultato chiaro | A1.DAT.4, A1.DAT.5 |
+| a1-project | Progetto: Il rapporto delle vendite | A1.DAT.1, A1.DAT.3, A1.DAT.4, A1.DAT.5 |
+
+**a2 · Parlare con un modello** (Talking to a model): Mandare una richiesta dal codice e capire quanto costa.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| A2.LLM.1 | Mandare una richiesta a un modello dal codice con pylab_ai.complete e stampare il testo della risposta. | ≥ 70 % on closed items, 1 program solved |
+| A2.LLM.2 | Costruire un prompt a partire dai dati con un compito chiaro, il contesto e un esempio, in una lista di messaggi. | ≥ 70 % on closed items, 1 program solved |
+| A2.LLM.3 | Chiedere una risposta strutturata con uno schema e usarne i campi come un dizionario. | ≥ 70 % on closed items, 1 program solved |
+| A2.LLM.4 | Calcolare quanto costa una chiamata dai suoi token, e fermarsi prima di superare un budget. | ≥ 70 % on closed items, 1 program solved |
+| A2.LLM.5 | Gestire una risposta che fallisce o non segue lo schema: riprovare un numero fisso di volte, poi segnalare l'errore. | ≥ 70 % on closed items, 1 program solved |
+
+| Lezione prevista | Titolo | Obiettivi |
+|---|---|---|
+| a2-l1 | La prima richiesta | A2.LLM.1 |
+| a2-l2 | Un buon prompt | A2.LLM.2 |
+| a2-l3 | Risposte strutturate | A2.LLM.3 |
+| a2-l4 | Quanto costa una chiamata | A2.LLM.4 |
+| a2-l5 | Quando la risposta va storta | A2.LLM.5 |
+| a2-project | Progetto: Smistare le recensioni | A2.LLM.2, A2.LLM.3, A2.LLM.4, A2.LLM.5 |
+
+**a3 · Strumenti e documenti** (Tools and documents): Fargli usare le tue funzioni e rispondere dai tuoi file.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| A3.TLS.1 | Dare al modello una tua funzione come strumento, eseguire la chiamata che chiede e rimandargli il risultato. | ≥ 70 % on closed items, 1 program solved |
+| A3.TLS.2 | Portare avanti una conversazione su più turni, con i turni del modello e i risultati degli strumenti in ordine. | ≥ 70 % on closed items, 1 program solved |
+| A3.TLS.3 | Dividere dei documenti in brani e scegliere quelli più vicini a una domanda contando le parole in comune. | ≥ 70 % on closed items, 1 program solved |
+| A3.TLS.4 | Rispondere a una domanda dai propri file: mettere i brani scelti nel prompt e citare da dove viene la risposta. | ≥ 70 % on closed items, 1 program solved |
+
+| Lezione prevista | Titolo | Obiettivi |
+|---|---|---|
+| a3-l1 | Una funzione come strumento | A3.TLS.1 |
+| a3-l2 | Una conversazione con strumenti | A3.TLS.2 |
+| a3-l3 | Trovare i brani giusti | A3.TLS.3 |
+| a3-l4 | Rispondere dai tuoi file | A3.TLS.4 |
+| a3-project | Progetto: Lo sportello di un manuale | A3.TLS.1, A3.TLS.3, A3.TLS.4 |
+
+**a4 · Un piccolo agente** (A small agent): Ragiona a passi, più il modo di verificarlo.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| A4.AGT.1 | Scrivere il ciclo di un agente che chiede al modello il passo successivo, lo esegue e si ferma a una risposta o dopo un numero massimo di passi. | ≥ 70 % on closed items, 1 program solved |
+| A4.AGT.2 | Limitare cosa può fare un agente: un elenco di strumenti permessi, un budget di passi e un controllo prima di ogni azione. | ≥ 70 % on closed items, 1 program solved |
+| A4.AGT.3 | Verificare un agente con dei test: un insieme di casi con l'esito atteso e la quota di casi giusti. | ≥ 70 % on closed items, 1 program solved |
+| A4.AGT.4 | Tenere un registro di ogni passo di un agente e usarlo per trovare dove un'esecuzione è andata storta. | ≥ 70 % on closed items, 1 program solved |
+
+| Lezione prevista | Titolo | Obiettivi |
+|---|---|---|
+| a4-l1 | Il ciclo dell'agente | A4.AGT.1 |
+| a4-l2 | Limiti e permessi | A4.AGT.2 |
+| a4-l3 | Un registro di ogni passo | A4.AGT.4 |
+| a4-l4 | Mettere alla prova un agente | A4.AGT.3 |
+| a4-project | Progetto: Un agente che organizza un viaggio | A4.AGT.1, A4.AGT.2, A4.AGT.3, A4.AGT.4 |
+
+**a5 · Addestrare un modello semplice** (facoltativo) (Training a simple model): Per capire cosa succede dentro.
+
+| Id | So fare | Evidenza |
+|---|---|---|
+| A5.TRN.1 | Dividere gli esempi in un insieme di addestramento e uno di test, e spiegare perché quello di test resta da parte. | ≥ 70 % on closed items, 1 program solved |
+| A5.TRN.2 | Addestrare un classificatore semplice contando le parole per classe, e usarlo per etichettare un testo nuovo. | ≥ 70 % on closed items, 1 program solved |
+| A5.TRN.3 | Misurare un modello sull'insieme di test: accuratezza e tabella di confusione. | ≥ 70 % on closed items, 1 program solved |
+| A5.TRN.4 | Adattare una retta a dei punti con i minimi quadrati e usarla per prevedere un valore. | ≥ 70 % on closed items, 1 program solved |
+
+| Lezione prevista | Titolo | Obiettivi |
+|---|---|---|
+| a5-l1 | Esempi di addestramento e di test | A5.TRN.1 |
+| a5-l2 | Un classificatore che conta le parole | A5.TRN.2 |
+| a5-l3 | Quanto funziona? | A5.TRN.3 |
+| a5-l4 | Una retta tra i punti | A5.TRN.4 |
+| a5-project | Progetto: Un filtro antispam da zero | A5.TRN.1, A5.TRN.2, A5.TRN.3 |
+
+**Esame AI con progetto**: richiede A1–A4 (A5 no); il progetto finale usa un modello vero entro il tetto per tentativo (Sprint 8, #20 e #24).
+
 ## Item bank
 
-- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-`, `-p2-`, `-p3-`, `-p4-`, `-p5-`), numerati senza buchi per tipo. Un item riscritto
+- Id permanenti `<tipo>-p<banda>-<nn>` (`mc`, `out`, `fill`, `ex`, `bug`; `-p1-` … `-p5-`, e `-a1-` … `-a5-` nel binario AI), numerati senza buchi per tipo. Un item riscritto
   prende un id nuovo e il vecchio si toglie; un id non si riusa mai.
 - Ogni lotto inizia con `// Lot <n> (<yyyy-mm>)`.
 - Soluzioni, test nascosti, risposte ed esami non entrano mai nel repository (#210): si lavora su un export del database

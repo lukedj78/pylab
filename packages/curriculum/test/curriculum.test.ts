@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_STEPS,
   getItem,
   ITEMS,
   MISTAKES,
@@ -30,6 +31,12 @@ const onReal = it.runIf(REAL_CONTENT);
 
 const lessons: readonly Lesson[] = MODULES.flatMap((module) => module.lessons);
 const objectiveIds = new Set(OBJECTIVES.map((objective) => objective.id));
+/** The objectives of the Python ladder: the AI track's (`A1.DAT.1`) have their own checks (ai-track.test.ts). */
+const pythonObjectiveIds = new Set([...objectiveIds].filter((id) => id.startsWith("P")));
+/** The objectives some published lesson or project teaches: an AI module in preparation has none yet. */
+const taughtObjectives = new Set([...pathSteps(), ...AI_STEPS].flatMap((step) => step.objectives));
+/** What an item id names after its kind: the band (`ex-p1-03`), or the AI module (`ex-a1-03`). */
+const idSegment = (item: Item) => /^[a-z]+-(a[1-5])-/.exec(item.id)?.[1] ?? item.band.toLowerCase();
 
 function expectLocalized(text: Localized, where: string): void {
   expect(text.en.trim(), `${where} (en)`).not.toBe("");
@@ -43,11 +50,11 @@ describe("ids", () => {
     expect(new Set(itemIds).size).toBe(itemIds.length);
     for (const item of ITEMS) {
       expect(itemIdSchema.safeParse(item.id).success, item.id).toBe(true);
-      expect(item.id.startsWith(`${ITEM_KIND_PREFIX[item.kind]}-${item.band.toLowerCase()}-`), item.id).toBe(true);
+      expect(item.id.startsWith(`${ITEM_KIND_PREFIX[item.kind]}-${idSegment(item)}-`), item.id).toBe(true);
     }
     for (const objective of OBJECTIVES) expect(objectiveIdSchema.safeParse(objective.id).success).toBe(true);
     expect(objectiveIds.size).toBe(OBJECTIVES.length);
-    const stepIds = pathSteps().map((step) => step.id);
+    const stepIds = [...pathSteps(), ...AI_STEPS].map((step) => step.id);
     expect(new Set(stepIds).size).toBe(stepIds.length);
     for (const id of stepIds) expect(lessonIdSchema.safeParse(id).success, id).toBe(true);
     const codes = MISTAKES.map((mistake) => mistake.code);
@@ -55,7 +62,7 @@ describe("ids", () => {
   });
 
   it("number items of each kind without gaps, so a missing id is a deliberate removal", () => {
-    for (const band of ["p1", "p2", "p3", "p4", "p5"]) {
+    for (const band of ["p1", "p2", "p3", "p4", "p5", "a1", "a2", "a3", "a4", "a5"]) {
       for (const prefix of Object.values(ITEM_KIND_PREFIX)) {
         const numbers = ITEMS.filter((item) => item.id.startsWith(`${prefix}-${band}-`))
           .map((item) => Number(item.id.split("-")[2]))
@@ -97,6 +104,7 @@ describe("path structure", () => {
     const used = [
       ...lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check]),
       ...MODULES.map((module) => module.project.item),
+      ...AI_STEPS.flatMap((step) => ("item" in step ? [step.item] : [...step.practice, ...step.check])),
     ];
     expect(new Set(used).size).toBe(used.length);
     expect([...used].sort()).toEqual(ITEMS.map((item) => item.id).sort());
@@ -129,7 +137,7 @@ describe("path structure", () => {
         expect(taught.has(item?.objective ?? ""), `${id} checks ${item?.objective} before it is taught`).toBe(true);
       }
     }
-    expect([...taught].sort()).toEqual([...objectiveIds].sort());
+    expect([...taught].sort()).toEqual([...pythonObjectiveIds].sort());
   });
 
   it("walks the path in order", () => {
@@ -149,8 +157,8 @@ describe("objectives", () => {
     }
   });
 
-  it("have enough items in the bank to meet their evidence", () => {
-    for (const objective of OBJECTIVES) {
+  it("have enough items in the bank to meet their evidence, once a lesson teaches them", () => {
+    for (const objective of OBJECTIVES.filter((o) => taughtObjectives.has(o.id))) {
       const items = ITEMS.filter((item) => item.objective === objective.id);
       for (const check of objective.evidence.checks) {
         if (check.kind === "closed_accuracy") {
@@ -173,8 +181,9 @@ describe("objectives", () => {
     const onPath = new Set([
       ...lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check]),
       ...MODULES.map((module) => module.project.item),
+      ...AI_STEPS.flatMap((step) => ("item" in step ? [step.item] : [...step.practice, ...step.check])),
     ]);
-    for (const objective of OBJECTIVES) {
+    for (const objective of OBJECTIVES.filter((o) => taughtObjectives.has(o.id))) {
       const items = ITEMS.filter((item) => item.objective === objective.id && onPath.has(item.id));
       for (const check of objective.evidence.checks) {
         if (check.kind !== "solved_with_tests") continue;
