@@ -1249,7 +1249,8 @@
       "no_repetition": "Niente codice ripetuto",
       "targeted_exceptions": "Errori gestiti con eccezioni mirate",
       "public_type_hints": "Type hint sulle funzioni pubbliche"
-    }
+    },
+    "seeAiBranch": "Scopri il ramo AI"
   },
   "ExamAssessment": {
     "header": "Esame {band} · Consegnato",
@@ -1531,5 +1532,31 @@
     "nextLesson": "Lezione successiva",
     "startExam": "Vedi l'esame",
     "enough": "Basta per oggi"
+  },
+  "AiOpening": {
+    "title": "Il ramo AI si apre",
+    "eyebrow": "Esame P3 superato · si è aperto un ramo",
+    "heading": "Ora puoi imparare Python per l'AI",
+    "why": "Hai finito P3: sai scrivere funzioni e classi, leggere file e gestire gli errori. È tutto quello che serve per lavorare con l'intelligenza artificiale. Non devi aspettare P4 e P5: da P3 parte un ramo e i due binari vanno avanti insieme.",
+    "graph": "La mappa: il ramo Python per l'AI parte da P3 e corre accanto a P4 e P5, con A1–A5 e l'esame AI.",
+    "short": {
+      "a1": "Dati",
+      "a2": "Modello",
+      "a3": "Strumenti",
+      "a4": "Agente",
+      "a5": "Addestrare",
+      "exam": "Esame AI"
+    },
+    "learnTitle": "Cosa imparerai",
+    "optional": "facoltativo",
+    "howTitle": "Come funziona",
+    "how1": "<b>Lezioni da 10 minuti</b>, come in Python: spiegazione, esercizi corretti dai test, una verifica.",
+    "how2": "<b>Negli esercizi il modello è simulato</b>: non costa niente e la correzione è precisa.",
+    "how3": "<b>Solo nel progetto finale</b> si usa un modello vero, con un tetto di spesa di {cap} per tentativo.",
+    "startA1": "Inizia con i dati (A1)",
+    "start": "Inizia con {module}",
+    "toPath": "Vedi il ramo in Percorso",
+    "stay": "Resta su Python per ora",
+    "stayNote": "Lo ritrovi sempre in Percorso."
   }
 }

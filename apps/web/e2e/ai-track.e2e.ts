@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./coverage";
 import { fake } from "./curriculum.ts";
-import { asLearner, axe, userIdOf } from "./exam-steps";
+import { asLearner, axe, sql, userIdOf } from "./exam-steps";
 import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
 
 /**
@@ -139,4 +139,47 @@ test("once the branch is open, Today keeps one primary action and leads back to 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId("today-ai-continue")).toBeVisible();
   await axe(page);
+});
+
+test("the opening screen says the cap the admin set, and staying on Python leads back to Today", async ({ page }) => {
+  test.setTimeout(120_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  await learnerOn(page, "ai-opening", { path: "P3_P4", earned: "P4", overall: "P4" });
+  await sql(
+    `insert into app_settings (key, value) values ('ai_project_cap_eur', '2.5'::jsonb)
+     on conflict (key) do update set value = excluded.value`,
+  );
+  try {
+    await page.goto("/en/app/ai");
+    await expect(page.getByTestId("ai-opening-how3")).toContainText("a spending cap of €2.50 per attempt");
+    await expect(page.getByTestId("ai-opening-modules").getByRole("listitem")).toHaveCount(fake.aiModules.length);
+    await expect(page.getByTestId("ai-opening-modules")).toContainText("optional");
+    await expect(page.locator("main [data-variant=brand]")).toHaveCount(1);
+    await page.getByTestId("ai-opening-stay").click();
+    await page.waitForURL(/\/en\/app$/);
+    // The branch stays on Percorso.
+    await page.goto("/en/app/path");
+    await expect(page.getByTestId("track-map")).toHaveAttribute("data-state", "open");
+
+    // The phone, with reduced motion: the branch is there, not drawn in.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/en/app/ai");
+    await expect(page.getByTestId("ai-opening-graph")).toBeVisible();
+    const animation = await page
+      .getByTestId("ai-opening-graph")
+      .locator("[data-slot=track-branch]")
+      .evaluate((path) => getComputedStyle(path).animationName);
+    expect(animation).toBe("none");
+    await axe(page);
+  } finally {
+    // Back to the default (the application role may not delete a setting).
+    await sql("update app_settings set value = '1'::jsonb where key = 'ai_project_cap_eur'");
+  }
+});
+
+test("a learner with the branch closed is sent from the opening screen to Percorso", async ({ page }) => {
+  await learnerOn(page, "ai-opening-closed", { path: "P2_P3", earned: null, overall: "P2" });
+  await page.goto("/en/app/ai");
+  await page.waitForURL(/\/en\/app\/path$/);
 });

@@ -1249,7 +1249,8 @@
       "no_repetition": "No repeated code",
       "targeted_exceptions": "Errors handled with targeted exceptions",
       "public_type_hints": "Type hints on public functions"
-    }
+    },
+    "seeAiBranch": "Discover the AI branch"
   },
   "ExamAssessment": {
     "header": "Exam {band} · Handed in",
@@ -1531,5 +1532,31 @@
     "nextLesson": "Next lesson",
     "startExam": "See the exam",
     "enough": "That's enough for today"
+  },
+  "AiOpening": {
+    "title": "The AI branch opens",
+    "eyebrow": "P3 exam passed · a branch has opened",
+    "heading": "Now you can learn Python for AI",
+    "why": "You finished P3: you can write functions and classes, read files and handle errors. That is all you need to work with artificial intelligence. You don't have to wait for P4 and P5: a branch leaves P3 and the two tracks go on together.",
+    "graph": "The map: the Python for AI branch leaves P3 and runs alongside P4 and P5, with A1–A5 and the AI exam.",
+    "short": {
+      "a1": "Data",
+      "a2": "Model",
+      "a3": "Tools",
+      "a4": "Agent",
+      "a5": "Training",
+      "exam": "AI exam"
+    },
+    "learnTitle": "What you will learn",
+    "optional": "optional",
+    "howTitle": "How it works",
+    "how1": "<b>10-minute lessons</b>, as in Python: an explanation, exercises checked by tests, a check.",
+    "how2": "<b>In the exercises the model is simulated</b>: it costs nothing and the marking is exact.",
+    "how3": "<b>Only in the final project</b> is a real model used, with a spending cap of {cap} per attempt.",
+    "startA1": "Start with data (A1)",
+    "start": "Start with {module}",
+    "toPath": "See the branch on the Path page",
+    "stay": "Stay on Python for now",
+    "stayNote": "You'll always find it on the Path page."
   }
 }
