@@ -181,7 +181,7 @@ Ordine e dipendenze:
 
 Dallo Sprint 7: se passa qui qualcosa, il ramo AI ha la precedenza e slittano allo Sprint 9 prima #252, poi #251.
 
-Perché #235 va su Opus: è l'unico punto del ramo che spende e che apre la rete della sandbox. Proposta nell'issue: la sandbox raggiunge solo un endpoint di PyLab con un token per tentativo, la chiave del fornitore resta sul server e ogni chiamata prenota il suo costo massimo, così la spesa non supera mai il tetto. È un'eccezione alla rete deny-all di PRD Decisions 2: va confermata, e scritta nel PRD, prima del codice.
+Perché #235 va su Opus: è l'unico punto del ramo che spende e che apre la rete della sandbox. Deciso da Luca il 15 dicembre 2026 (PRD Decisions 2 e 8): la sandbox raggiunge solo un endpoint di PyLab con un token per tentativo, la chiave del fornitore resta sul server e ogni chiamata prenota il suo costo massimo, così la spesa non supera mai il tetto. È l'unica eccezione alla rete deny-all.
 
 Altre proposte nelle issue: esame AI con la struttura di P5, cioè 6 «cosa stampa», 6 concetti, 3 esercizi, 2 bug e un progetto (#249); email sempre obbligatoria negli inviti come in #215, anche se la tavola J6 la mostra facoltativa (#252).
 

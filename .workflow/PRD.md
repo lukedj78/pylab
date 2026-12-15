@@ -146,13 +146,13 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 - Agente eve dentro `apps/web/agent`, `defaultTools: false`, un file per tool.
 - UI composta solo dal registry `@ui-agent` (ui-sdk); componenti nuovi nel kit: editor di codice (CodeMirror 6), pannello output e test, visualizzatore di traceback, diff con la soluzione.
 - next-intl con inglese (default) e italiano dal primo giorno; lingua dell'interfaccia separata da quella dei contenuti (il codice resta in inglese).
-- Sandbox: test di timeout, memoria, rete chiusa e codice malevolo (`while True`, `import os; os.system`); eval che esegue la soluzione di riferimento di ogni item contro i suoi test a ogni PR.
+- Sandbox: test di timeout, memoria, rete chiusa e codice malevolo (`while True`, `import os; os.system`); eval che esegue la soluzione di riferimento di ogni item contro i suoi test a ogni PR. Il progetto finale AI apre solo il varco verso l'endpoint di PyLab (Decisions 8), con un test che ogni altro host resta irraggiungibile.
 - Coverage e CI con le stesse soglie di Fluently; deploy su Vercel in fra1 con runbook e smoke test.
 
 ## Decisions (14 dicembre 2026)
 
 1. **Beta su invito.** La prima versione è per Luca e qualche collega invitato; registrazione solo su invito (`SIGNUP_MODE=invite`, `ADMIN_EMAILS`). Stripe live, piano Vercel Pro e rilettura legale restano fuori finché non si apre al pubblico.
-2. **Sandbox server: sandbox di Vercel/eve** in fra1, rete deny-all, dietro la porta `packages/sandbox`. Limiti iniziali: 5 secondi e 128 MB per esecuzione, da tarare.
+2. **Sandbox server: sandbox di Vercel/eve** in fra1, rete deny-all, dietro la porta `packages/sandbox`. Limiti iniziali: 5 secondi e 128 MB per esecuzione, da tarare. Unica eccezione (approvata da Luca il 15 dicembre 2026): nel progetto finale del binario AI la sandbox raggiunge un solo host, l'endpoint di PyLab che inoltra le richieste al modello (Decisions 8); verso ogni altro host resta deny-all.
 3. **Prezzi nascosti.** Nessuna pagina di prezzi, checkout o abbonamento visibile in beta. Chi si registra con un invito riceve subito un diritto gratuito ("beta") che sblocca tutto; il pacchetto `billing` resta nel codice con `PAYMENTS_PROVIDER=none` e la UI di abbonamento dietro un flag spento. I prezzi si decidono quando si apre al pubblico.
 4. **Bande e soglie d'esame** come proposte sopra (P1 10–25, P2 26–42, P3 43–58, P4 59–75, P5 76–90; scrittura 3 esercizi su 4 in P1–P3, 2 su 3 più progetto finale in P4–P5), da tarare con i primi dati.
 5. **Repository GitHub privato `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions) e deploy.
@@ -173,6 +173,7 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
    - *Moduli*: A1 Lavorare con i dati; A2 Parlare con un modello dal codice (richieste, risposte strutturate, costo); A3 Strumenti e documenti (tool use, RAG semplice); A4 Un piccolo agente e come verificarlo; A5 Addestrare un modello semplice (facoltativo). Poi l'esame AI con progetto finale.
    - *Lezioni ed esercizi*: lezioni da 10 minuti come in Python; correzione sempre decisa dai test. Negli esercizi il modello AI è simulato (risposte fisse e registrate): costo zero, esito riproducibile.
    - *Progetto finale*: usa un modello vero, con tetto di spesa di 1 € per studente per tentativo, configurabile dall'admin. Se il servizio non risponde la pagina lo dice e si riprova, mai un esito inventato.
+   - *Varco unico della sandbox* (approvato da Luca il 15 dicembre 2026, #235): il codice del progetto finale gira nella sandbox server, che può raggiungere solo un endpoint di PyLab. L'endpoint tiene la chiave del fornitore (che non entra mai nella sandbox), accetta un token valido per un solo tentativo, applica il tetto prenotando il costo massimo di ogni chiamata prima di inoltrarla e scrive una riga `[ai-spend]` per chiamata. Scartata l'alternativa di usare il modello simulato anche nel progetto finale: più sicura, ma lo studente non proverebbe mai un modello vero.
    - *Oggi*: identico a prima; dopo P3 compare sotto «Continua la lezione» una carta compatta «Continua AI». La mappa del ramo sta in Percorso (opzioni scartate: nuova Oggi a due carte, schede Python/AI).
    - *Costi*: una tabella additiva per il progresso del binario e una impostazione admin per il tetto; nessuna dipendenza nuova fino al progetto finale.
 
