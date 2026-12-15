@@ -30,7 +30,12 @@ if (!batch.success) {
   process.exit(2);
 }
 
-const pyodide = createPyodideRunner({ createWorker: nodePyodideWorker, limits: DEFAULT_LIMITS });
+const pyodide = createPyodideRunner({
+  createWorker: nodePyodideWorker,
+  limits: DEFAULT_LIMITS,
+  // CI runs on a shared Mac that can be swapping: the default 60 s boot is too tight there.
+  bootTimeoutMs: 120_000,
+});
 const server = createServerRunner({ client: localProcessClient(), limits: DEFAULT_LIMITS });
 try {
   await pyodide.warmup();

@@ -6,6 +6,7 @@ import { nodePyodideWorker } from "./support/node-worker-port.ts";
 import { securitySuite } from "./support/security-suite.ts";
 
 // 4 s, not 2: a cold worker (new after every timeout) imports urllib or socket slowly when the runner is busy, and the "no network" cases must end as errors, not as timeouts.
+const BOOT_TIMEOUT_MS = 90_000;
 const limits = { timeoutMs: 4_000, memoryMb: 128, maxOutputBytes: 64 * 1024 };
 let workersCreated = 0;
 const runner = createPyodideRunner({
@@ -14,9 +15,21 @@ const runner = createPyodideRunner({
     return nodePyodideWorker();
   },
   limits,
+  // The default 60 s is not enough when the CI runner (a shared Mac) is swapping: the boot, not the code, timed out.
+  bootTimeoutMs: BOOT_TIMEOUT_MS,
 });
 
-beforeAll(() => runner.warmup());
+// One more try if the boot still fails: a failed warmup starts a fresh worker. Two boots must fit in the hook's time.
+beforeAll(
+  async () => {
+    try {
+      await runner.warmup();
+    } catch {
+      await runner.warmup();
+    }
+  },
+  2 * BOOT_TIMEOUT_MS + 30_000,
+);
 afterAll(() => runner.dispose());
 
 describe("Pyodide runner", () => {
