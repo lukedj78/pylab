@@ -59,6 +59,8 @@ for (const [band, forms] of Object.entries(EXAM_FORMS)) {
   for (const form of forms ?? []) {
     for (const ids of Object.values(form.items))
       for (const id of ids) examGroup.set(id, `exam ${band} v${form.version}`);
+    // P4–P5: the final project, checked with the version it belongs to (#167).
+    if (form.project) examGroup.set(form.project, `exam ${band} v${form.version}`);
   }
 }
 const exam = EXAM_ITEMS.filter(isCodeItem).map((item) => ({
