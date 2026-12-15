@@ -25,6 +25,8 @@ export type AiUsageGroup = {
   fallbackCalls: number;
   /** Calls whose model had no known price: their cost is not in `usd`. */
   unpricedCalls: number;
+  /** Calls recorded without a reference to who asked (rows from before #126 and #149, or without a session). */
+  anonymousCalls: number;
   inputTokens: number;
   outputTokens: number;
 };
@@ -76,6 +78,7 @@ export const aiUsageRepository = {
         calls,
         fallbackCalls: sql<number>`count(*) filter (where ${aiUsage.fallback})`.mapWith(Number),
         unpricedCalls: sql<number>`count(*) filter (where ${aiUsage.costUsd} is null)`.mapWith(Number),
+        anonymousCalls: sql<number>`count(*) filter (where ${aiUsage.userRef} is null)`.mapWith(Number),
         inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)`.mapWith(Number),
         outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)`.mapWith(Number),
       })

@@ -82,6 +82,32 @@ describe("AI calls", () => {
     expect(eveModelSelection("chat_turn", { router, env: { AI_EFFORT_CHAT_TURN: "max" } }).reasoning).toBe("xhigh");
   });
 
+  it("tags eve's calls for the spend ledger on the metered handle only (#149)", () => {
+    const env = { BETTER_AUTH_SECRET: "a-secret-for-the-test" };
+    const turn = eveModelSelection("chat_turn", { router: anthropic(), userId: "user-42", env });
+    expect(turn.modelOptions).toEqual({
+      providerOptions: { pylab: { purpose: "chat_turn", userRef: userRefOf("user-42", env) } },
+    });
+    expect(JSON.stringify(turn.modelOptions)).not.toContain("user-42");
+    const review = eveModelSelection("code_review_final", { router: anthropic(), env });
+    expect(review.modelOptions).toEqual({ providerOptions: { pylab: { purpose: "code_review_final" } } });
+    // The Gateway forwards every option and an openai-compatible model is not metered: nothing of ours goes there.
+    const gateway = eveModelSelection("chat_turn", {
+      router: createModelRouter(readModelConfig({})),
+      userId: "u",
+      env,
+    });
+    expect(gateway.modelOptions).toBeUndefined();
+    const compatible = createModelRouter(
+      readModelConfig({
+        AI_MODEL_DEFAULT: "openai-compatible:mock-model",
+        AI_OPENAI_COMPATIBLE_BASE_URL: "http://127.0.0.1:1/v1",
+        AI_CONTEXT_WINDOW_DEFAULT: "128000",
+      }),
+    );
+    expect(eveModelSelection("chat_turn", { router: compatible, userId: "u", env }).modelOptions).toBeUndefined();
+  });
+
   it("tells the spend ledger who asked as a reference, never as an id, and only with a secret", () => {
     const router = anthropic();
     const env = { BETTER_AUTH_SECRET: "a-secret-for-the-test" };

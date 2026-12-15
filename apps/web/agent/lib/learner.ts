@@ -1,6 +1,6 @@
 import { type AgentPrincipal, type Learner, learnerFromPrincipal } from "@pylab/services";
 
-type TurnSession = { auth: { current?: AgentPrincipal | null; initiator?: AgentPrincipal | null } };
+export type TurnSession = { auth: { current?: AgentPrincipal | null; initiator?: AgentPrincipal | null } };
 
 /**
  * The person of this turn, from the session eve authenticated (channels/eve.ts), never from the model's input: no

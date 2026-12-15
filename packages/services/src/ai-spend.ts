@@ -354,8 +354,9 @@ export type AiSpendDashboard = {
   todayUsd: number;
   todayCalls: number;
   /**
-   * People active in the month: the larger of the people the ledger knows made a call (its irreversible references,
-   * kept for the tutor's calls only so far) and the people who used a session in it.
+   * People active in the month: the people who made a call, counted from the ledger's irreversible references when
+   * every call of the month has one. While some do not (rows from before the references, or calls without a session),
+   * the larger of that count and the people who used a session in the month.
    */
   activeUsers: number;
   /** The month's total over the active users; null while nobody was active. */
@@ -386,7 +387,8 @@ export async function aiSpendDashboard(
     aiUsageRepository.distinctUsersInMonth(deps.db, now),
     adminUsersRepository.activeCount(deps.db, { from, to }),
   ]);
-  const activeUsers = Math.max(spenders, signedIn);
+  const everyCallHasAPerson = groups.length > 0 && groups.every((r) => r.anonymousCalls === 0);
+  const activeUsers = everyCallHasAPerson ? spenders : Math.max(spenders, signedIn);
   const monthUsd = groups.reduce((t, r) => t + r.usd, 0);
   const anthropicUsd = groups.filter((r) => r.provider === "anthropic").reduce((t, r) => t + r.usd, 0);
   const limit = deps.budget.anthropicMonthlyUsd;

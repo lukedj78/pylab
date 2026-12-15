@@ -63,6 +63,12 @@ export function effortOf(purpose: AiPurpose, env: Record<string, string | undefi
   return raw as Effort;
 }
 
+/** What the spend ledger learns about a call: its purpose and, with a user and a secret, a reference to them. */
+function spendTagOf(purpose: AiPurpose, options: AiCallOptions): { purpose: AiPurpose; userRef?: string } {
+  const userRef = options.userId ? userRefOf(options.userId, options.env) : undefined;
+  return { purpose, ...(userRef ? { userRef } : {}) };
+}
+
 const EPHEMERAL = { anthropic: { cacheControl: { type: "ephemeral" } } } as const;
 
 export type AiCallSettings = {
@@ -94,8 +100,7 @@ export function aiCall(purpose: AiPurpose, options: AiCallOptions = {}): AiCallS
   const { ref, handle } = (options.router ?? getModelRouter()).resolve(profile.task);
   const claude = isClaude(ref);
   const cache = claude && profile.cacheSystem;
-  const userRef = options.userId ? userRefOf(options.userId, options.env) : undefined;
-  const spendTag = { purpose, ...(userRef ? { userRef } : {}) };
+  const spendTag = spendTagOf(purpose, options);
   return {
     ref,
     model: handle,
@@ -120,8 +125,15 @@ export type EveModelSelection = {
   model: ModelHandle;
   reasoning?: Exclude<Effort, "max">;
   modelContextWindowTokens?: number;
+  /** eve passes `providerOptions` to every model call of the turn (eve 1.10.0 docs/agent-config.md, same section). */
+  modelOptions?: { providerOptions: { pylab: { purpose: AiPurpose; userRef?: string } } };
 };
 
+/**
+ * The model of an eve agent for one purpose. Its calls reach the spend ledger like `aiCall`'s: on an Anthropic handle
+ * (the metered one), `providerOptions.pylab` carries the purpose and the reference to `userId`, and the metered model
+ * strips it before the provider, or the Gateway fallback, sees the call. Any other handle gets nothing of ours.
+ */
 export function eveModelSelection(
   purpose: "chat_turn" | "code_review" | "code_review_final",
   options: AiCallOptions = {},
@@ -133,5 +145,8 @@ export function eveModelSelection(
     // eve accepts every level but "max"; the nearest it has is "xhigh".
     ...(isClaude(ref) ? { reasoning: effort === "max" ? "xhigh" : effort } : {}),
     ...(contextWindowTokens ? { modelContextWindowTokens: contextWindowTokens } : {}),
+    ...(ref.provider === "anthropic"
+      ? { modelOptions: { providerOptions: { pylab: spendTagOf(purpose, options) } } }
+      : {}),
   };
 }

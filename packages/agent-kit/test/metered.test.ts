@@ -142,6 +142,62 @@ describe("metered model", () => {
     expect(ledger.summary().byTask.chat).toBeCloseTo(0.001 + 0.0005);
   });
 
+  it("keeps the ledger's options from the provider and the Gateway on a streamed turn that falls back", async () => {
+    const entries: SpendEntry[] = [];
+    const ledger = Object.assign(new MemorySpendLedger(), {
+      record: (entry: SpendEntry) => void entries.push(entry),
+    });
+    const primary = new MockLanguageModelV4({
+      modelId: "claude-haiku-5-5",
+      doStream: async () => {
+        throw apiError(529, "Overloaded");
+      },
+    });
+    const gateway = new MockLanguageModelV4({
+      modelId: "anthropic/claude-haiku-5.5",
+      doStream: {
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start", id: "t" },
+            { type: "text-delta", id: "t", delta: "ciao" },
+            { type: "text-end", id: "t" },
+            { type: "finish", finishReason: { unified: "stop", raw: "end_turn" }, usage: usage(10_000, 1_000) },
+          ],
+        }),
+      },
+    });
+    const model = meteredModel({
+      task: "chat",
+      primary: { model: primary, provider: "anthropic", modelId: "claude-haiku-5-5" },
+      fallback: { model: gateway, provider: "gateway", modelId: "anthropic/claude-haiku-5.5" },
+      ledger: () => ledger,
+      budget: { warnAt: 0.8 },
+      log: quiet,
+    });
+    // What eve sends for a tutor turn: the selection's modelOptions.providerOptions (eveModelSelection).
+    const stream = streamText({
+      model,
+      prompt: "hi",
+      maxRetries: 0,
+      providerOptions: { anthropic: { effort: "low" }, pylab: { purpose: "chat_turn", userRef: "0123456789abcdef" } },
+    });
+    expect(await stream.text).toBe("ciao");
+    await new Promise((r) => setTimeout(r, 0));
+    const sent = [...primary.doStreamCalls, ...gateway.doStreamCalls].map((c) => c.providerOptions);
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent)).not.toContain("pylab");
+    expect(JSON.stringify(sent)).not.toContain("0123456789abcdef");
+    expect(sent[1]).toEqual({ anthropic: { effort: "low" } });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      task: "chat",
+      provider: "gateway",
+      fallback: true,
+      purpose: "chat_turn",
+      userRef: "0123456789abcdef",
+    });
+  });
+
   it("knows which errors another route can fix", () => {
     expect(shouldFallBack(new TypeError("fetch failed"))).toBe(true);
     expect(shouldFallBack(apiError(401))).toBe(true);

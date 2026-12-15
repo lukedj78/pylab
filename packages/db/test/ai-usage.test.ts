@@ -115,11 +115,11 @@ describe("AI spend ledger", () => {
 
     const at = new Date("2026-12-15T00:00:00Z");
     const groups = await aiUsageRepository.monthBreakdown(db, at);
-    expect(groups.map((g) => [g.purpose, g.calls]).sort()).toEqual(
+    expect(groups.map((g) => [g.purpose, g.calls, g.anonymousCalls]).sort()).toEqual(
       [
-        ["hint", 2],
-        ["traceback_explain", 1],
-        [null, 1],
+        ["hint", 2, 0],
+        ["traceback_explain", 1, 0],
+        [null, 1, 1],
       ].sort(),
     );
     expect(await aiUsageRepository.distinctUsersInMonth(db, at)).toBe(2);

@@ -209,6 +209,32 @@ describe("AI spend page", () => {
     expect(JSON.stringify(page)).not.toContain("aaaaaaaaaaaaaaaa");
   });
 
+  it("counts the active people from the ledger alone once every call of the month says who asked (#149)", async () => {
+    const db = await database();
+    const now = new Date("2026-12-14T10:00:00Z");
+    const ledger = createDatabaseSpendLedger({ db: () => db, log: quiet, now: () => now });
+    await ledger.record(entry({ usd: 1, purpose: "chat_turn", userRef: "aaaaaaaaaaaaaaaa" }));
+    await ledger.record(entry({ usd: 2, task: "assess", purpose: "code_review_final", userRef: "aaaaaaaaaaaaaaaa" }));
+    await ledger.record(entry({ usd: 1, purpose: "hint", userRef: "bbbbbbbbbbbbbbbb" }));
+    // Three people used a session this month, but only two made a call.
+    await (db as unknown as { $client: { exec(sql: string): Promise<unknown> } }).$client.exec(`
+      insert into "user" (id, name, email, email_verified) values
+        ('u1', 'A', 'a@a.test', true), ('u2', 'B', 'b@a.test', true), ('u3', 'C', 'c@a.test', true);
+      insert into "session" (id, expires_at, token, user_id, updated_at) values
+        ('s1', now() + interval '1 day', 't1', 'u1', '2026-12-05T10:00:00Z'),
+        ('s2', now() + interval '1 day', 't2', 'u2', '2026-12-06T10:00:00Z'),
+        ('s3', now() + interval '1 day', 't3', 'u3', '2026-12-07T10:00:00Z');
+    `);
+    const deps = { db, budget: { warnAt: 0.8 }, now };
+    const page = await aiSpendDashboard({ role: "admin" }, deps);
+    expect(page.activeUsers).toBe(2);
+    expect(page.perActiveUserUsd).toBeCloseTo(2);
+    expect(page.functions.map((f) => f.purpose).sort()).toEqual(["chat_turn", "code_review_final", "hint"]);
+    // One call without a person (a row from before) brings the sessions back as the floor.
+    await ledger.record(entry({ usd: 1 }));
+    expect((await aiSpendDashboard({ role: "admin" }, deps)).activeUsers).toBe(3);
+  });
+
   it("shows the spend page to admins only, and an empty month without dividing by nobody", async () => {
     const db = await database();
     const deps = { db, budget: { warnAt: 0.8 }, now: new Date("2026-12-14T10:00:00Z") };
