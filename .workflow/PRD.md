@@ -37,6 +37,7 @@ Un'app web Next.js 16 in un monorepo (template di Fluently) con:
 7. **Esami di passaggio** con regole fisse scritte prima, funzioni pure, test nascosti.
 8. **Abbonamenti** dietro la porta `billing`, nascosti in beta: ogni invitato è abbonato gratis (vedi Decisions).
 9. **Admin**: utenti, inviti, item bank in sola lettura per `editor`, console dei test per `author`, spesa AI.
+10. **Binario «Python per l'AI»** (Decisions 8): un secondo binario, che si stacca da P3 come un ramo, per imparare a usare Python con dati e modelli AI. Moduli A1–A5 ed esame con progetto finale.
 
 ## User stories
 
@@ -72,6 +73,8 @@ Un'app web Next.js 16 in un monorepo (template di Fluently) con:
 - **US-19** Come utente in beta voglio vedere che il mio accesso è gratuito e fino a quando, senza pagine di pagamento, così so cosa aspettarmi. (Dopo la beta: disdetta con un clic, accesso fino alla fine del periodo pagato.)
 
 - **US-20** Come studente voglio vedere a colpo d'occhio dove sono nel livello e che cosa ho già ottenuto (traguardi, settimane di fila), così ho voglia di tornare domani. (Gamification sobria, Decisions 6.)
+- **US-21** Come studente che ha finito P3 voglio un secondo binario per usare Python con l'intelligenza artificiale, accanto alla scala P1–P5, così posso arrivare all'obiettivo finale senza aspettare P4 e P5. (Decisions 8.)
+- **US-22** Come admin voglio impostare il tetto di spesa del progetto finale AI, così controllo il costo di ogni tentativo. (Decisions 8.)
 
 ## Tipi di item
 
@@ -118,6 +121,7 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 - `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet.
 - Tetti giornalieri per persona: messaggi al tutor, esecuzioni in sandbox server; budget mensile con avviso all'80%.
 - Una riga `[ai-spend]` per chiamata e pagina `/app/admin/spend`.
+- Binario AI: gli esercizi usano un modello simulato (costo zero); solo il progetto finale chiama un modello vero, con un tetto per studente e per tentativo (1 € all'inizio, configurabile dall'admin come la soglia di costo AI, #153).
 
 ## Measurement
 
@@ -163,8 +167,18 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
    - *Costi*: nessuna chiamata AI, nessuna dipendenza nuova, una tabella additiva.
    - *Non si fa*: punti esperienza, classifiche, serie giornaliere che si azzerano, sfide, suoni, coriandoli, mascotte, notifiche di richiamo.
 
+8. **Binario «Python per l'AI»** (approvato da Luca il 15 dicembre 2026). Tavole N1–N4 nel canvas (pagina N), Oggi opzione B.
+   - *Obiettivo*: imparare Python e poi usarlo per creare e gestire sistemi con intelligenza artificiale. Il binario non sostituisce P4 e P5: li affianca.
+   - *Struttura*: un secondo binario che si stacca da P3 (grafo in stile GitHub: linea principale Python, ramo AI). Si apre solo dopo l'esame P3; prima è visibile ma chiuso, con scritto cosa manca. Si possono seguire tutti e due: l'obiettivo della settimana e il ripasso valgono per entrambi.
+   - *Moduli*: A1 Lavorare con i dati; A2 Parlare con un modello dal codice (richieste, risposte strutturate, costo); A3 Strumenti e documenti (tool use, RAG semplice); A4 Un piccolo agente e come verificarlo; A5 Addestrare un modello semplice (facoltativo). Poi l'esame AI con progetto finale.
+   - *Lezioni ed esercizi*: lezioni da 10 minuti come in Python; correzione sempre decisa dai test. Negli esercizi il modello AI è simulato (risposte fisse e registrate): costo zero, esito riproducibile.
+   - *Progetto finale*: usa un modello vero, con tetto di spesa di 1 € per studente per tentativo, configurabile dall'admin. Se il servizio non risponde la pagina lo dice e si riprova, mai un esito inventato.
+   - *Oggi*: identico a prima; dopo P3 compare sotto «Continua la lezione» una carta compatta «Continua AI». La mappa del ramo sta in Percorso (opzioni scartate: nuova Oggi a due carte, schede Python/AI).
+   - *Costi*: una tabella additiva per il progresso del binario e una impostazione admin per il tetto; nessuna dipendenza nuova fino al progetto finale.
+
 ## Open questions
 
+- Quale modello e quale fornitore per il progetto finale AI, e come tenere le risposte simulate allineate ai modelli veri.
 - Limiti definitivi della sandbox (tempo, memoria, esecuzioni al giorno per persona).
 - Taratura delle bande e delle soglie d'esame dopo i primi utenti.
 - Prezzi e piani quando si apre al pubblico.
