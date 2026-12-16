@@ -4,6 +4,7 @@ import { EMAIL_LOCALES, type EmailLocale, emailPreviews } from "@pylab/email-tem
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import { LinkButton } from "@/components/pylab/link-button";
+import { Icon } from "@/components/ui/icon";
 import { requireDevTools } from "@/lib/dev-only";
 
 export const metadata: Metadata = { title: "Email", robots: { index: false, follow: false } };
@@ -19,16 +20,17 @@ export default async function EmailsPage({ params }: Props) {
     ? await emailPreviews(locale as EmailLocale)
     : [];
   return (
-    <main className="mx-auto grid w-full max-w-6xl gap-16 px-4 py-12 sm:px-8">
+    <main className="mx-auto grid w-full max-w-6xl gap-16 px-4 py-8 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-2">
-          <h1 className="m-0 text-heading-lg">Email</h1>
-          <p className="m-0 max-w-2xl text-muted-foreground">
+          <h1 className="text-heading-sm font-bold text-foreground sm:text-[28px] sm:leading-[1.25]">Email</h1>
+          <p className="m-0 max-w-2xl text-sm text-muted-foreground">
             Ogni email transazionale con dati finti, nella lingua della pagina. Cambia /it o /en nell'indirizzo per
             l'altra lingua.
           </p>
         </div>
-        <LinkButton href="/dev" variant="outline">
+        <LinkButton href="/dev" variant="ghost" size="sm">
+          <Icon name="arrow-left" />
           Strumenti dev
         </LinkButton>
       </header>

@@ -13,6 +13,7 @@ import { DesignSystemShowcase } from "@/components/dev/showcase";
 import { Tokens } from "@/components/dev/tokens";
 import { PathExamCard } from "@/components/path/exam-card";
 import { LinkButton } from "@/components/pylab/link-button";
+import { Icon } from "@/components/ui/icon";
 import { requireDevTools } from "@/lib/dev-only";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
 
@@ -58,7 +59,7 @@ function ShowcaseSection({
         <h2 id={`${id}-title`} className="m-0 text-heading">
           {title}
         </h2>
-        <p className="m-0 max-w-2xl text-muted-foreground">{lead}</p>
+        <p className="m-0 max-w-2xl text-sm text-muted-foreground">{lead}</p>
       </header>
       {children}
     </section>
@@ -90,15 +91,16 @@ export default async function ShowcasePage({ params }: Props) {
         </div>
       </nav>
 
-      <main className="mx-auto grid w-full max-w-6xl gap-24 px-4 py-12 sm:px-8">
+      <main className="mx-auto grid w-full max-w-6xl gap-24 px-4 py-8 sm:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid gap-2">
-            <h1 className="m-0 text-heading-lg">Showcase</h1>
+            <h1 className="text-heading-sm font-bold text-foreground sm:text-[28px] sm:leading-[1.25]">Showcase</h1>
             <p className="m-0 max-w-2xl text-muted-foreground">
               Token, componenti e stati di PyLab su dati finti: in next dev per tutti, in produzione solo per gli admin.
             </p>
           </div>
-          <LinkButton href="/dev" variant="outline">
+          <LinkButton href="/dev" variant="ghost" size="sm">
+            <Icon name="arrow-left" />
             Strumenti dev
           </LinkButton>
         </header>
