@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { CodeDiff } from "@/components/ui/code-diff";
 import { Icon } from "@/components/ui/icon";
 import { Progress } from "@/components/ui/progress";
+import { examBase } from "@/lib/exam-paths";
 import type { Lang } from "./types";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
@@ -16,8 +17,9 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang: Lang }) {
   const t = await getTranslations("LessonDone");
   const next = done.next;
-  // The AI exam arrives with #20: on the AI track there is no exam page to send to yet.
-  const examNext = next.kind === "exam" && done.track === "python";
+  // After the last lesson before an exam: the level's exam, or on the AI track the AI exam (#20).
+  const examNext = next.kind === "exam";
+  const ai = done.track === "ai";
   return (
     <main className="mx-auto flex w-full max-w-[720px] flex-col gap-5 p-6 py-10 max-md:p-4 max-md:py-6">
       <div className="flex items-center gap-4">
@@ -82,7 +84,7 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
         <Progress value={(done.moduleProgress.done / done.moduleProgress.of) * 100} aria-label={t("moduleProgress")} />
         <p className="m-0 text-sm text-muted-foreground">
           {next.kind === "lesson" ? t("next", { title: next.place.step.title[lang] }) : null}
-          {examNext ? t("examNext") : null}
+          {examNext ? t(ai ? "examNextAi" : "examNext") : null}
         </p>
       </Card>
 
@@ -102,7 +104,13 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
             {t("nextLesson")}
           </LinkButton>
         ) : examNext ? (
-          <LinkButton href="/app/exam" variant="brand" size="lg" className="flex-1" data-testid="next-lesson">
+          <LinkButton
+            href={examBase(ai ? "ai" : "python")}
+            variant="brand"
+            size="lg"
+            className="flex-1"
+            data-testid="next-lesson"
+          >
             {t("startExam")}
           </LinkButton>
         ) : null}

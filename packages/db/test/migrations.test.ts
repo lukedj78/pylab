@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { testDatabase } from "./db.ts";
 
 const USER_OWNED = [
+  "ai_project_calls",
   "billing_events",
   "code_submissions",
   "daily_usage",

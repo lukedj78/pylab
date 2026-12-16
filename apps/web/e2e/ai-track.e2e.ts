@@ -87,7 +87,8 @@ test("after the P3 exam the branch is open and its current lesson opens from the
   // P4 has no lessons yet in the fake curriculum: the path stays on P3, and P4 is the level now.
   await expect(wide.locator("[data-testid=track-band][data-band=P4]")).toHaveAttribute("data-status", "current");
   await expect(wide.getByTestId("track-to-open")).toHaveCount(0);
-  // A3–A5 have no lesson in the fake curriculum: in preparation, not links. A5 says it is optional.
+  // A2–A4 come after A1 (not links yet); A5 has no lesson in the fake curriculum: in preparation. A5 is optional.
+  await expect(wide.locator("[data-testid=track-module][data-status=upcoming]")).toHaveCount(3);
   await expect(wide.locator("[data-testid=track-module][data-status=preparing]")).toHaveCount(
     fake.aiModules.filter((module) => module.lessons.length === 0).length,
   );

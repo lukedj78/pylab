@@ -1,4 +1,4 @@
-import type { Band, Skill } from "@pylab/contracts";
+import type { Band, Skill, Track } from "@pylab/contracts";
 import { type CodeRule, EXAM_SKILLS, type ExamRules, examRules } from "./rules.ts";
 
 /**
@@ -104,9 +104,9 @@ const CARRIED: SkillVerdict = { passed: true, score: 1, needed: 1, carried: true
 export function gradeExam(
   band: Band,
   answers: Partial<ExamAnswers>,
-  options: { carried?: readonly Skill[]; rulesVersion?: string } = {},
+  options: { carried?: readonly Skill[]; rulesVersion?: string; track?: Track } = {},
 ): ExamVerdict {
-  const rules = examRules(band, options.rulesVersion);
+  const rules = examRules(band, options.rulesVersion, options.track);
   const carried = new Set(options.carried ?? []);
   const base = { rulesVersion: rules.version, band };
 

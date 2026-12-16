@@ -889,7 +889,10 @@
       "last": "ultima volta {when}",
       "continue": "Continua AI",
       "start": "Inizia con {module}",
-      "startFirst": "Inizia con i dati (A1)"
+      "startFirst": "Inizia con i dati (A1)",
+      "examEyebrow": "Python per l'AI · A1–A4 completati",
+      "examTitle": "L'esame AI, con un progetto che chiama un modello vero",
+      "examOpen": "Vedi l'esame AI"
     }
   },
   "Path": {
@@ -982,7 +985,9 @@
       "examSoon": "in preparazione",
       "bandLevel": "il tuo livello",
       "bandUpcoming": "da fare",
-      "moduleCurrent": "in corso, lezione {position} di {of}"
+      "moduleCurrent": "in corso, lezione {position} di {of}",
+      "examOpen": "aperto",
+      "examPassed": "superato"
     },
     "levelTitle": "I moduli di {band}"
   },
@@ -1369,7 +1374,8 @@
     "problem": {
       "failed": "La risposta non è stata salvata. Riprova.",
       "stale": "A questa domanda hai già risposto: ecco la prossima.",
-      "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani."
+      "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani.",
+      "unavailable": "Il servizio del modello non ha risposto durante la consegna: non è stato salvato né addebitato niente. Consegna di nuovo."
     },
     "projectTitle": "Il progetto finale",
     "projectText": "Scrivere codice passa con {required} esercizi su {of} e il progetto. I test decidono se il programma è giusto; la revisione guarda solo nomi, funzioni, ripetizioni, errori gestiti e type hint, e ne chiede almeno {rubric} su {criteria}.",
@@ -1718,7 +1724,8 @@
     "week": "{done} su {goal} giorni di pratica questa settimana",
     "nextLesson": "Lezione successiva",
     "startExam": "Vedi l'esame",
-    "enough": "Basta per oggi"
+    "enough": "Basta per oggi",
+    "examNextAi": "Prossimo passo: l'esame AI"
   },
   "AiOpening": {
     "title": "Il ramo AI si apre",
@@ -1811,5 +1818,25 @@
       "body": "I numeri compaiono quando le persone si iscrivono con un invito."
     },
     "note": "Solo conteggi e percentuali; gli admin sono esclusi. I giorni sono contati in {zone}."
+  },
+  "ExamAi": {
+    "eyebrow": "Esame Python per l'AI",
+    "title": "Python per l'AI · l'esame del ramo",
+    "projectTitle": "Il progetto finale, con un modello vero",
+    "projectCap": "Il tuo programma chiama un modello vero attraverso PyLab. Un tentativo può spendere al massimo {cap}: le tue esecuzioni ne usano al massimo {runs}, il resto resta per la consegna. I test guardano cosa fa il programma con le risposte, mai le parole esatte del modello.",
+    "notReady": "L'esame AI si apre quando hai finito i moduli A1–A4. A5 è facoltativo.",
+    "noExamTitle": "L'esame Python per l'AI non è ancora pronto",
+    "noExamText": "L'esame del ramo AI è in scrittura. Continua a esercitarti: si aprirà qui.",
+    "passedTitle": "Python per l'AI completato",
+    "passedText": "Hai superato l'esame del ramo AI: il ramo è completo. Il tuo livello Python resta quello di prima.",
+    "resultEyebrow": "Esame Python per l'AI · esito",
+    "resultLead": "Hai superato tutte le parti, compreso il progetto con un modello vero. Il tuo livello Python resta quello di prima.",
+    "seePath": "Vai al Percorso",
+    "notPassedTitle": "Non superato questa volta: esame Python per l'AI",
+    "budget": "Spesa del modello in questo tentativo: {spent} su {cap}",
+    "runOnServer": "Esegui prova il programma sull'esempio con il modello vero",
+    "capReached": "Questo tentativo ha raggiunto il tetto di spesa: il modello non si può più chiamare in questo tentativo. Consegna il progetto così com'è.",
+    "runCapReached": "Le tue esecuzioni hanno usato la loro parte del tetto ({runs}): il resto è tenuto per i test della consegna. Consegna quando sei pronto.",
+    "unavailable": "Il servizio del modello non ha risposto. Non è stato addebitato niente e nessun esito è stato inventato: riprova."
   }
 }

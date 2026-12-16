@@ -92,3 +92,49 @@ export type AiRecording = z.infer<typeof aiRecordingSchema>;
 
 /** The recorded responses of one exercise or example, in the order they are tried. */
 export const aiRecordingsSchema = z.array(aiRecordingSchema).max(50);
+
+/**
+ * The request `pylab_ai` sends to PyLab's model endpoint in the AI exam's final project (#20): what one request may
+ * carry, the bounds that keep a call's highest cost small and known before it goes out.
+ */
+const MAX_MESSAGES = 40;
+const MAX_CONTENT = 20_000;
+
+const aiProjectMessageSchema = z.discriminatedUnion("role", [
+  z.object({ role: z.literal("system"), content: z.string().max(MAX_CONTENT) }),
+  z.object({ role: z.literal("user"), content: z.string().max(MAX_CONTENT) }),
+  z.object({
+    role: z.literal("assistant"),
+    content: z.string().max(MAX_CONTENT),
+    tool_calls: z
+      .array(
+        z.object({ id: z.string().min(1).max(64), name: toolName, arguments: z.record(z.string(), aiJsonValueSchema) }),
+      )
+      .max(10)
+      .optional(),
+  }),
+  z.object({
+    role: z.literal("tool"),
+    content: z.string().max(MAX_CONTENT),
+    tool_call_id: z.string().min(1).max(64),
+    name: toolName,
+  }),
+]);
+
+/** The request `pylab_ai` sends: the conversation, an optional JSON Schema, and the learner's functions. */
+export const aiProjectRequestSchema = z.object({
+  messages: z.array(aiProjectMessageSchema).min(1).max(MAX_MESSAGES),
+  schema: z.record(z.string(), aiJsonValueSchema).nullable().optional(),
+  tools: z
+    .array(
+      z.object({
+        name: toolName,
+        description: z.string().max(2_000),
+        parameters: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)).max(20),
+      }),
+    )
+    .max(10)
+    .nullable()
+    .optional(),
+});
+export type AiProjectRequest = z.infer<typeof aiProjectRequestSchema>;

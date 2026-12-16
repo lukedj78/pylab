@@ -41,6 +41,25 @@ describe.skipIf(!live)("Vercel Sandbox (live)", () => {
     }
   }, 120_000);
 
+  // The AI exam's final project (#20): the VM reaches PyLab's host and no other, below Python too.
+  it("with an AI gateway reaches PyLab's host only", async () => {
+    const gateway = { url: "https://pylab.ldglab.dev/api/ai-project/complete", token: "live-test" };
+    const sandbox = await client.create(sandboxCreateParams(DEFAULT_LIMITS, { aiGateway: gateway }));
+    const curl = (url: string) =>
+      sandbox.runCommand({
+        cmd: "curl",
+        args: ["-sS", "-o", "/dev/null", "--max-time", "8", url],
+        cwd: sandbox.workdir,
+        timeoutMs: 15_000,
+      });
+    try {
+      expect((await curl("https://example.com")).exitCode).not.toBe(0);
+      expect((await curl("https://pylab.ldglab.dev/api/health")).exitCode).toBe(0);
+    } finally {
+      await sandbox.stop();
+    }
+  }, 120_000);
+
   // The effective limits, measured on the real microVM (printed so the CI job summary can show them).
   it("enforces the documented limits: about 5 s of time and 128 MB of memory", async () => {
     const runner = createServerRunner({ client });

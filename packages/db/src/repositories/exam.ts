@@ -1,8 +1,11 @@
 import type { Band } from "@pylab/contracts";
-import { and, asc, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { type Db, withUser } from "../client.ts";
 import {
+  type AiProjectCallStatus,
+  aiProjectCalls,
   type ExamSkill,
+  type ExamTrack,
   examAttempts,
   examResponses,
   examRubricRuns,
@@ -27,6 +30,8 @@ export type NewExamRubricRun = {
 
 export type NewExamAttempt = {
   band: Band;
+  /** The AI track's exam (#20); the Python ladder's when absent. */
+  track?: ExamTrack;
   version: number;
   rulesVersion: string;
   carried: readonly ExamSkill[];
@@ -64,13 +69,13 @@ const isUniqueViolation = (error: unknown) =>
   ((error as { code?: string }).code === "23505" || (error as { cause?: { code?: string } }).cause?.code === "23505");
 
 export const examRepository = {
-  /** The learner's open attempt (not finished), or null. */
-  open: (db: Db, userId: string) =>
+  /** The learner's open attempt (not finished) on a track, or null. */
+  open: (db: Db, userId: string, track: ExamTrack = "python") =>
     withUser(db, userId, async (tx) => {
       const [row] = await tx
         .select()
         .from(examAttempts)
-        .where(and(eq(examAttempts.userId, userId), isNull(examAttempts.finishedAt)))
+        .where(and(eq(examAttempts.userId, userId), eq(examAttempts.track, track), isNull(examAttempts.finishedAt)))
         .limit(1);
       return row ?? null;
     }),
@@ -85,29 +90,36 @@ export const examRepository = {
       return row ?? null;
     }),
 
-  /** The learner's finished attempts at a band's exam, oldest first. */
-  finished: (db: Db, userId: string, band: Band) =>
+  /** The learner's finished attempts at a band's exam (or the AI track's, whose band is P3), oldest first. */
+  finished: (db: Db, userId: string, band: Band, track: ExamTrack = "python") =>
     withUser(db, userId, (tx) =>
       tx
         .select()
         .from(examAttempts)
-        .where(and(eq(examAttempts.userId, userId), eq(examAttempts.band, band), isNotNull(examAttempts.finishedAt)))
+        .where(
+          and(
+            eq(examAttempts.userId, userId),
+            eq(examAttempts.band, band),
+            eq(examAttempts.track, track),
+            isNotNull(examAttempts.finishedAt),
+          ),
+        )
         .orderBy(asc(examAttempts.finishedAt)),
     ),
 
-  /** The learner's last finished attempt at any band, or null. */
-  lastFinished: (db: Db, userId: string) =>
+  /** The learner's last finished attempt at any band of a track, or null. */
+  lastFinished: (db: Db, userId: string, track: ExamTrack = "python") =>
     withUser(db, userId, async (tx) => {
       const [row] = await tx
         .select()
         .from(examAttempts)
-        .where(and(eq(examAttempts.userId, userId), isNotNull(examAttempts.finishedAt)))
+        .where(and(eq(examAttempts.userId, userId), eq(examAttempts.track, track), isNotNull(examAttempts.finishedAt)))
         .orderBy(desc(examAttempts.finishedAt))
         .limit(1);
       return row ?? null;
     }),
 
-  /** Starts an attempt; with one already open, returns that one instead (`created` false). */
+  /** Starts an attempt; with one already open on its track, returns that one instead (`created` false). */
   start: (db: Db, userId: string, attempt: NewExamAttempt) =>
     withUser(db, userId, async (tx) => {
       const [created] = await tx
@@ -119,7 +131,13 @@ export const examRepository = {
       const [open] = await tx
         .select()
         .from(examAttempts)
-        .where(and(eq(examAttempts.userId, userId), isNull(examAttempts.finishedAt)))
+        .where(
+          and(
+            eq(examAttempts.userId, userId),
+            eq(examAttempts.track, attempt.track ?? "python"),
+            isNull(examAttempts.finishedAt),
+          ),
+        )
         .limit(1);
       if (!open) throw new Error("exam start returned no row");
       return { attempt: open, created: false };
@@ -293,4 +311,156 @@ export const examRepository = {
         )
         .returning();
     }),
+};
+
+export type AiProjectCallRow = typeof aiProjectCalls.$inferSelect;
+
+/** A call held against the attempt's cap, or refused because it would pass it. */
+export type AiProjectReservation =
+  | { readonly kind: "reserved"; readonly callId: string; readonly spentUsd: number }
+  | { readonly kind: "refused"; readonly spentUsd: number };
+
+/** What the calls of one run did: how many, how many the cap refused or the provider failed, and what they cost. */
+export type AiProjectRunSummary = {
+  readonly calls: number;
+  readonly refused: number;
+  readonly failed: number;
+  readonly costUsd: number;
+};
+
+/** What counts against the cap: settled calls at their cost, calls under way at what they could cost. */
+const heldUsd = sql<number>`coalesce(sum(case
+  when ${aiProjectCalls.status} = 'settled' then ${aiProjectCalls.costUsd}
+  when ${aiProjectCalls.status} = 'reserved' then ${aiProjectCalls.reservedUsd}
+  else 0 end), 0)::float8`;
+
+const settle = (status: AiProjectCallStatus, extra: Partial<AiProjectCallRow> = {}) => ({
+  status,
+  settledAt: new Date(),
+  ...extra,
+});
+
+/**
+ * The real model's calls in the AI exam's final project (#20). `reserve` holds a call's highest cost under a lock on
+ * the attempt row, so calls running at once (parallel tests, a second tab) are counted one after the other and the
+ * attempt's spend never passes `capUsd`. Always within the learner's own rows (RLS).
+ */
+export const aiProjectCallRepository = {
+  reserve: (
+    db: Db,
+    userId: string,
+    input: { attemptId: string; runId: string; reservedUsd: number; capUsd: number },
+  ): Promise<AiProjectReservation> =>
+    withUser(db, userId, async (tx) => {
+      const [attempt] = await tx
+        .select({ id: examAttempts.id })
+        .from(examAttempts)
+        .where(and(eq(examAttempts.userId, userId), eq(examAttempts.id, input.attemptId)))
+        .for("update");
+      if (!attempt) throw new Error("ai project call: no such attempt");
+      const [held] = await tx
+        .select({ usd: heldUsd })
+        .from(aiProjectCalls)
+        .where(and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.attemptId, input.attemptId)));
+      const spentUsd = Number(held?.usd ?? 0);
+      const over = spentUsd + input.reservedUsd > input.capUsd + 1e-12;
+      // One refused row per run is enough to tell the page: a program looping past the cap writes no more.
+      if (over) {
+        const [already] = await tx
+          .select({ id: aiProjectCalls.id })
+          .from(aiProjectCalls)
+          .where(
+            and(
+              eq(aiProjectCalls.userId, userId),
+              eq(aiProjectCalls.runId, input.runId),
+              eq(aiProjectCalls.status, "refused"),
+            ),
+          )
+          .limit(1);
+        if (already) return { kind: "refused", spentUsd };
+      }
+      const [row] = await tx
+        .insert(aiProjectCalls)
+        .values({
+          userId,
+          attemptId: input.attemptId,
+          runId: input.runId,
+          status: over ? "refused" : "reserved",
+          reservedUsd: over ? 0 : input.reservedUsd,
+          ...(over ? { settledAt: new Date() } : {}),
+        })
+        .returning({ id: aiProjectCalls.id });
+      if (!row) throw new Error("ai project call: insert returned no row");
+      return over ? { kind: "refused", spentUsd } : { kind: "reserved", callId: row.id, spentUsd };
+    }),
+
+  /** The answer came: the call costs what it cost (never more than it held, which the caller makes sure of). */
+  settle: (
+    db: Db,
+    userId: string,
+    callId: string,
+    usage: { costUsd: number; inputTokens: number; outputTokens: number },
+  ) =>
+    withUser(db, userId, async (tx) => {
+      await tx
+        .update(aiProjectCalls)
+        .set(settle("settled", usage))
+        .where(
+          and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.id, callId), eq(aiProjectCalls.status, "reserved")),
+        );
+    }),
+
+  /**
+   * The provider did not answer (`failed`), or refused the request itself (`rejected`): the hold is freed, the call
+   * costs nothing against the cap.
+   */
+  fail: (db: Db, userId: string, callId: string, status: "failed" | "rejected" = "failed") =>
+    withUser(db, userId, async (tx) => {
+      await tx
+        .update(aiProjectCalls)
+        .set(settle(status))
+        .where(
+          and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.id, callId), eq(aiProjectCalls.status, "reserved")),
+        );
+    }),
+
+  /** The attempt's spend so far, held calls included (USD). */
+  spent: (db: Db, userId: string, attemptId: string) =>
+    withUser(db, userId, async (tx) => {
+      const [held] = await tx
+        .select({ usd: heldUsd })
+        .from(aiProjectCalls)
+        .where(and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.attemptId, attemptId)));
+      return Number(held?.usd ?? 0);
+    }),
+
+  /** The calls of one run, for the page and the hand-in. */
+  run: (db: Db, userId: string, runId: string): Promise<AiProjectRunSummary> =>
+    withUser(db, userId, async (tx) => {
+      const [row] = await tx
+        .select({
+          calls: sql<number>`count(*)::int`,
+          refused: sql<number>`count(*) filter (where ${aiProjectCalls.status} = 'refused')::int`,
+          failed: sql<number>`count(*) filter (where ${aiProjectCalls.status} = 'failed')::int`,
+          costUsd: sql<number>`coalesce(sum(${aiProjectCalls.costUsd}) filter (where ${aiProjectCalls.status} = 'settled'), 0)::float8`,
+        })
+        .from(aiProjectCalls)
+        .where(and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.runId, runId)));
+      return {
+        calls: Number(row?.calls ?? 0),
+        refused: Number(row?.refused ?? 0),
+        failed: Number(row?.failed ?? 0),
+        costUsd: Number(row?.costUsd ?? 0),
+      };
+    }),
+
+  /** Every call of an attempt, oldest first (the submitted event's count and cost). */
+  ofAttempt: (db: Db, userId: string, attemptId: string) =>
+    withUser(db, userId, (tx) =>
+      tx
+        .select()
+        .from(aiProjectCalls)
+        .where(and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.attemptId, attemptId)))
+        .orderBy(asc(aiProjectCalls.createdAt)),
+    ),
 };

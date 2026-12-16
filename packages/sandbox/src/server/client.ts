@@ -3,9 +3,15 @@
  * implements them with @vercel/sandbox; `localProcessClient` implements them
  * with a local python3 for development and tests.
  */
+/**
+ * No network at all, or (the AI exam's final project, #20) one host only, PyLab's model endpoint: every other address
+ * is refused by the sandbox's firewall.
+ */
+export type SandboxNetwork = "deny-all" | { readonly allowHost: string };
+
 export interface SandboxCreateParams {
   region: string;
-  networkPolicy: "deny-all";
+  networkPolicy: SandboxNetwork;
   vcpus: number;
   /** Lifetime of the whole sandbox, a backstop on top of the command timeout. */
   timeoutMs: number;

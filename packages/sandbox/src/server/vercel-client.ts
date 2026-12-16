@@ -1,4 +1,12 @@
-import type { SandboxClient, SandboxHandle } from "./client.ts";
+import type { SandboxClient, SandboxHandle, SandboxNetwork } from "./client.ts";
+
+/**
+ * Our network rule in Vercel Sandbox's terms: deny-all, or a list holding the one host the AI final project may reach
+ * (#20). With a list, every address not on it is denied (@vercel/sandbox `NetworkPolicy`).
+ */
+export function vercelNetworkPolicy(network: SandboxNetwork): "deny-all" | { allow: string[] } {
+  return network === "deny-all" ? "deny-all" : { allow: [network.allowHost] };
+}
 
 export interface VercelCredentials {
   teamId: string;
@@ -20,7 +28,7 @@ export function vercelSandboxClient(credentials?: VercelCredentials): SandboxCli
       const sandbox = await Sandbox.create({
         ...(credentials ?? {}),
         region: params.region,
-        networkPolicy: params.networkPolicy,
+        networkPolicy: vercelNetworkPolicy(params.networkPolicy),
         resources: { vcpus: params.vcpus },
         timeout: params.timeoutMs,
         persistent: false,

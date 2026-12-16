@@ -45,6 +45,10 @@ export {
   type NewContentCheckRun,
 } from "./repositories/content-checks.ts";
 export {
+  type AiProjectCallRow,
+  type AiProjectReservation,
+  type AiProjectRunSummary,
+  aiProjectCallRepository,
   type ExamAttemptRow,
   ExamConflictError,
   type ExamGrade,
@@ -111,6 +115,7 @@ export { type TrackProgressRow, trackProgressRepository } from "./repositories/t
 export { dailyUsageRepository, usageDay } from "./repositories/usage.ts";
 export type { ContentStatus, ContentType } from "./schema/content.ts";
 export type { SubmissionContext, SubmissionRunner } from "./schema/enums.ts";
+export type { AiProjectCallStatus, ExamTrack } from "./schema/exam.ts";
 export * as schema from "./schema/index.ts";
 export type { SubmissionTestResult } from "./schema/submissions.ts";
 export type { BranchTrack } from "./schema/tracks.ts";
