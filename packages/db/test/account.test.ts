@@ -58,7 +58,15 @@ describe("accountRepository", () => {
         .filter((fk) => fk.rule === "n")
         .map((fk) => strip(fk.child))
         .sort(),
-    ).toEqual(["admin_audit", "admin_audit", "app_settings", "author_keys", "author_keys", "signup_invite"]);
+    ).toEqual([
+      "admin_audit",
+      "admin_audit",
+      "app_settings",
+      "author_keys",
+      "author_keys",
+      "content_check_runs",
+      "signup_invite",
+    ]);
   });
 
   it("exports the person's own data and nobody else's", async () => {

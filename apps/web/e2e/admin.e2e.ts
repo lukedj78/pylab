@@ -192,6 +192,14 @@ test.describe("the item bank and the test console", () => {
     await page.getByRole("button", { name: "Check everything" }).click();
     await expect(page.getByTestId("content-check-ok")).toContainText(/All good in release \d+/, { timeout: 45_000 });
     await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
+    // The outcome is kept, for the Overview: a full, manual run, ok, with no problem and no code.
+    const client = new pg.Client({ connectionString: databaseUrl });
+    await client.connect();
+    const { rows } = await client.query(
+      "select scope, source, ok, problems from content_check_runs order by ran_at desc limit 1",
+    );
+    await client.end();
+    expect(rows[0]).toMatchObject({ scope: "full", source: "manual", ok: true, problems: [] });
 
     await page.goto("/en/app/admin/items?q=zzz-no-such-item");
     await expect(page.getByTestId("items-empty")).toBeVisible();

@@ -1778,7 +1778,10 @@
         "title": "Exercises by band",
         "row": "{published} published",
         "summary": "{count, plural, one {# published exercise} other {# published exercises}}.",
-        "pending": "In review and failing tests appear once the checks keep their result."
+        "pending": "Run “Check everything” on the Exercises page to see the failing tests here.",
+        "rowChecked": "{published} published · {failing} failing",
+        "checked": "Last full check: {date}.",
+        "checkedStale": "Last full check: {date}; something was published since."
       },
       "exams": {
         "title": "Exams this month",

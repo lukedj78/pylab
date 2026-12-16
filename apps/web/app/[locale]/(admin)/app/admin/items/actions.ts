@@ -1,5 +1,6 @@
 "use server";
 
+import { getDb } from "@pylab/db";
 import {
   type ContentAuthor,
   type ContentCheckReport,
@@ -51,7 +52,13 @@ export async function checkAllAction(_previous: CheckAllState, formData: FormDat
   const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
   const actor = await requirePermission(locale, { itemBank: ["author"] }, "/app/admin/items");
   try {
-    return { status: "done", report: await checkPublishedContent(actor) };
+    return {
+      status: "done",
+      report: await checkPublishedContent(actor, undefined, undefined, undefined, {
+        db: getDb(),
+        userId: actor.userId,
+      }),
+    };
   } catch (error) {
     console.error("[admin/items] content check failed", error instanceof Error ? error.message : error);
     return { status: "error" };

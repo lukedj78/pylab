@@ -1,7 +1,7 @@
 import type { BudgetConfig } from "@pylab/agent-kit";
 import { roleCan } from "@pylab/auth/access";
 import type { Curriculum } from "@pylab/curriculum";
-import { adminUsersRepository, aiUsageRepository, type Db } from "@pylab/db";
+import { adminUsersRepository, aiUsageRepository, contentCheckRepository, type Db } from "@pylab/db";
 import { aiSpendDashboard, NotAdminError } from "./ai-spend.ts";
 import { loadCurriculum } from "./content.ts";
 import { listInvites } from "./invites.ts";
@@ -23,7 +23,7 @@ export type OverviewTodo = {
   expiringInvites: number;
   /** People suspended for more than 2 weeks. */
   longSuspended: number;
-  /** Exercises whose reference tests fail: null until the checks keep their result (nothing says yet). */
+  /** Exercises that fail their content checks in the latest full run; null while no full run was kept. */
   failingItems: number | null;
 };
 
@@ -37,6 +37,8 @@ export type AdminOverview = {
   /** AI cost per active user by week, oldest first, against the weekly share of the monthly target. */
   costWeeks: OverviewCostWeek[];
   weeklyTargetUsd: number | null;
+  /** The latest full run of the content checks: when, on which release, and whether a publish came after it. */
+  checks: { at: Date; stale: boolean } | null;
   /** Exercises per band. Counts only. `inReview` and `failing` are null while that data does not exist. */
   itemsByBand: { band: string; published: number; inReview: number | null; failing: number | null }[];
 };
@@ -66,25 +68,43 @@ export async function adminOverview(
   const now = deps.now ?? new Date();
   const range = deps.range ?? "30d";
   const { db } = deps;
-  const [metrics, spend, weeks, invites, longSuspended, curriculum] = await Promise.all([
+  const [metrics, spend, weeks, invites, longSuspended, curriculum, fullRun, lastRun] = await Promise.all([
     adminMetrics(actor, { db, budget: deps.budget, adminEmails: deps.adminEmails, now }),
     aiSpendDashboard(actor, { db, budget: deps.budget, now }),
     aiUsageRepository.weeklyTotals(db, { weeks: WEEKS[range], at: now }),
     listInvites({ userId: actor.userId, role: actor.role }, db),
     adminUsersRepository.suspendedBefore(db, new Date(now.getTime() - OVERVIEW_SUSPENDED_DAYS * DAY_MS), now),
     loadCurriculum({ curriculum: deps.curriculum }),
+    contentCheckRepository.latestFull(db),
+    contentCheckRepository.latest(db),
   ]);
   const limit = now.getTime() + OVERVIEW_EXPIRING_DAYS * DAY_MS;
   const expiringInvites = invites.filter((i) => i.status === "active" && i.expiresAt.getTime() <= limit).length;
 
   const bands = new Map<string, number>();
-  for (const item of curriculum.items) bands.set(item.band, (bands.get(item.band) ?? 0) + 1);
+  const bandOf = new Map<string, string>();
+  for (const item of curriculum.items) {
+    bands.set(item.band, (bands.get(item.band) ?? 0) + 1);
+    bandOf.set(item.id, item.band);
+  }
+  // Problems are named `ex-p1-03` or `ex-p1-03 starter`: the first word is the item. Lessons and exams are not here.
+  const failing = new Map<string, number>();
+  const failingIds = new Set<string>();
+  for (const problem of fullRun?.problems ?? []) {
+    const id = problem.id.split(" ")[0] as string;
+    const band = bandOf.get(id);
+    if (band && !failingIds.has(id)) {
+      failingIds.add(id);
+      failing.set(band, (failing.get(band) ?? 0) + 1);
+    }
+  }
 
   const keep = new Set(metricsMonths(now, MONTHS[range]));
   const cohorts = metrics.cohorts.filter((c) => keep.has(c.month));
   return {
     range,
-    todo: { expiringInvites, longSuspended, failingItems: null },
+    todo: { expiringInvites, longSuspended, failingItems: fullRun ? failingIds.size : null },
+    checks: fullRun ? { at: fullRun.ranAt, stale: !!lastRun && lastRun.ranAt > fullRun.ranAt } : null,
     // D7 and D30 are summed over the months shown, so the figures agree with the bars (Tutto is the Measures page's).
     metrics: {
       ...metrics,
@@ -100,7 +120,12 @@ export async function adminOverview(
     })),
     weeklyTargetUsd: spend.thresholdUsd > 0 ? (spend.thresholdUsd * 12) / 52 : null,
     itemsByBand: [...bands]
-      .map(([band, published]) => ({ band, published, inReview: null, failing: null }))
+      .map(([band, published]) => ({
+        band,
+        published,
+        inReview: null,
+        failing: fullRun ? (failing.get(band) ?? 0) : null,
+      }))
       .sort((a, b) => a.band.localeCompare(b.band)),
   };
 }

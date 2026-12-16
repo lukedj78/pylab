@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { ContentError } from "@pylab/curriculum";
 import { fakeContent } from "@pylab/curriculum/testing";
-import { type Db, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
+import { contentCheckRepository, type Db, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
 import { createServerRunner, createTrustedRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -96,8 +96,17 @@ describe("the import of a content file (#207, #210)", () => {
       expect.objectContaining({ id: exercise.id, check: "reference_passes" }),
     );
     expect(await exportFromDatabase(db)).toBeNull();
+    // A refused publish keeps no outcome: nothing was published.
+    expect(await contentCheckRepository.latest(db)).toBeNull();
     // The good content passes the checks and is published; the broken change to it is refused, even with the flag.
     expect(await importContent(db, data, { check })).toMatchObject({ action: "imported", release: 1 });
+    expect(await contentCheckRepository.latestFull(db)).toMatchObject({
+      release: 1,
+      source: "publish",
+      scope: "full",
+      ok: true,
+      problems: [],
+    });
     expect(await importContent(db, broken, { check, republish: true })).toMatchObject({
       action: "refused",
       release: 1,

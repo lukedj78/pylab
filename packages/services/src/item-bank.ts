@@ -1,9 +1,10 @@
 import { roleCan } from "@pylab/auth/access";
 import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
-import { contentRepository, getDb } from "@pylab/db";
+import { contentRepository, type Db, getDb } from "@pylab/db";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { loadCurriculum } from "./content.ts";
 import { type ContentCheckReport, type ContentCheckRunner, checkContent } from "./content-check.ts";
+import { keepOutcome } from "./content-outcome.ts";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
 import { draftCheckRunner, gradingRequest, trustedRunner } from "./sandbox.ts";
 
@@ -121,6 +122,19 @@ export async function checkPublishedContent(
   runner?: ContentCheckRunner,
   curriculum?: Curriculum,
   { sandbox, keyAuthored }: { sandbox?: ContentCheckRunner; keyAuthored?: ReadonlySet<string> } = {},
+  /** With a database, the outcome is kept (the Overview reads it); `userId` says who ran it. */
+  keep?: { db: Db; userId: string },
+): Promise<ContentCheckReport & { release: number }> {
+  const report = await checkEverything(actor, runner, curriculum, { sandbox, keyAuthored });
+  if (keep) await keepOutcome(keep.db, report.release, "full", report, { userId: keep.userId });
+  return report;
+}
+
+async function checkEverything(
+  actor: Pick<AdminActor, "role">,
+  runner: ContentCheckRunner | undefined,
+  curriculum: Curriculum | undefined,
+  { sandbox, keyAuthored }: { sandbox?: ContentCheckRunner; keyAuthored?: ReadonlySet<string> },
 ): Promise<ContentCheckReport & { release: number }> {
   if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
   const published = await loadCurriculum({ curriculum });

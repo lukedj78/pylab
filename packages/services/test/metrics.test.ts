@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
+import { keepOutcome } from "../src/content-outcome.ts";
 import {
   adminMetrics,
   adminOverview,
@@ -536,6 +537,44 @@ describe("the Measures page on the database", () => {
       expect(week.metrics.cohorts.map((c) => c.month)).toEqual(["2026-12"]);
       expect(week.metrics.d7).toEqual(week.metrics.cohorts[0]?.d7);
       expect((await adminOverview(actor, overviewDeps(db, "all"))).metrics.d7).toEqual({ eligible: 2, met: 1 });
+    });
+
+    it("keeps the outcome of a check and shows the failing exercises from the latest full run", async () => {
+      const db = await seed();
+      const none = await adminOverview(actor, overviewDeps(db));
+      expect(none.todo.failingItems).toBeNull();
+      expect(none.checks).toBeNull();
+      expect(none.itemsByBand.every((b) => b.failing === null)).toBe(true);
+
+      const broken = fake.items[0] as (typeof fake.items)[number];
+      await keepOutcome(
+        db,
+        fake.release,
+        "full",
+        {
+          ok: false,
+          runs: 10,
+          scanned: 3,
+          ms: 5,
+          problems: [
+            { id: broken.id, check: "reference_passes", detail: "2 of 3 passed" },
+            { id: `${broken.id} starter`, check: "start_fails", detail: "all pass" },
+          ],
+        },
+        { userId: "adm" },
+      );
+      const after = await adminOverview(actor, overviewDeps(db));
+      // One exercise, however many checks it fails; lessons and exams do not count.
+      expect(after.todo.failingItems).toBe(1);
+      expect(after.itemsByBand.find((b) => b.band === broken.band)?.failing).toBe(1);
+      expect(after.checks?.stale).toBe(false);
+      // A later partial publish makes the full run stale, and never clears it.
+      await keepOutcome(db, fake.release + 1, "partial", { ok: true, problems: [], runs: 1, scanned: 0, ms: 1 });
+      const stale = await adminOverview(actor, overviewDeps(db));
+      expect(stale.checks?.stale).toBe(true);
+      expect(stale.todo.failingItems).toBe(1);
+      // Only ids, checks and details are kept: no code, no tests.
+      expect(JSON.stringify(await db.select().from(schema.contentCheckRuns))).not.toContain("solution");
     });
 
     it("counts the published exercises by band", async () => {
