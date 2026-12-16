@@ -1,5 +1,6 @@
 "use server";
 
+import { getDb } from "@pylab/db";
 import { type ContentCheckReport, checkPublishedContent, type ItemRunReport, runItemReference } from "@pylab/services";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
@@ -27,14 +28,17 @@ export type CheckAllState =
 
 /**
  * "Check everything" (#7): the content checks on the published release, on the trusted runner (no sandbox). Authors
- * only; nothing is stored. The report names ids and checks, never code.
+ * only. The outcome is kept (the Overview reads it); the report names ids and checks, never code.
  */
 export async function checkAllAction(_previous: CheckAllState, formData: FormData): Promise<CheckAllState> {
   const requested = String(formData.get("locale"));
   const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
   const actor = await requirePermission(locale, { itemBank: ["author"] }, "/app/admin/items");
   try {
-    return { status: "done", report: await checkPublishedContent(actor) };
+    return {
+      status: "done",
+      report: await checkPublishedContent(actor, undefined, undefined, { db: getDb(), userId: actor.userId }),
+    };
   } catch (error) {
     console.error("[admin/items] content check failed", error instanceof Error ? error.message : error);
     return { status: "error" };

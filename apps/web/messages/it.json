@@ -1692,7 +1692,10 @@
         "title": "Esercizi per banda",
         "row": "{published} pubblicati",
         "summary": "{count, plural, one {# esercizio pubblicato} other {# esercizi pubblicati}}.",
-        "pending": "In revisione e test falliti compaiono quando i controlli conservano il risultato."
+        "pending": "Esegui «Controlla tutto» nella pagina Esercizi per vedere qui i test falliti.",
+        "rowChecked": "{published} pubblicati · {failing} falliscono",
+        "checked": "Ultimo controllo completo: {date}.",
+        "checkedStale": "Ultimo controllo completo: {date}; da allora è stato pubblicato altro."
       },
       "exams": {
         "title": "Esami del mese",

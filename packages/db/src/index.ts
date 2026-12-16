@@ -37,6 +37,11 @@ export {
   type PublishedContent,
 } from "./repositories/content.ts";
 export {
+  type ContentCheckRunRow,
+  contentCheckRepository,
+  type NewContentCheckRun,
+} from "./repositories/content-checks.ts";
+export {
   type ExamAttemptRow,
   ExamConflictError,
   type ExamGrade,

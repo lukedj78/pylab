@@ -1,8 +1,10 @@
 import { roleCan } from "@pylab/auth/access";
 import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
+import type { Db } from "@pylab/db";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { loadCurriculum } from "./content.ts";
 import { type ContentCheckReport, type ContentCheckRunner, checkContent } from "./content-check.ts";
+import { keepOutcome } from "./content-outcome.ts";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
 import { gradingRequest, trustedRunner } from "./sandbox.ts";
 
@@ -116,9 +118,12 @@ export async function checkPublishedContent(
   actor: Pick<AdminActor, "role">,
   runner?: ContentCheckRunner,
   curriculum?: Curriculum,
+  /** With a database, the outcome is kept (the Overview reads it); `userId` says who ran it. */
+  keep?: { db: Db; userId: string },
 ): Promise<ContentCheckReport & { release: number }> {
   if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
   const published = await loadCurriculum({ curriculum });
   const report = await checkContent(published, runner ?? trustedRunner());
+  if (keep) await keepOutcome(keep.db, published.release, "full", report, { userId: keep.userId });
   return { ...report, release: published.release };
 }

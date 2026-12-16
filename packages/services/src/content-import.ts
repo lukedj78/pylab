@@ -9,7 +9,13 @@ import {
   rowFingerprint,
 } from "@pylab/curriculum";
 import { contentRepository, type Db, type NewContentDraft } from "@pylab/db";
-import { type ContentCheckRunner, type ContentProblem, checkContent } from "./content-check.ts";
+import {
+  type ContentCheckReport,
+  type ContentCheckRunner,
+  type ContentProblem,
+  checkContent,
+} from "./content-check.ts";
+import { keepOutcome } from "./content-outcome.ts";
 
 /**
  * The import of the curriculum into the database (issue #207). It is the one door through which the content written in
@@ -75,9 +81,10 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
   buildContent(1, rows);
   const published = await contentRepository.loadPublished(db);
   if (!published) {
+    let checked: ContentCheckReport | null = null;
     if (options.check) {
-      const report = await checkContent(createCurriculum(buildContent(1, rows)), options.check);
-      if (!report.ok) return { action: "refused", release: null, problems: report.problems };
+      checked = await checkContent(createCurriculum(buildContent(1, rows)), options.check);
+      if (!checked.ok) return { action: "refused", release: null, problems: checked.problems };
     }
     if (options.dryRun) return { action: "dry_run", release: null, entries: rows.length, changed: [] };
     const release = await contentRepository.importRelease(db, {
@@ -85,6 +92,7 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
       publishedBy,
       note: options.note ?? "Release 1: the curriculum as written in the repository",
     });
+    if (checked) await keepOutcome(db, release, "full", checked);
     return { action: "imported", release, entries: rows.length };
   }
   const have = new Map(published.entries.map((entry) => [entry.id, entry]));
@@ -108,9 +116,10 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
     ...(published.entries as ContentRow[]).filter((entry) => !replaced.has(entry.id)),
     ...changed,
   ]);
+  let checked: ContentCheckReport | null = null;
   if (options.check) {
-    const report = await checkContent(createCurriculum(next), options.check, { only: replaced });
-    if (!report.ok) return { action: "refused", release: published.release, problems: report.problems };
+    checked = await checkContent(createCurriculum(next), options.check, { only: replaced });
+    if (!checked.ok) return { action: "refused", release: published.release, problems: checked.problems };
   }
   if (options.dryRun) return { action: "dry_run", release: published.release, entries: changed.length, changed: ids };
   if (!options.republish) return { action: "differs", release: published.release, changed: ids, missing };
@@ -119,6 +128,7 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
     publishedBy,
     note: options.note ?? "Changes from the repository",
   });
+  if (checked) await keepOutcome(db, release, "partial", checked);
   return { action: "republished", release, entries: changed.length, missing };
 }
 

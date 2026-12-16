@@ -30,6 +30,7 @@ const UNOWNED = [
   "admin_audit",
   "ai_usage",
   "app_settings",
+  "content_check_runs",
   "content_entries",
   "content_keys",
   "content_releases",

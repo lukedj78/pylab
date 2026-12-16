@@ -44,7 +44,7 @@ export default async function AdminOverviewPage({ params, searchParams }: Props)
     { role: actor.role, userId: actor.userId },
     { db: getDb(), budget: readBudgetConfig(), adminEmails: readAdminEnv().ADMIN_EMAILS, range },
   );
-  const { metrics, todo, costWeeks, weeklyTargetUsd, itemsByBand } = overview;
+  const { metrics, todo, costWeeks, weeklyTargetUsd, itemsByBand, checks } = overview;
 
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   const minutes = new Intl.NumberFormat(locale, {
@@ -63,6 +63,13 @@ export default async function AdminOverviewPage({ params, searchParams }: Props)
     new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(
       new Date(`${week}T00:00:00Z`),
     );
+  const checkDate = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: metrics.timeZone,
+  });
   const share = (met: number, of: number) => (of > 0 ? met / of : null);
 
   const todos = [
@@ -140,7 +147,11 @@ export default async function AdminOverviewPage({ params, searchParams }: Props)
     label: b.band,
     // Stops short of full: the kit colours a full bar as done.
     value: (b.published / mostItems) * 90,
-    text: t("charts.items.row", { published: b.published }),
+    text:
+      b.failing === null
+        ? t("charts.items.row", { published: b.published })
+        : t("charts.items.rowChecked", { published: b.published, failing: b.failing }),
+    tone: b.failing === null ? undefined : b.failing > 0 ? "warning" : "success",
   }));
 
   const examBars: Bar[] = metrics.exams.map((row) => ({
@@ -299,7 +310,13 @@ export default async function AdminOverviewPage({ params, searchParams }: Props)
                 {t("charts.items.summary", { count: itemsByBand.reduce((n, b) => n + b.published, 0) })}
               </p>
               <Bars bars={itemBars} />
-              <p className="m-0 text-caption text-muted-foreground">{t("charts.items.pending")}</p>
+              <p className="m-0 text-caption text-muted-foreground">
+                {checks === null
+                  ? t("charts.items.pending")
+                  : t(checks.stale ? "charts.items.checkedStale" : "charts.items.checked", {
+                      date: checkDate.format(checks.at),
+                    })}
+              </p>
             </Card>
 
             <Card className="gap-3" data-testid="overview-chart-exams">
