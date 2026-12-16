@@ -9,13 +9,13 @@ import {
   normalizeOutput,
 } from "@pylab/curriculum";
 import type { RunRequest, RunResult } from "@pylab/sandbox";
+import type { ExampleInput, ExampleResult } from "@pylab/sandbox/server";
 import { gradingRequest } from "./sandbox.ts";
 
 /**
  * The content checks (#7): what CI used to check on the real curriculum, run by the app on a release before it is
  * published and on demand from the admin. They run the programs PyLab writes itself (reference solutions, starting
- * code, buggy programs, predicted outputs, lesson examples) on the trusted runner, never in the sandbox, and look at
- * the shape of the banks.
+ * code, buggy programs, predicted outputs, lesson examples) on the trusted runner, never in the sandbox.
  *
  * A report names ids, checks and statuses only: never a program, a test, an expected or an actual output, so it can be
  * shown in the admin and printed in a log.
@@ -26,6 +26,8 @@ export interface ContentCheckRunner {
   run(request: RunRequest): Promise<RunResult>;
   /** The constructs each program uses (`null` when it does not parse), with the harness's `ast` rules. */
   constructs(sources: readonly string[]): Promise<readonly (readonly string[] | null)[]>;
+  /** One run of a program, with the traceback's last line exactly as Python prints it. */
+  example(input: ExampleInput): Promise<ExampleResult>;
 }
 
 export const CONTENT_CHECKS = [
@@ -39,7 +41,10 @@ export const CONTENT_CHECKS = [
   "predicted_output",
   /** A lesson's example prints what the lesson says, and fails with the error it says. */
   "lesson_example",
-  /** Nothing is used before the lesson that introduces it (exams: before the end of their band). */
+  /**
+   * Nothing is used before the lesson that introduces it (exams: before the end of their band), and no construct is
+   * introduced twice.
+   */
   "linear_path",
   /** The starter of an exercise with `requires` does not already use every required construct. */
   "requires_teeth",
@@ -67,11 +72,11 @@ export interface ContentCheckReport {
 
 export interface ContentCheckOptions {
   /**
-   * Check only these items and lessons (and the programs of theirs the path rules look at): what a publish of a few
-   * entries needs. Default: everything.
+   * Run the programs of these items and lessons only: what a publish of a few entries needs. The path rules (a scan,
+   * cheap) always look at everything, because a change to a lesson can break items far after it. Default: everything.
    */
   only?: ReadonlySet<string>;
-  /** Programs run at the same time. Default 8. */
+  /** Programs run at the same time. Default 8. A run that times out with others is tried again alone. */
   concurrency?: number;
 }
 
@@ -98,15 +103,10 @@ function runDetail(result: RunResult): string {
   return `wrong output, ${passed}/${result.tests.length} tests pass`;
 }
 
-/** The last line Python prints for an error: `ValueError: bad` or, without a message, `ValueError`. */
-function lastLine(type: string, message: string | null): string {
-  const text = (message ?? "").replace(new RegExp(`^${type}: ?`), "");
-  return text ? `${type}: ${text}` : type;
-}
-
 async function pool<T>(items: readonly T[], concurrency: number, work: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
-  const lanes = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, async () => {
+  const width = Number.isFinite(concurrency) && concurrency >= 1 ? Math.floor(concurrency) : 1;
+  const lanes = Array.from({ length: Math.min(width, items.length) }, async () => {
     while (next < items.length) {
       const item = items[next++] as T;
       await work(item);
@@ -142,8 +142,8 @@ function itemRunChecks(item: Item): RunCheck[] {
         verdict: (result) => {
           if (result.status !== "ok" && result.status !== "error") return result.status;
           const printed = normalizeOutput(result.tests[0]?.stdout ?? "");
-          const matching = item.options.filter((option) => normalizeOutput(option) === printed).length;
-          if (normalizeOutput(item.options[item.answer]) !== printed) return "the key is not what the program prints";
+          const matching = item.options.filter((option) => option === printed).length;
+          if (item.options[item.answer] !== printed) return "the key is not what the program prints";
           return matching === 1 ? null : `${matching} options match what the program prints`;
         },
       },
@@ -161,28 +161,33 @@ function itemRunChecks(item: Item): RunCheck[] {
       check: "start_fails",
       // Output alone: a starter that misses a required construct but prints the right thing is `requires_teeth`'s job.
       request: { ...gradingRequest(item, startingProgram(item)), requires: undefined },
+      // A timeout or the memory cap is a failure (an endless countdown), a run with no answer is not.
       verdict: (result) =>
-        result.tests.length > 0 && result.tests.every((test) => test.passed) ? "the starting code passes" : null,
+        result.status === "crashed"
+          ? "crashed"
+          : result.tests.length > 0 && result.tests.every((test) => test.passed)
+            ? "the starting code passes"
+            : null,
     },
   ];
   return checks;
 }
 
-function lessonRunCheck(lesson: Lesson): RunCheck {
+/** A lesson's example, run once: it prints what the lesson says and fails with the error it shows, if any. */
+async function lessonExampleProblem(lesson: Lesson, runner: ContentCheckRunner): Promise<ContentProblem | null> {
   const { code, stdin, stdout, error, ai } = lesson.discover.example;
-  return {
-    id: `${lesson.id} example`,
-    check: "lesson_example",
-    request: { code, cases: [{ name: "example", stdin, stdout }], ...(ai?.length ? { ai: [...ai] } : {}) },
-    verdict: (result) => {
-      if (result.status !== "ok" && result.status !== "error") return result.status;
-      const run = result.tests[0];
-      if (!run) return "did not run";
-      const raised = run.errorType ? lastLine(run.errorType, run.message) : null;
-      if (raised !== (error ?? null)) return raised ? `raises ${run.errorType}` : "does not raise the error it shows";
-      return normalizeOutput(run.stdout ?? "") === normalizeOutput(stdout) ? null : "prints something else";
-    },
-  };
+  const id = `${lesson.id} example`;
+  let detail: string | null;
+  try {
+    const result = await runner.example({ code, stdin, ...(ai?.length ? { ai: [...ai] } : {}) });
+    if (result.status !== "ok") detail = result.status;
+    else if (result.error !== (error ?? null)) {
+      detail = result.error ? `raises ${result.error.split(":")[0]}` : "does not raise the error it shows";
+    } else detail = normalizeOutput(result.stdout) === stdout ? null : "prints something else";
+  } catch (failure) {
+    detail = `crashed (${failure instanceof Error ? failure.name : "unknown"})`;
+  }
+  return detail ? { id, check: "lesson_example", detail } : null;
 }
 
 function smallFixProblem(item: Item): ContentProblem | null {
@@ -223,7 +228,8 @@ function pathScans(curriculum: Curriculum): ScanCheck[] {
     const ids = "discover" in step ? [...step.practice, ...step.check] : [step.item];
     for (const id of ids) {
       const item = curriculum.getItem(id);
-      if (item) scans.push(...itemScans(item, allowed));
+      // The code of a lesson's multiple-choice question is not checked along the path (as in CI); an exam's is.
+      if (item && item.kind !== "multiple_choice") scans.push(...itemScans(item, allowed));
     }
   }
   // Exams use what the lessons of their band and of the bands before it teach.
@@ -287,22 +293,47 @@ export async function checkContent(
     if (problem) problems.push(problem);
   }
 
-  // Programs: every check runs on its own, so one broken item never hides another.
-  const runs = [...items.flatMap(itemRunChecks), ...lessons.map(lessonRunCheck)];
-  await pool(runs, options.concurrency ?? 8, async (check) => {
+  // Programs: every check runs on its own, so one broken item never hides another. A run that timed out next to
+  // others is tried again alone before it counts: the time limit covers all of an item's tests together.
+  const runs = items.flatMap(itemRunChecks);
+  const retry: RunCheck[] = [];
+  const attempt = async (check: RunCheck, alone: boolean) => {
     let detail: string | null;
     try {
-      detail = check.verdict(await runner.run(check.request));
+      const result = await runner.run(check.request);
+      detail = check.verdict(result);
+      if (detail && result.status === "timeout" && !alone) {
+        retry.push(check);
+        return;
+      }
     } catch (error) {
       detail = `crashed (${error instanceof Error ? error.name : "unknown"})`;
     }
     if (detail) problems.push({ id: check.id, check: check.check, detail });
+  };
+  const concurrency = options.concurrency ?? 8;
+  await pool(runs, concurrency, (check) => attempt(check, false));
+  await pool(lessons, concurrency, async (lesson) => {
+    const problem = await lessonExampleProblem(lesson, runner);
+    if (problem) problems.push(problem);
   });
+  for (const check of retry) await attempt(check, true);
 
-  // The path's linearity, on every program it shows or expects.
-  const scans = pathScans(curriculum).filter((scan) => wanted(scan.id));
+  // The path's linearity, on every program it shows or expects: always all of them (see `only`).
+  const lessonsIntroducing = new Map<string, string[]>();
+  for (const lesson of curriculum.modules.flatMap((module) => module.lessons)) {
+    for (const construct of lesson.introduces) {
+      lessonsIntroducing.set(construct, [...(lessonsIntroducing.get(construct) ?? []), lesson.id]);
+    }
+  }
+  for (const [construct, ids] of lessonsIntroducing) {
+    if (ids.length > 1) {
+      problems.push({ id: ids[1] as string, check: "linear_path", detail: `introduces ${construct} again` });
+    }
+  }
+  const scans = pathScans(curriculum);
   const exercises = [...curriculum.items, ...curriculum.examItems].filter(
-    (item): item is Extract<Item, { kind: "code_exercise" }> => item.kind === "code_exercise" && wanted(item.id),
+    (item): item is Extract<Item, { kind: "code_exercise" }> => item.kind === "code_exercise",
   );
   const found = await runner.constructs([
     ...scans.map((scan) => scan.source),
@@ -346,7 +377,7 @@ export async function checkContent(
   return {
     ok: problems.length === 0,
     problems,
-    runs: runs.length,
+    runs: runs.length + lessons.length,
     scanned: found.length,
     ms: Date.now() - started,
   };

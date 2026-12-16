@@ -30,6 +30,25 @@ describe("trusted runner with a local python3", () => {
     expect(found[2]).toEqual(expect.arrayContaining(["open", "with", "append_mode"]));
   });
 
+  it("runs an example once and reports the traceback's last line as Python prints it", async () => {
+    expect(await runner.example({ code: "print(input())\n", stdin: "hi\n" })).toEqual({
+      status: "ok",
+      stdout: "hi\n",
+      error: null,
+    });
+    const failed = await runner.example({ code: "import json\nprint('a')\njson.loads('{')\n" });
+    expect(failed.stdout).toBe("a\n");
+    expect(failed.error).toMatch(/^json\.decoder\.JSONDecodeError: /);
+  });
+
+  it("stops an example at the time limit", async () => {
+    const quick = createTrustedRunner({
+      client: localProcessClient(),
+      limits: { timeoutMs: 500, memoryMb: 128, maxOutputBytes: 1024 },
+    });
+    expect((await quick.example({ code: "while True:\n    pass\n" })).status).toBe("timeout");
+  });
+
   it("scans in batches and keeps the order", async () => {
     const sources = Array.from({ length: 901 }, (_, i) => (i % 2 === 0 ? "x = 1 + 2\n" : "while False:\n    pass\n"));
     const found = await runner.constructs(sources);

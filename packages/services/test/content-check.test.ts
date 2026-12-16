@@ -125,9 +125,99 @@ describe("checkContent on the fake curriculum", () => {
           throw new TypeError("boom");
         },
         constructs: (sources) => runner.constructs(sources),
+        example: (input) => runner.example(input),
       },
       { only: new Set([item.id]) },
     );
     expect(report.problems).toContainEqual({ id: item.id, check: "reference_passes", detail: "crashed (TypeError)" });
+  });
+
+  it("compares a lesson example's error with the traceback's last line as Python prints it", async () => {
+    const data = structuredClone(fakeContent());
+    const lesson = data.modules[0]?.lessons[0];
+    if (!lesson) throw new Error("the fake curriculum has no lesson");
+    const example = lesson.discover.example as { code: string; stdout: string; error?: string };
+    const only = { only: new Set([lesson.id]) };
+    // Python 3.10+ adds a suggestion to the traceback that str(exception) does not have.
+    example.code = "name = 'Ada'\nprint('hi')\nprint(nme)\n";
+    example.stdout = "hi";
+    example.error = "NameError: name 'nme' is not defined. Did you mean: 'name'?";
+    expect((await checkContent(curriculumOf(data), runner, only)).problems).toEqual([]);
+    example.error = "NameError: name 'nme' is not defined";
+    expect((await checkContent(curriculumOf(data), runner, only)).problems).toEqual([
+      { id: `${lesson.id} example`, check: "lesson_example", detail: "raises NameError" },
+    ]);
+    // A program that does not compile.
+    example.code = "print('hi'\n";
+    example.stdout = "";
+    example.error = "SyntaxError: '(' was never closed";
+    expect((await checkContent(curriculumOf(data), runner, only)).problems).toEqual([]);
+  });
+
+  it("finds a construct introduced by two lessons", async () => {
+    const data = structuredClone(fakeContent());
+    const [first, second] = data.modules[0]?.lessons ?? [];
+    if (!first || !second) throw new Error("the fake curriculum has fewer than two lessons");
+    const construct = first.introduces[0];
+    (second as unknown as { introduces: string[] }).introduces = [...second.introduces, construct as string];
+    const report = await checkContent(curriculumOf(data), runner, { only: new Set() });
+    expect(report.problems).toContainEqual({
+      id: second.id,
+      check: "linear_path",
+      detail: `introduces ${construct} again`,
+    });
+  });
+
+  it("checks the whole path even when it runs the programs of a few entries only", async () => {
+    const item = firstOf("code_exercise");
+    const other = fakeContent().items.find(
+      (candidate) => candidate.kind === "code_exercise" && candidate.id !== item.id,
+    );
+    if (!other) throw new Error("the fake curriculum has one code exercise");
+    const report = await checkContent(
+      curriculumOf(
+        withItem(
+          other.id,
+          (it) => ({ ...it, solution: `${(it as typeof item).solution}\nx = {n for n in range(2)}\n` }) as Item,
+        ),
+      ),
+      runner,
+      { only: new Set([item.id]) },
+    );
+    expect(report.problems).toContainEqual({
+      id: `${other.id} solution`,
+      check: "linear_path",
+      detail: expect.stringContaining("set_comp"),
+    });
+    expect(report.problems.filter((problem) => problem.check === "reference_passes")).toEqual([]);
+  });
+
+  it("does not check a lesson's multiple-choice code along the path, as CI never did", async () => {
+    const item = firstOf("multiple_choice");
+    const report = await checkContent(
+      curriculumOf(withItem(item.id, (it) => ({ ...it, code: "squares = [n * n for n in range(3)]\n" }) as Item)),
+      runner,
+      { only: new Set([item.id]) },
+    );
+    expect(report.problems).toEqual([]);
+  });
+
+  it("runs every program even with a concurrency that is not a number", async () => {
+    const item = firstOf("code_exercise");
+    let calls = 0;
+    const report = await checkContent(
+      curriculumOf(fakeContent()),
+      {
+        run: (request) => {
+          calls++;
+          return runner.run(request);
+        },
+        constructs: (sources) => runner.constructs(sources),
+        example: (input) => runner.example(input),
+      },
+      { only: new Set([item.id]), concurrency: Number.NaN },
+    );
+    expect(calls).toBe(2);
+    expect(report.ok).toBe(true);
   });
 });
