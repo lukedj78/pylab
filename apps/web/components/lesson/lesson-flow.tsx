@@ -413,6 +413,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
         lessonId={view.id}
         lang={lang}
         item={page?.kind === "item" ? page.item : null}
+        docRefs={view.docRefs}
         hints={page?.kind === "item" ? (view.progress.hints[page.item.id] ?? 0) : 0}
         request={tutor}
         onRequestHandled={() => setTutor(null)}
