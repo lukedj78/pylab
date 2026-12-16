@@ -2,11 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
-import { eurosToUsd, readUsdPerEur } from "@pylab/agent-kit";
+import { estimateCostUsd, eurosToUsd, readUsdPerEur, toAnthropicModelId } from "@pylab/agent-kit";
 import { aiProjectRequestSchema } from "@pylab/contracts";
 import { buildContent, type ContentData, contentRowsOf, createCurriculum } from "@pylab/curriculum";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { DEFAULT_AI_PROJECT_CAP_EUR, priceOf, routerAiProjectModel } from "@pylab/services";
+import { APICallError } from "ai";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -52,12 +53,21 @@ describe.skipIf(!live || !process.env.PYLAB_CONTENT_FILE)("the AI exam's final p
         body += chunk;
       });
       req.on("end", async () => {
-        const parsed = aiProjectRequestSchema.safeParse(JSON.parse(body || "null"));
+        let json: unknown = null;
+        try {
+          json = JSON.parse(body);
+        } catch {}
+        const parsed = aiProjectRequestSchema.safeParse(json);
         if (!parsed.success) return void res.writeHead(400).end(JSON.stringify({ error: "bad_request" }));
         try {
           const reply = await model.call(parsed.data, "live-eval", AbortSignal.timeout(45_000));
+          // As the service counts it (ai-project.ts), without the hold's clamp: the eval measures the real cost.
           const costUsd =
             reply.costUsd ??
+            estimateCostUsd(
+              model.ref.provider === "gateway" ? (toAnthropicModelId(model.ref.modelId) ?? "") : model.ref.modelId,
+              { ...reply.usage, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            ) ??
             (reply.usage.inputTokens * price.input + reply.usage.outputTokens * price.output) / 1_000_000;
           spentUsd += costUsd;
           calls += 1;
@@ -72,6 +82,11 @@ describe.skipIf(!live || !process.env.PYLAB_CONTENT_FILE)("the AI exam's final p
             }),
           );
         } catch (error) {
+          const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+          if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+            console.error(`[live] the model refused a request (${status})`);
+            return void res.writeHead(400).end(JSON.stringify({ error: "refused_by_model" }));
+          }
           console.error(`[live] the model did not answer (${error instanceof Error ? error.name : "error"})`);
           res.writeHead(503).end(JSON.stringify({ error: "unavailable" }));
         }
