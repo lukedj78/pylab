@@ -1,8 +1,6 @@
 import { type Permissions, roleCan } from "@pylab/auth/access";
 import {
-  type AdminUserRow,
   adminAuditRepository,
-  adminUsersRepository,
   type Db,
   getDb,
   type InviteLookup,
@@ -122,14 +120,4 @@ export async function acceptInvite(code: string, email: string, db: Db = getDb()
   return (await signupRepository.claimInvite(db, code, address)) === "claimed" ? "ok" : "invalid";
 }
 
-/** The people with an account for the admin Users page (I1), newest first; `search` matches email or name. */
 export type { AdminUserRow, InviteLookup, InviteRow, InviteStatus } from "@pylab/db";
-
-export async function listUsers(
-  actor: AdminActor,
-  { search = "" }: { search?: string } = {},
-  db: Db = getDb(),
-): Promise<{ rows: AdminUserRow[]; total: number }> {
-  assertCan(actor, { user: ["list"] });
-  return adminUsersRepository.list(db, { search, limit: 200 });
-}

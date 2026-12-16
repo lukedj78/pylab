@@ -11,7 +11,13 @@ export {
   adminAuditRepository,
   type NewAdminAuditRow,
 } from "./repositories/admin-audit.ts";
-export { type AdminUserRow, adminUsersRepository } from "./repositories/admin-users.ts";
+export {
+  ADMIN_USER_FILTERS,
+  type AdminUserAccess,
+  type AdminUserFilter,
+  type AdminUserRow,
+  adminUsersRepository,
+} from "./repositories/admin-users.ts";
 export {
   type AiUsageDay,
   type AiUsageGroup,

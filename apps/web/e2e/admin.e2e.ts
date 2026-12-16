@@ -1,6 +1,7 @@
 import pg from "pg";
 import { ADMIN_EMAIL, databaseUrl } from "../playwright.config";
 import { expect, test } from "./coverage";
+import { axe } from "./exam-steps";
 import { freshEmail, signUpWithInvite } from "./invitee";
 import { signInWithCode } from "./outbox";
 
@@ -10,43 +11,111 @@ test.describe
     const person = freshEmail("managed");
     const invited = freshEmail("invited");
 
-    test("the admin suspends, reactivates, promotes and signs out a person", async ({ page, browser }) => {
+    test("the admin filters the list, then changes a person's role and state on their page (J4, J5)", async ({
+      page,
+      browser,
+    }) => {
       const learner = await (await browser.newContext()).newPage();
       await signUpWithInvite(learner, "en", person);
 
       await signInWithCode(page, ADMIN_EMAIL);
       await page.goto("/en/app/admin/users");
       const row = page.getByTestId("admin-user-row").filter({ hasText: person });
-      const open = async (action: string) => {
-        await row.getByRole("button", { name: `Actions for ${person}` }).click();
-        await page.getByRole("menuitem", { name: action }).click();
-      };
+      await expect(row).toContainText("active");
+      // Filters: the person is not an admin; the admin is.
+      await page.getByRole("link", { name: "Admins", exact: true }).click();
+      await expect(page).toHaveURL(/filter=admin/);
+      await expect(page.getByTestId("admin-user-row").filter({ hasText: ADMIN_EMAIL })).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await page.getByRole("link", { name: "All", exact: true }).click();
+      await expect(page).toHaveURL(/\/en\/app\/admin\/users$/);
+      await page.getByRole("searchbox").fill(person);
+      await page.getByRole("searchbox").press("Enter");
+      await expect(page.getByTestId("admin-user-row")).toHaveCount(1);
+      await expect(page.getByTestId("admin-invite-user")).toHaveAttribute("href", "/en/app/admin/invites");
 
-      await open("Suspend");
-      await page.getByRole("dialog").getByRole("button", { name: "Suspend" }).click();
-      await expect(row).toContainText("suspended");
+      // J5: the person's page, with no way to change one's own account.
+      await row.getByRole("link").click();
+      await expect(page.getByTestId("admin-user-page")).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "You are here" })).toContainText("Users");
+      await expect(page.getByTestId("admin-user-sessions")).toHaveText("1");
+      await axe(page);
+      const form = page.getByTestId("admin-user-form");
+      const save = form.getByRole("button", { name: "Save changes" });
 
-      await open("Reactivate");
-      await page.getByRole("dialog").getByRole("button", { name: "Reactivate" }).click();
-      await expect(row).not.toContainText("suspended");
-
-      await open("Change role");
-      await page.getByRole("dialog").getByRole("combobox").selectOption("editor");
-      await page.getByRole("dialog").getByRole("button", { name: "Change role" }).click();
-      await expect(row).toContainText("editor");
-
-      // An editor cannot be suspended: the server says so and the dialog stays.
-      await open("Suspend");
-      await page.getByRole("dialog").getByRole("button", { name: "Suspend" }).click();
-      await expect(page.getByText("An admin or an editor cannot be suspended: change the role first.")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toBeHidden();
-
-      await open("Sign out everywhere");
-      await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
+      // Suspend: the person is out at once, and their data stays.
+      await form.getByRole("switch").click();
+      await save.click();
+      await expect(page.getByTestId("admin-user-status")).toHaveText("suspended");
+      await expect(page.getByTestId("admin-user-sessions")).toHaveText("0");
       await learner.goto("/en/app");
       await expect(learner).toHaveURL(/\/en\/sign-in/);
+
+      // Reactivate and make them an admin in one save; an admin cannot then be suspended.
+      await form.getByRole("switch").click();
+      await form.getByTestId("admin-role-admin").click();
+      await save.click();
+      await expect(page.getByTestId("admin-user-status")).toHaveText("active");
+      await expect(form.getByText("Changes saved.")).toBeVisible();
+      await form.getByRole("switch").click();
+      await expect(form.getByTestId("admin-user-staff-note")).toBeVisible();
+      await expect(save).toBeDisabled();
+      await form.getByRole("button", { name: "Cancel" }).click();
+      await expect(form.getByRole("switch")).toBeChecked();
+
+      // Back to a user, and "End all" closes the sessions they open again.
+      await form.getByTestId("admin-role-user").click();
+      await save.click();
+      await expect(form.getByText("Changes saved.")).toBeVisible();
+      await signInWithCode(learner, person);
+      await page.reload();
+      await page.getByTestId("admin-user-end-sessions").click();
+      await page.getByRole("dialog").getByRole("button", { name: "End all" }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page.getByTestId("admin-user-sessions")).toHaveText("0");
+      await learner.goto("/en/app");
+      await expect(learner).toHaveURL(/\/en\/sign-in/);
+
+      // Each change is recorded with who did it and the state before and after.
+      const db = new pg.Client({ connectionString: databaseUrl });
+      await db.connect();
+      try {
+        const { rows } = await db.query<{ action: string; detail: Record<string, unknown> }>(
+          `select a.action, a.detail from admin_audit a join "user" u on u.id = a.target_user_id
+           where u.email = $1 order by a.at`,
+          [person],
+        );
+        // Reactivate and promote in one save: the reactivation first (a suspended account cannot become staff).
+        expect(rows.map((r) => r.action)).toEqual(["ban", "unban", "set-role", "set-role", "revoke-sessions"]);
+        expect(rows[0]?.detail).toMatchObject({ from: "active", to: "suspended" });
+        expect(rows[1]?.detail).toMatchObject({ from: "suspended", to: "active" });
+        expect(rows[2]?.detail).toMatchObject({ from: "user", to: "admin" });
+      } finally {
+        await db.end();
+      }
+
+      // My own page: nothing to change.
+      await page.goto("/en/app/admin/users?filter=admin");
+      await page.getByTestId("admin-user-row").filter({ hasText: ADMIN_EMAIL }).getByRole("link").click();
+      await expect(page.getByTestId("admin-user-locked")).toBeVisible();
+      await expect(page.getByTestId("admin-user-form").getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    test("on a phone the list is cards and the user page fits (J4, J5)", async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+      const page = await context.newPage();
+      await signInWithCode(page, ADMIN_EMAIL);
+      await page.goto("/en/app/admin/users");
+      await expect(page.getByTestId("admin-users")).toBeHidden();
+      const card = page.getByTestId("admin-user-card").filter({ hasText: person });
+      await expect(card).toBeVisible();
+      await axe(page);
+      await card.getByRole("link").click();
+      await expect(page.getByTestId("admin-user-form")).toBeVisible();
+      await axe(page);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      await context.close();
     });
 
     test("the admin invites an address, then revokes the invite", async ({ page }) => {

@@ -11,7 +11,6 @@ import {
   INVITE_DAYS,
   InvalidEmailError,
   listInvites,
-  listUsers,
   lookupInvite,
   NotAllowedError,
   revokeInvite,
@@ -94,15 +93,5 @@ describe("invites", () => {
   it("accepts plus-addressed emails", () => {
     expect(cleanEmail("Luca+Tag@Gmail.com")).toBe("luca+tag@gmail.com");
     expect(cleanEmail("learner+user@example.com")).toBe("learner+user@example.com");
-  });
-});
-
-describe("admin users", () => {
-  it("are listed for admins only", async () => {
-    const { rows, total } = await listUsers(admin, {}, db);
-    expect(total).toBe(2);
-    expect(rows.map((r) => r.email).sort()).toEqual(["luca@pylab.test", "marco@pylab.test"]);
-    expect((await listUsers(admin, { search: "marco" }, db)).total).toBe(1);
-    await expect(listUsers(author, {}, db)).rejects.toBeInstanceOf(NotAllowedError);
   });
 });
