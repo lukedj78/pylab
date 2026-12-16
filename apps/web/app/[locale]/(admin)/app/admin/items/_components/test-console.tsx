@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { TestResult, TestResults } from "@/components/ui/test-results";
+import { Link } from "@/i18n/navigation";
 import { type RunItemState, runItemAction } from "../actions";
 
 const idle: RunItemState = { status: "idle" };
@@ -70,6 +71,12 @@ export function TestConsole({ itemId, repoUrl }: { itemId: string; repoUrl: stri
           <Icon name="play" />
           {pending ? t("running") : report ? t("runAgain") : t("run")}
         </Button>
+        <Link
+          href={{ pathname: "/app/admin/items/draft", query: { id: itemId } }}
+          className={buttonClass({ variant: "outline" })}
+        >
+          {t("newVersion")}
+        </Link>
         <a href={repoUrl} target="_blank" rel="noreferrer" className={buttonClass({ variant: "outline" })}>
           {t("openRepo")}
         </a>

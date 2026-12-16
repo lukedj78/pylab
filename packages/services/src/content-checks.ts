@@ -3,6 +3,8 @@
  * services: `checkContent` in content-check.ts runs them.
  */
 export const CONTENT_CHECKS = [
+  /** Every entry fits its schema and finds what it refers to (a draft, #8: the release its publish would make). */
+  "valid_content",
   /** The reference solution passes every test, hidden ones included, with its `requires` and recorded responses. */
   "reference_passes",
   /** The starting code (starter, buggy program, template left blank) fails at least one test. */

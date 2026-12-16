@@ -1,6 +1,8 @@
-import { listItemBank } from "@pylab/services";
+import { listAuthorKeys, listDrafts, listItemBank } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { LinkButton } from "@/components/pylab/link-button";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -10,12 +12,14 @@ import { Link } from "@/i18n/navigation";
 import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { RecordCard, RecordCards } from "../_components/record-cards";
+import { AuthorKeys } from "./_components/author-keys";
 import { ContentCheck } from "./_components/content-check";
+import { Drafts } from "./_components/drafts";
 import { TestConsole } from "./_components/test-console";
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string | string[]; item?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; item?: string | string[]; draft?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
@@ -33,9 +37,10 @@ const REPO = "https://github.com/lukedj78/pylab";
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "").trim().slice(0, 100);
 
 /**
- * I3, Items: the practice item bank, read-only, and for authors a console that runs the reference solution of the
- * chosen item against its tests, and "Check everything", the content checks on the published release (#7). Both run on
- * the trusted runner, not in the sandbox. Editors see the list; the console and the check need itemBank:author.
+ * I3, Items: the practice item bank and the open drafts. Editors read both. Authors also write drafts (the editor),
+ * check them in the sandbox and publish practice content (#8), run a published item's reference solution in the
+ * console, and "Check everything", the content checks on the published release (#7, on the trusted runner). Only an
+ * admin publishes exam and placement items, and makes or revokes the author API keys.
  */
 export default async function AdminItemsPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -46,22 +51,41 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
   const query = one(sp.q);
   const chosen = one(sp.item);
   const lang = locale === "it" ? "it" : "en";
-  const { rows, total, matching } = await listItemBank(actor, { search: query });
-  const canRun = await callerCan({ itemBank: ["author"] });
+  const saved = one(sp.draft);
+  const [{ rows, total, matching }, drafts, canRun, canKeys] = await Promise.all([
+    listItemBank(actor, { search: query }),
+    listDrafts(actor),
+    callerCan({ itemBank: ["author"] }),
+    callerCan({ authorKey: ["manage"] }),
+  ]);
+  const keys = canKeys ? await listAuthorKeys(actor) : [];
   const selected = rows.find((row) => row.id === chosen);
 
   return (
     <>
       <AdminTitle
         aside={
-          <form method="get" className="w-full sm:w-56">
-            <Input name="q" type="search" defaultValue={query} aria-label={t("search")} placeholder={t("search")} />
-          </form>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            {canRun && (
+              <LinkButton href="/app/admin/items/draft" variant="outline" data-testid="new-draft">
+                {t("newDraft")}
+              </LinkButton>
+            )}
+            <form method="get" className="w-full sm:w-56">
+              <Input name="q" type="search" defaultValue={query} aria-label={t("search")} placeholder={t("search")} />
+            </form>
+          </div>
         }
       >
         {t("titleCount", { count: total })}
       </AdminTitle>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">{t("note")}</p>
+      {saved && (
+        <Alert variant="success" appearance="soft" live className="mb-4" data-testid="draft-saved">
+          <AlertTitle>{t("drafts.saved", { id: saved })}</AlertTitle>
+        </Alert>
+      )}
+      <Drafts drafts={drafts} lang={lang} />
       {canRun && <ContentCheck />}
 
       {rows.length === 0 ? (
@@ -176,6 +200,7 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
       ) : canRun && rows.length > 0 ? (
         <p className="m-0 text-sm text-muted-foreground">{t("pick")}</p>
       ) : null}
+      {canKeys && <AuthorKeys keys={keys} locale={locale} />}
     </>
   );
 }

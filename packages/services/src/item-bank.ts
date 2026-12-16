@@ -1,17 +1,18 @@
 import { roleCan } from "@pylab/auth/access";
 import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
-import type { Db } from "@pylab/db";
+import { contentRepository, type Db, getDb } from "@pylab/db";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { loadCurriculum } from "./content.ts";
 import { type ContentCheckReport, type ContentCheckRunner, checkContent } from "./content-check.ts";
 import { keepOutcome } from "./content-outcome.ts";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
-import { gradingRequest, trustedRunner } from "./sandbox.ts";
+import { draftCheckRunner, gradingRequest, trustedRunner } from "./sandbox.ts";
 
 /**
  * The item bank for the admin pages (I3): a read-only list for editors, and for authors a console that runs an item's
  * reference solution against its tests, and "Check everything", the content checks on the published release (#7).
- * Both run on the trusted runner, not in the sandbox: reference solutions are PyLab's own code. Only the practice bank
+ * Both run on the trusted runner, not in the sandbox: reference solutions are PyLab's own code. What an author API key
+ * wrote (#8) is the exception: nobody reviewed it, so it runs in the sandbox. Only the practice bank
  * is listed: placement and exam items stay out of reach until their moment (DESIGN §Riservatezza).
  */
 
@@ -88,7 +89,8 @@ export async function runItemReference(
   const item = (await loadCurriculum({ curriculum })).getItem(itemId);
   if (!item || !isCodeItem(item)) return null;
   const code = item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
-  const result = await (runner ?? trustedRunner()).run(gradingRequest(item, code));
+  const byKey = !runner && !curriculum && (await contentRepository.keyAuthoredPublished(getDb())).has(item.id);
+  const result = await (runner ?? (byKey ? draftCheckRunner() : trustedRunner())).run(gradingRequest(item, code));
   const tests = item.tests.map((test): ItemRunTest => {
     const run = result.tests.find((r) => r.name === test.name);
     const passed = run?.passed === true;
@@ -112,18 +114,57 @@ export async function runItemReference(
 
 /**
  * "Check everything" (#7): the content checks on the published release, every bank (exams and placement included) and
- * every lesson, on the trusted runner. The report names ids and checks, never code or tests. Authors only.
+ * every lesson. PyLab's own content runs on the trusted runner; what an author API key wrote and published (#8) runs in
+ * the sandbox, since no person reviewed it. The report names ids and checks, never code or tests. Authors only.
  */
 export async function checkPublishedContent(
   actor: Pick<AdminActor, "role">,
   runner?: ContentCheckRunner,
   curriculum?: Curriculum,
+  { sandbox, keyAuthored }: { sandbox?: ContentCheckRunner; keyAuthored?: ReadonlySet<string> } = {},
   /** With a database, the outcome is kept (the Overview reads it); `userId` says who ran it. */
   keep?: { db: Db; userId: string },
 ): Promise<ContentCheckReport & { release: number }> {
+  const report = await checkEverything(actor, runner, curriculum, { sandbox, keyAuthored });
+  if (keep) await keepOutcome(keep.db, report.release, "full", report, { userId: keep.userId });
+  return report;
+}
+
+async function checkEverything(
+  actor: Pick<AdminActor, "role">,
+  runner: ContentCheckRunner | undefined,
+  curriculum: Curriculum | undefined,
+  { sandbox, keyAuthored }: { sandbox?: ContentCheckRunner; keyAuthored?: ReadonlySet<string> },
+): Promise<ContentCheckReport & { release: number }> {
   if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
   const published = await loadCurriculum({ curriculum });
-  const report = await checkContent(published, runner ?? trustedRunner());
-  if (keep) await keepOutcome(keep.db, published.release, "full", report, { userId: keep.userId });
-  return { ...report, release: published.release };
+  const fromKeys =
+    keyAuthored ?? (curriculum ? new Set<string>() : await contentRepository.keyAuthoredPublished(getDb()));
+  if (fromKeys.size === 0) {
+    return { ...(await checkContent(published, runner ?? trustedRunner())), release: published.release };
+  }
+  const everything = [
+    ...published.items,
+    ...published.placementItems,
+    ...published.examItems,
+    ...published.modules.flatMap((module) => module.lessons),
+    ...published.aiModules.flatMap((module) => module.lessons),
+  ].map((entry) => entry.id);
+  const ours = new Set(everything.filter((id) => !fromKeys.has(id)));
+  // The path scan (Python `ast`, which parses and never runs a program) stays on the trusted runner, over everything.
+  const [trusted, sandboxed] = await Promise.all([
+    checkContent(published, runner ?? trustedRunner(), { only: ours }),
+    checkContent(published, sandbox ?? draftCheckRunner(), { only: new Set(fromKeys), scan: false, concurrency: 4 }),
+  ]);
+  const problems = [...trusted.problems, ...sandboxed.problems].sort(
+    (a, b) => a.id.localeCompare(b.id) || a.check.localeCompare(b.check),
+  );
+  return {
+    ok: problems.length === 0,
+    problems,
+    runs: trusted.runs + sandboxed.runs,
+    scanned: trusted.scanned,
+    ms: Math.max(trusted.ms, sandboxed.ms),
+    release: published.release,
+  };
 }

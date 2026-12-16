@@ -84,6 +84,14 @@ describe("roles and permissions", () => {
     expect(roleCan("admin", {})).toBe(false);
   });
 
+  it("only an admin publishes exam and placement items and manages the author keys (#8)", () => {
+    expect(roleCan("admin", { itemBank: ["publish-exam"], authorKey: ["manage"] })).toBe(true);
+    for (const role of ["editor", "author", "user", null]) {
+      expect(roleCan(role, { itemBank: ["publish-exam"] })).toBe(false);
+      expect(roleCan(role, { authorKey: ["manage"] })).toBe(false);
+    }
+  });
+
   it("a new account is a user; an address in ADMIN_EMAILS becomes admin when it signs in", async () => {
     const anna = await signIn("anna@pylab.test");
     expect(await roleOf(anna.userId)).toBe("user");

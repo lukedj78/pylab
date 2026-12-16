@@ -58,6 +58,8 @@ export interface ContentCheckOptions {
   only?: ReadonlySet<string>;
   /** Programs run at the same time. Default 8. A run that times out with others is tried again alone. */
   concurrency?: number;
+  /** Whether to scan the path (linear path, `requires`): false when another call over the same release does it. */
+  scan?: boolean;
 }
 
 type CodeItem = Extract<Item, { kind: "code_exercise" | "fix_bug" | "complete_line" }>;
@@ -300,6 +302,7 @@ export async function checkContent(
   for (const check of retry) await attempt(check, true);
 
   // The path's linearity, on every program it shows or expects: always all of them (see `only`).
+  if (options.scan === false) return report(problems, runs.length + lessons.length, 0, started);
   const lessonsIntroducing = new Map<string, string[]>();
   for (const lesson of curriculum.modules.flatMap((module) => module.lessons)) {
     for (const construct of lesson.introduces) {
@@ -352,13 +355,11 @@ export async function checkContent(
     }
   });
 
+  return report(problems, runs.length + lessons.length, found.length, started);
+}
+
+function report(problems: ContentProblem[], runs: number, scanned: number, started: number): ContentCheckReport {
   const order = new Map(CONTENT_CHECKS.map((check, index) => [check, index]));
   problems.sort((a, b) => a.id.localeCompare(b.id) || (order.get(a.check) ?? 0) - (order.get(b.check) ?? 0));
-  return {
-    ok: problems.length === 0,
-    problems,
-    runs: runs.length + lessons.length,
-    scanned: found.length,
-    ms: Date.now() - started,
-  };
+  return { ok: problems.length === 0, problems, runs, scanned, ms: Date.now() - started };
 }
