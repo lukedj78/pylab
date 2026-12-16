@@ -1,0 +1,32 @@
+name: doc-links
+
+# Nightly: every official-docs reference of the curriculum still resolves, in both languages (scripts/check-doc-links.mjs).
+# Not a PR check: it needs the network and a dead link on docs.python.org is not the PR's fault. A failure opens an issue.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: check
+        shell: bash
+        shell: bash
+        run: node scripts/check-doc-links.mjs 2>&1 | tee report.txt
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Broken documentation links" \
+            --body "$(printf 'The nightly check found broken official-docs references. Fix packages/curriculum/src/doc-links.ts.\n\n```\n%s\n```\n\nRun: %s' "$(cat report.txt)" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
