@@ -544,7 +544,8 @@
         "memory": "La soluzione ha esaurito la memoria",
         "crashed": "La sandbox non ha risposto"
       },
-      "newVersion": "Nuova versione"
+      "newVersion": "Nuova versione",
+      "solution": "Soluzione di riferimento"
     },
     "check": {
       "eyebrow": "Controllo dei contenuti",
@@ -656,6 +657,15 @@
       "used": "usata il {date}",
       "revoked": "Revocata",
       "revoke": "Revoca"
+    },
+    "filters": {
+      "band": "Livello",
+      "allBands": "Tutti i livelli",
+      "status": "Stato",
+      "allStatus": "Tutti gli esercizi",
+      "failing": "Test falliti",
+      "apply": "Filtra",
+      "failingBadge": "Test falliti"
     }
   },
   "AdminSpend": {

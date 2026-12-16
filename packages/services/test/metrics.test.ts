@@ -10,6 +10,7 @@ import {
   adminMetrics,
   adminOverview,
   learnerOutcome,
+  listItemBank,
   METRIC_TARGETS,
   median,
   metricsMonths,
@@ -575,6 +576,36 @@ describe("the Measures page on the database", () => {
       expect(stale.todo.failingItems).toBe(1);
       // Only ids, checks and details are kept: no code, no tests.
       expect(JSON.stringify(await db.select().from(schema.contentCheckRuns))).not.toContain("solution");
+    });
+
+    it("marks and filters the exercises the last full check named, for the list", async () => {
+      const db = await seed();
+      const broken = fake.items[0] as (typeof fake.items)[number];
+      const none = await listItemBank(ADMIN, { db, curriculum: fake });
+      expect(none.rows.every((r) => r.failing === null)).toBe(true);
+      await keepOutcome(
+        db,
+        fake.release,
+        "full",
+        {
+          ok: false,
+          runs: 1,
+          scanned: 0,
+          ms: 1,
+          problems: [{ id: `${broken.id} starter`, check: "start_fails", detail: "x" }],
+        },
+        { userId: "adm" },
+      );
+      const only = await listItemBank(ADMIN, { db, failingOnly: true, curriculum: fake });
+      expect(only.rows.map((r) => r.id)).toEqual([broken.id]);
+      const other = fake.items.find((i) => i.band !== broken.band);
+      if (other) {
+        const byBand = await listItemBank(ADMIN, { db, band: other.band, curriculum: fake });
+        expect(byBand.rows.every((r) => r.band === other.band && r.failing === false)).toBe(true);
+        expect((await listItemBank(ADMIN, { db, band: other.band, failingOnly: true, curriculum: fake })).rows).toEqual(
+          [],
+        );
+      }
     });
 
     it("counts the published exercises by band", async () => {

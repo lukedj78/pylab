@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CodeBlock, CodeBlockContent, CodeBlockHeader, CodeBlockTitle } from "@/components/ui/code-block";
 import { Icon } from "@/components/ui/icon";
 import { TestResult, TestResults } from "@/components/ui/test-results";
 import { Link } from "@/i18n/navigation";
@@ -17,7 +18,15 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
  * I3's console: runs the reference solution of one item against its tests in the server sandbox and lists one row per
  * test, green or red, with what was expected and received for each failure.
  */
-export function TestConsole({ itemId, repoUrl }: { itemId: string; repoUrl: string }) {
+export function TestConsole({
+  itemId,
+  repoUrl,
+  solution,
+}: {
+  itemId: string;
+  repoUrl: string;
+  solution: string | null;
+}) {
   const t = useTranslations("AdminItems.console");
   const locale = useLocale();
   const [state, action, pending] = useActionState(runItemAction, idle);
@@ -28,6 +37,14 @@ export function TestConsole({ itemId, repoUrl }: { itemId: string; repoUrl: stri
     <Card data-testid="test-console" className="gap-3">
       <p className={eyebrow}>{t("eyebrow", { id: itemId })}</p>
       <p className="m-0 text-sm text-muted-foreground">{t("intro")}</p>
+      {solution !== null && (
+        <CodeBlock data-testid="reference-solution">
+          <CodeBlockHeader>
+            <CodeBlockTitle>{t("solution")}</CodeBlockTitle>
+          </CodeBlockHeader>
+          <CodeBlockContent aria-label={t("solution")}>{solution}</CodeBlockContent>
+        </CodeBlock>
+      )}
 
       {state.status === "error" && (
         <Alert variant="destructive" appearance="soft" live>
