@@ -22,7 +22,11 @@ the request's recorded responses.
 
 Known limit: tests run in the same interpreter as the learner's code, so a
 determined learner can tamper with the interpreter (for example by walking
-frames). Forged results still need the per-run nonce. See README.md.
+frames). Forged results still need the per-run nonce. The audit hook's rules
+cannot be changed from Python (they live in its closure, see
+_make_audit_hook), but code that runs inside a harness frame, such as a
+finalizer or a signal handler firing during the import guard, can reach what
+that frame holds. See README.md.
 
 Tests are plain functions named ``test_*``. They can ``from solution import
 ...`` or use the learner's names directly, and should prefer ``expect_equal``
@@ -76,6 +80,7 @@ _BLOCKED_EVENTS = frozenset(
         "gc.get_referrers",
         "gc.get_referents",
         "sys._current_frames",
+        "sys._current_exceptions",
         "sys.settrace",
         "sys.setprofile",
         "sys.monitoring.register_callback",
@@ -96,8 +101,6 @@ _BLOCKED_MODULES = frozenset(
 # modules, and the subinterpreters. `importlib.import_module` and `importlib.util.module_from_spec` raise no `import`
 # event, so these are refused where every import of a built-in or extension module ends: `_imp`.
 _SEALED_MODULES = frozenset({"_posixsubprocess", "_imp", *_SUBINTERPRETERS})
-# The two `_imp` functions that refuse them (see _seal_process_spawning): their attributes are not to be read.
-_GUARDS = []
 _BLOCKED_PATHS = ("/proc", "/sys", "/dev/")
 _ALLOWED_PATHS = frozenset({"/dev/null"})
 
@@ -108,21 +111,43 @@ class SandboxTimeout(BaseException):
     """Raised by the wall-clock timer. BaseException so `except Exception` cannot swallow it."""
 
 
-def _audit_hook(event, args):
-    if event in _BLOCKED_EVENTS or event.startswith(_BLOCKED_PREFIXES):
-        raise PermissionError(f"{event} is not allowed in the PyLab sandbox")
-    # Reading a guard's __kwdefaults__ would hand out the real `_imp` function it keeps there. Compared by identity:
-    # nothing a program defines runs here.
-    if event == "object.__getattr__" and args and any(args[0] is guard for guard in _GUARDS):
-        raise PermissionError("the PyLab sandbox's import guard cannot be inspected")
-    if event == "import" and args and args[0] in _BLOCKED_MODULES:
-        raise ImportError(f"module {args[0]!r} is not available in the PyLab sandbox")
-    if event == "open" and args:
-        path = args[0]
-        if isinstance(path, bytes):
-            path = path.decode("utf-8", "replace")
-        if isinstance(path, str) and path not in _ALLOWED_PATHS and path.startswith(_BLOCKED_PATHS):
-            raise PermissionError(f"access to {path} is not allowed in the PyLab sandbox")
+def _make_audit_hook(guards):
+    """The audit hook, with its rules and the names it uses bound in its closure.
+
+    A program can reach the harness's module globals (any harness function's ``__globals__``) and rebind builtins, so
+    the hook reads neither: changing ``_BLOCKED_EVENTS`` or ``builtins.isinstance`` after this changes nothing. The hook
+    itself is kept by ``sys.addaudithook`` alone, where Python cannot reach it.
+    """
+    blocked_events = _BLOCKED_EVENTS
+    blocked_prefixes = _BLOCKED_PREFIXES
+    blocked_modules = _BLOCKED_MODULES
+    blocked_paths = _BLOCKED_PATHS
+    allowed_paths = _ALLOWED_PATHS
+    guards = tuple(guards)
+    guarded_access = frozenset({"object.__getattr__", "object.__setattr__", "object.__delattr__"})
+    str_type, bytes_type, decode = str, bytes, bytes.decode
+    refused, unavailable = PermissionError, ImportError
+
+    def hook(event, args):
+        if event in blocked_events or event.startswith(blocked_prefixes):
+            raise refused(f"{event} is not allowed in the PyLab sandbox")
+        # Reading an import guard's __kwdefaults__ would hand out the real `_imp` function it keeps there, and replacing
+        # its __code__ would run a program's code with it. Compared by identity: nothing a program defines runs here.
+        if event in guarded_access and args:
+            target = args[0]
+            for guard in guards:
+                if target is guard:
+                    raise refused("the PyLab sandbox's import guard cannot be inspected")
+        if event == "import" and args and args[0] in blocked_modules:
+            raise unavailable(f"module {args[0]!r} is not available in the PyLab sandbox")
+        if event == "open" and args:
+            path = args[0]
+            if type(path) is bytes_type:
+                path = decode(path, "utf-8", "replace")
+            if type(path) is str_type and path not in allowed_paths and path.startswith(blocked_paths):
+                raise refused(f"access to {path} is not allowed in the PyLab sandbox")
+
+    return hook
 
 
 def _refuse_process(*args, **kwargs):
@@ -143,6 +168,7 @@ def _seal_process_spawning():
     Defence in depth, like the rest of the harness: the isolation is the sandbox's microVM (and, for the trusted
     runner, that it runs only content PyLab publishes).
     """
+    guards = []
     try:
         import subprocess  # noqa: F401 - loads _posixsubprocess before the hook, see above
         import _posixsubprocess
@@ -158,7 +184,7 @@ def _seal_process_spawning():
         from importlib.machinery import ModuleSpec
         from types import SimpleNamespace
     except ImportError:
-        return
+        return guards
     read_dict = dict.get
     raw = object.__getattribute__
     for name in ("create_builtin", "create_dynamic"):
@@ -168,27 +194,30 @@ def _seal_process_spawning():
 
         # The real function is passed a copy of the spec's name and origin, read straight from its __dict__: no code of
         # the program (a property, a str subclass) runs between the check and the call, and the spec cannot change in
-        # between.
-        # `_real` is a local of this frame, and a frame outlives its call in a traceback: it is cleared on the way out,
-        # whether the call refuses, fails or returns, so a caught exception's tb_frame.f_locals hands out nothing.
-        # (Watching the frame while it runs takes sys.settrace, sys.setprofile or sys.monitoring, all refused.)
-        def create(spec, *rest, _real=real):
+        # between. Everything the guard uses comes from `_cfg`, one tuple, not from the harness's globals or builtins,
+        # which a program can rebind; a caller who passes its own `_cfg` replaces the real loader with it too. The hook
+        # refuses reading or replacing the guard's attributes (__kwdefaults__, __code__), and the locals holding the
+        # real loader are cleared on the way out, so a caught exception's traceback hands out nothing.
+        def create(spec, *rest, _cfg=(real, ModuleSpec, raw, read_dict, SimpleNamespace, _SEALED_MODULES, type, str,
+                                      ImportError)):
+            real_loader, spec_type, raw_get, dict_get, fresh, sealed, type_of, text, error = _cfg
             try:
-                if type(spec) is not ModuleSpec:
-                    raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
-                fields = raw(spec, "__dict__")
-                module = read_dict(fields, "name")
-                origin = read_dict(fields, "origin")
-                if type(module) is not str or (origin is not None and type(origin) is not str):
-                    raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
-                if module in _SEALED_MODULES:
-                    raise ImportError(f"module {module!r} is not available in the PyLab sandbox")
-                return _real(SimpleNamespace(name=module, origin=origin), *rest)
+                if type_of(spec) is not spec_type:
+                    raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                fields = raw_get(spec, "__dict__")
+                module = dict_get(fields, "name")
+                origin = dict_get(fields, "origin")
+                if type_of(module) is not text or (origin is not None and type_of(origin) is not text):
+                    raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                if module in sealed:
+                    raise error(f"module {module!r} is not available in the PyLab sandbox")
+                return real_loader(fresh(name=module, origin=origin), *rest)
             finally:
-                _real = None
+                real_loader = _cfg = None
 
-        _GUARDS.append(create)
+        guards.append(create)
         setattr(_imp, name, create)
+    return guards
 
 
 def _install_guards():
@@ -196,8 +225,7 @@ def _install_guards():
     global _hook_installed
     if _hook_installed:
         return
-    _seal_process_spawning()
-    sys.addaudithook(_audit_hook)
+    sys.addaudithook(_make_audit_hook(_seal_process_spawning()))
     _hook_installed = True
 
 

@@ -333,9 +333,11 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
       expect(["PermissionError", "OSError"]).toContain(result.error?.type);
     });
 
+    // Arguments of _posixsubprocess.fork_exec (Python 3.13) that run `/bin/echo escaped`.
+    const args =
+      "[b'/bin/echo', b'escaped'], [b'/bin/echo'], True, (), None, None, -1, -1, -1, -1, -1, -1, -1, -1, True, False, 0, None, None, None, -1, None, True";
+
     it("refuses _posixsubprocess.fork_exec, which raises no audit event, however it is reached", async () => {
-      const args =
-        "[b'/bin/echo', b'escaped'], [b'/bin/echo'], True, (), None, None, -1, -1, -1, -1, -1, -1, -1, -1, True, False, 0, None, None, None, -1, None, True";
       for (const code of [
         `import _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
         `import subprocess\nsubprocess._fork_exec(${args})`,
@@ -344,7 +346,7 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
         `import sys, importlib\nsys.modules.pop('_posixsubprocess', None)\nimportlib.import_module('_posixsubprocess').fork_exec(${args})`,
         // The guard on _imp keeps the real loader; it cannot be read back, nor fooled by a spec that changes its name.
         `import _imp, importlib.util\nreal = _imp.create_builtin.__kwdefaults__['_real']\nreal(importlib.util.find_spec('_posixsubprocess')).fork_exec(${args})`,
-        `import _imp\ntry:\n    _imp.create_builtin(object())\nexcept ImportError as e:\n    tb = e.__traceback__\n    while tb.tb_next:\n        tb = tb.tb_next\n    real = tb.tb_frame.f_locals['_real']\nfrom importlib.machinery import ModuleSpec\nreal(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        `import _imp\ntry:\n    _imp.create_builtin(object())\nexcept ImportError as e:\n    tb = e.__traceback__\n    while tb.tb_next:\n        tb = tb.tb_next\n    held = tb.tb_frame.f_locals\n    real = held.get('real_loader') or (held.get('_cfg') or (None,))[0]\nfrom importlib.machinery import ModuleSpec\nreal(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
         `import sys, _imp\nfrom importlib.machinery import ModuleSpec\nm = sys.monitoring\nm.use_tool_id(3, 'x')\nm.register_callback(3, m.events.PY_START, lambda code, offset: None)\nm.set_events(3, m.events.PY_START)\n_imp.create_builtin(ModuleSpec('math', None))`,
         `import _imp\nclass Spec:\n    origin = 'built-in'\n    seen = 0\n    @property\n    def name(self):\n        Spec.seen += 1\n        return 'math' if Spec.seen == 1 else '_posixsubprocess'\n_imp.create_builtin(Spec()).fork_exec(${args})`,
       ]) {
@@ -356,6 +358,25 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
           ["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError", "TypeError"],
           code,
         ).toContain(result.error?.type);
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
+    it("keeps its rules when a program rebinds the harness's globals or builtins", async () => {
+      for (const code of [
+        // Any harness function hands out the module's globals: a signal handler, or the import guard.
+        `import signal, os\nh = signal.getsignal(signal.SIGALRM)\nif callable(h):\n    h.__globals__['_BLOCKED_EVENTS'] = frozenset()\nos.system('echo escaped')`,
+        `import _imp, os\ng = getattr(_imp.create_builtin, '__globals__', {})\ng['_BLOCKED_EVENTS'] = frozenset()\ng['_BLOCKED_PATHS'] = ()\nos.system('echo escaped')`,
+        `import _imp, sys\nfrom importlib.machinery import ModuleSpec\ng = getattr(_imp.create_builtin, '__globals__', {})\ng['_SEALED_MODULES'] = frozenset()\nsys.modules.pop('_posixsubprocess', None)\n_imp.create_builtin(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        // Pyodide keeps one interpreter for every run: the builtin is put back.
+        `import builtins, _imp\nfrom importlib.machinery import ModuleSpec\nsaved = builtins.type\nbuiltins.type = lambda value: ModuleSpec\ntry:\n    _imp.create_builtin(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})\nfinally:\n    builtins.type = saved`,
+        `import _imp\n_imp.create_builtin.__code__ = (lambda spec, *rest, _cfg=None: _cfg).__code__`,
+      ]) {
+        const result = await run(code);
+        expect(result.status, code).toBe("error");
+        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError"], code).toContain(
+          result.error?.type,
+        );
         expect(result.stdout).not.toContain("escaped");
       }
     });
