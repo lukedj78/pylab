@@ -165,7 +165,7 @@ function StepList({ steps, today }: { steps: readonly TrackStep[]; today: string
             )}
             <span className="sr-only"> · {step.spoken}</span>
           </span>
-          {step.status === "current" ? <span className="font-mono text-caption text-(--link)">{today}</span> : null}
+          {step.status === "current" ? <span className="font-mono text-caption text-foreground">{today}</span> : null}
         </li>
       ))}
     </ol>
