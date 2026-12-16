@@ -32,6 +32,9 @@ export type AiUsageGroup = {
 };
 
 /** One UTC day's spend, all providers. */
+/** One UTC week (starting Monday): its spend and how many distinct people (by reference) made a call. */
+export type AiUsageWeek = { week: string; usd: number; users: number };
+
 export type AiUsageDay = { day: string; usd: number; calls: number };
 
 /** One month's spend for one provider. */
@@ -124,6 +127,29 @@ export const aiUsageRepository = {
     return Array.from({ length: input.days }, (_, i) => {
       const key = new Date(from.getTime() + i * 86_400_000).toISOString().slice(0, 10);
       return { day: key, usd: byDay.get(key)?.usd ?? 0, calls: byDay.get(key)?.calls ?? 0 };
+    });
+  },
+
+  /**
+   * Spend and distinct people per UTC week (Monday to Sunday) over the `weeks` weeks that end with the week of `at`,
+   * oldest first, every week present (a week without calls is 0). Counts and money only, never a reference.
+   */
+  weeklyTotals: async (db: Db, input: { weeks: number; at?: Date }): Promise<AiUsageWeek[]> => {
+    const at = input.at ?? new Date();
+    const today = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+    const monday = today - ((new Date(today).getUTCDay() + 6) % 7) * 86_400_000;
+    const from = new Date(monday - (input.weeks - 1) * 7 * 86_400_000);
+    const to = new Date(monday + 7 * 86_400_000);
+    const week = sql<string>`to_char(date_trunc('week', ${aiUsage.at} at time zone 'UTC'), 'YYYY-MM-DD')`;
+    const rows = await db
+      .select({ week, usd, users: sql<number>`count(distinct ${aiUsage.userRef})::int` })
+      .from(aiUsage)
+      .where(and(gte(aiUsage.at, from), lt(aiUsage.at, to)))
+      .groupBy(week);
+    const byWeek = new Map(rows.map((r) => [r.week, r]));
+    return Array.from({ length: input.weeks }, (_, i) => {
+      const key = new Date(from.getTime() + i * 7 * 86_400_000).toISOString().slice(0, 10);
+      return { week: key, usd: byWeek.get(key)?.usd ?? 0, users: byWeek.get(key)?.users ?? 0 };
     });
   },
 

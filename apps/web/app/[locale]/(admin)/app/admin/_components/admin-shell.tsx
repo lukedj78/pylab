@@ -104,7 +104,7 @@ function NavGroups({
         <div key={group.id} className="flex flex-col gap-1">
           {collapsed ? (
             <span aria-hidden="true" className="mx-3 my-1 h-px bg-border-muted" />
-          ) : (
+          ) : group.label === "" ? null : (
             <p className="m-0 px-3 font-mono text-caption tracking-[0.18em] text-muted-foreground uppercase">
               {group.label}
             </p>

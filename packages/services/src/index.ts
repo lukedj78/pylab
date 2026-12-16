@@ -17,6 +17,7 @@ export * from "./lesson-done.ts";
 export * from "./metrics.ts";
 export * from "./milestones.ts";
 export * from "./module-done.ts";
+export * from "./overview.ts";
 export * from "./path.ts";
 export * from "./placement.ts";
 export * from "./practice.ts";

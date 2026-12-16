@@ -1,0 +1,95 @@
+import type { BudgetConfig } from "@pylab/agent-kit";
+import { roleCan } from "@pylab/auth/access";
+import type { Curriculum } from "@pylab/curriculum";
+import { adminUsersRepository, aiUsageRepository, type Db } from "@pylab/db";
+import { aiSpendDashboard, NotAdminError } from "./ai-spend.ts";
+import { loadCurriculum } from "./content.ts";
+import { listInvites } from "./invites.ts";
+import { type AdminMetrics, adminMetrics, metricsMonths } from "./metrics.ts";
+
+/** The ranges of the Overview's filter: the last 7 days, the last 30 days, everything shown. */
+export const OVERVIEW_RANGES = ["7d", "30d", "all"] as const;
+export type OverviewRange = (typeof OVERVIEW_RANGES)[number];
+
+export const OVERVIEW_EXPIRING_DAYS = 3;
+export const OVERVIEW_SUSPENDED_DAYS = 14;
+const DAY_MS = 86_400_000;
+/** Weeks and registration months each range shows. */
+const WEEKS: Record<OverviewRange, number> = { "7d": 2, "30d": 5, all: 13 };
+const MONTHS: Record<OverviewRange, number> = { "7d": 1, "30d": 2, all: 6 };
+
+export type OverviewTodo = {
+  /** Open invites that run out within 3 days. */
+  expiringInvites: number;
+  /** People suspended for more than 2 weeks. */
+  longSuspended: number;
+  /** Exercises whose reference tests fail: null until the checks keep their result (nothing says yet). */
+  failingItems: number | null;
+};
+
+export type OverviewCostWeek = { week: string; usd: number; activeUsers: number; perActiveUserUsd: number | null };
+
+export type AdminOverview = {
+  range: OverviewRange;
+  todo: OverviewTodo;
+  /** The Measures page's numbers, as that page shows them (same service). */
+  metrics: AdminMetrics;
+  /** AI cost per active user by week, oldest first, against the weekly share of the monthly target. */
+  costWeeks: OverviewCostWeek[];
+  weeklyTargetUsd: number | null;
+  /** Exercises per band. Counts only. `inReview` and `failing` are null while that data does not exist. */
+  itemsByBand: { band: string; published: number; inReview: number | null; failing: number | null }[];
+};
+
+/**
+ * The Overview (J1): what needs attention and how the beta is going, in counts and percentages only: no name, email or
+ * id comes out and the admins are left out of every count. It reuses the Measures and AI spend services, so its numbers
+ * are theirs. Admins only (permission metrics:read).
+ */
+export async function adminOverview(
+  actor: { role: string | null; userId: string },
+  deps: {
+    db: Db;
+    budget: BudgetConfig;
+    adminEmails: readonly string[];
+    range?: OverviewRange;
+    now?: Date;
+    curriculum?: Curriculum;
+  },
+): Promise<AdminOverview> {
+  if (!roleCan(actor.role, { metrics: ["read"] })) throw new NotAdminError("only admins can see the overview");
+  const now = deps.now ?? new Date();
+  const range = deps.range ?? "30d";
+  const { db } = deps;
+  const [metrics, spend, weeks, invites, longSuspended, curriculum] = await Promise.all([
+    adminMetrics(actor, { db, budget: deps.budget, adminEmails: deps.adminEmails, now }),
+    aiSpendDashboard(actor, { db, budget: deps.budget, now }),
+    aiUsageRepository.weeklyTotals(db, { weeks: WEEKS[range], at: now }),
+    listInvites({ userId: actor.userId, role: actor.role }, db),
+    adminUsersRepository.suspendedBefore(db, new Date(now.getTime() - OVERVIEW_SUSPENDED_DAYS * DAY_MS), now),
+    loadCurriculum({ curriculum: deps.curriculum }),
+  ]);
+  const limit = now.getTime() + OVERVIEW_EXPIRING_DAYS * DAY_MS;
+  const expiringInvites = invites.filter((i) => i.status === "active" && i.expiresAt.getTime() <= limit).length;
+
+  const bands = new Map<string, number>();
+  for (const item of curriculum.items) bands.set(item.band, (bands.get(item.band) ?? 0) + 1);
+
+  const keep = new Set(metricsMonths(now, MONTHS[range]));
+  const cohorts = metrics.cohorts.filter((c) => keep.has(c.month));
+  return {
+    range,
+    todo: { expiringInvites, longSuspended, failingItems: null },
+    metrics: { ...metrics, cohorts },
+    costWeeks: weeks.map((w) => ({
+      week: w.week,
+      usd: w.usd,
+      activeUsers: w.users,
+      perActiveUserUsd: w.users > 0 ? w.usd / w.users : null,
+    })),
+    weeklyTargetUsd: spend.thresholdUsd > 0 ? (spend.thresholdUsd * 12) / 52 : null,
+    itemsByBand: [...bands]
+      .map(([band, published]) => ({ band, published, inReview: null, failing: null }))
+      .sort((a, b) => a.band.localeCompare(b.band)),
+  };
+}

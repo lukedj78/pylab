@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, gte, ilike, isNull, lt, max, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { passkey, session, user } from "../schema/auth.ts";
+import { adminAudit, passkey, session, user } from "../schema/auth.ts";
 
 /** One person on the admin Users page (I1): who they are, their role, whether they are suspended, when they were last in. */
 export type AdminUserRow = {
@@ -65,6 +65,23 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
  * (migration 0001); the page that calls this checks the permission user:list first.
  */
 export const adminUsersRepository = {
+  /**
+   * How many people are suspended now and were suspended (latest `ban` in the admin record) before `before`: the
+   * Overview's "suspended for more than two weeks". A suspension with no line in the record is not counted.
+   */
+  suspendedBefore: async (db: Db, before: Date, now: Date = new Date()): Promise<number> => {
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(user)
+      .where(
+        and(
+          suspendedAt(now),
+          sql`(select max(${adminAudit.at}) from ${adminAudit} where ${adminAudit.action} = 'ban' and ${adminAudit.targetUserId} = ${user.id}) < ${before}`,
+        ),
+      );
+    return row?.n ?? 0;
+  },
+
   /**
    * Newest first, at most `limit`; `search` matches part of the email or the name, without case; `filter` keeps the
    * admins, the authors or the suspended. `total` counts every match, beyond `limit` too.
