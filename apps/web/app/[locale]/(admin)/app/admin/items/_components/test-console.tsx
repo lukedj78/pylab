@@ -42,7 +42,9 @@ export function TestConsole({
           <CodeBlockHeader>
             <CodeBlockTitle>{t("solution")}</CodeBlockTitle>
           </CodeBlockHeader>
-          <CodeBlockContent aria-label={t("solution")}>{solution}</CodeBlockContent>
+          <CodeBlockContent role="region" aria-label={t("solution")}>
+            {solution}
+          </CodeBlockContent>
         </CodeBlock>
       )}
 

@@ -34,7 +34,13 @@ export type ItemBankRow = {
   failing: boolean | null;
 };
 
-export type ItemBankPage = { rows: ItemBankRow[]; total: number; matching: number; bands: string[] };
+export type ItemBankPage = {
+  rows: ItemBankRow[];
+  total: number;
+  matching: number;
+  bands: string[];
+  checkedAt: Date | null;
+};
 
 const rowOf = (item: Item, failing: ReadonlySet<string> | null): ItemBankRow => ({
   id: item.id,
@@ -59,6 +65,7 @@ export async function listItemBank(
 ): Promise<ItemBankPage> {
   if (!roleCan(actor.role, { itemBank: ["read"] })) throw new NotAllowedError();
   const term = search.trim().toLowerCase().slice(0, 100);
+  band = band?.slice(0, 100);
   const items = (await loadCurriculum({ curriculum })).items;
   // Problems are named `ex-p1-03` or `ex-p1-03 starter`: the first word is the item.
   const fullRun = db ? await contentCheckRepository.latestFull(db) : null;
@@ -75,6 +82,7 @@ export async function listItemBank(
     total: rows.length,
     matching: matching.length,
     bands: [...new Set(rows.map((r) => r.band))].sort(),
+    checkedAt: fullRun?.ranAt ?? null,
   };
 }
 

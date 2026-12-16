@@ -23,11 +23,11 @@ test("on a phone the list comes first and the exercise's card follows, without a
   await signInWithCode(page, ADMIN_EMAIL);
   await page.goto("/en/app/admin/items?q=ex-p1-01&item=ex-p1-01");
   const card = page.getByTestId("admin-item-card").first();
-  const console = page.getByTestId("test-console");
+  const detail0 = page.getByTestId("test-console");
   await expect(card).toBeVisible();
-  await expect(console).toBeVisible();
+  await expect(detail0).toBeVisible();
   const list = await card.boundingBox();
-  const detail = await console.boundingBox();
+  const detail = await detail0.boundingBox();
   expect(list && detail && list.y < detail.y).toBe(true);
   await expect(page.getByTestId("reference-solution")).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();

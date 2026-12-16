@@ -63,7 +63,7 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
   const failingOnly = one(sp.failing) === "1";
   const lang = locale === "it" ? "it" : "en";
   const saved = one(sp.draft);
-  const [{ rows, total, matching, bands }, drafts, canRun, canKeys] = await Promise.all([
+  const [{ rows, total, matching, bands, checkedAt }, drafts, canRun, canKeys] = await Promise.all([
     listItemBank(actor, { search: query, band, failingOnly, db: getDb() }),
     listDrafts(actor),
     callerCan({ itemBank: ["author"] }),
@@ -103,6 +103,7 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
       {canRun && <ContentCheck />}
 
       <form method="get" className="mb-4 flex flex-wrap items-center gap-2" data-testid="items-filters">
+        {selected && <input type="hidden" name="item" value={selected.id} />}
         <Input
           name="q"
           type="search"
@@ -127,6 +128,9 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
           {t("filters.apply")}
         </Button>
       </form>
+      <p className="mt-0 mb-4 text-xs text-muted-foreground" data-testid="items-checked">
+        {checkedAt ? t("filters.checkedAt", { date: checkedAt.toISOString().slice(0, 10) }) : t("filters.neverChecked")}
+      </p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <div className="min-w-0">
@@ -136,7 +140,13 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
                 <EmptyHeader>
                   {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
                   <EmptyTitle render={<h2 />}>{t("empty.title")}</EmptyTitle>
-                  <EmptyDescription>{t("empty.body", { query })}</EmptyDescription>
+                  <EmptyDescription>
+                    {failingOnly && !checkedAt
+                      ? t("empty.noCheck")
+                      : query && !band && !failingOnly
+                        ? t("empty.body", { query })
+                        : t("empty.filtered")}
+                  </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             </Card>
@@ -230,7 +240,19 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
                         ),
                       },
                       { label: t("columns.kind"), value: t(`kinds.${row.kind}`) },
-                      { label: t("columns.tests"), value: row.runnable ? t("testCount", { count: row.tests }) : "—" },
+                      {
+                        label: t("columns.tests"),
+                        value: (
+                          <>
+                            {row.runnable ? t("testCount", { count: row.tests }) : "—"}
+                            {row.failing && (
+                              <Badge variant="destructive" shape="square" className="ms-2">
+                                {t("filters.failingBadge")}
+                              </Badge>
+                            )}
+                          </>
+                        ),
+                      },
                     ]}
                   />
                 ))}

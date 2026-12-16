@@ -192,7 +192,7 @@ test.describe("the item bank and the test console", () => {
     await page.getByRole("combobox", { name: "Level" }).selectOption("P1");
     await page.getByRole("button", { name: "Filter" }).click();
     await page.getByTestId("admin-item-row").first().getByRole("link").click();
-    // The card shows the reference solution beside the list, and the filters keep the choice.
+    // The card shows the reference solution beside the list.
     await expect(page.getByTestId("reference-solution")).toBeVisible();
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByText("All tests passed")).toBeVisible({ timeout: 30_000 });
