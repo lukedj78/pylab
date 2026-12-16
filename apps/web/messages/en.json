@@ -521,7 +521,9 @@
     "pick": "Pick an exercise by its id to run its reference solution against the tests.",
     "empty": {
       "title": "No exercise found",
-      "body": "No exercise has “{query}” in its id or title."
+      "body": "No exercise has “{query}” in its id or title.",
+      "noCheck": "“Tests failed” comes from “Check everything”, which has not run yet.",
+      "filtered": "No exercise matches these filters."
     },
     "console": {
       "eyebrow": "Test console · {id}",
@@ -544,7 +546,8 @@
         "memory": "The solution ran out of memory",
         "crashed": "The sandbox did not answer"
       },
-      "newVersion": "New version"
+      "newVersion": "New version",
+      "solution": "Reference solution"
     },
     "check": {
       "eyebrow": "Content check",
@@ -656,6 +659,17 @@
       "used": "last used {date}",
       "revoked": "Revoked",
       "revoke": "Revoke"
+    },
+    "filters": {
+      "band": "Level",
+      "allBands": "All levels",
+      "status": "Status",
+      "allStatus": "All exercises",
+      "failing": "Tests failed",
+      "apply": "Filter",
+      "failingBadge": "Tests failed",
+      "checkedAt": "Tests failed as of the check of {date}.",
+      "neverChecked": "No full check has run yet: “Tests failed” is empty until “Check everything” runs."
     }
   },
   "AdminSpend": {

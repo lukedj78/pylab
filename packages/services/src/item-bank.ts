@@ -1,6 +1,6 @@
 import { roleCan } from "@pylab/auth/access";
 import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
-import { contentRepository, type Db, getDb } from "@pylab/db";
+import { contentCheckRepository, contentRepository, type Db, getDb } from "@pylab/db";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { loadCurriculum } from "./content.ts";
 import { type ContentCheckReport, type ContentCheckRunner, checkContent } from "./content-check.ts";
@@ -30,31 +30,72 @@ export type ItemBankRow = {
   tests: number;
   /** Whether the console can run it: code items only. */
   runnable: boolean;
+  /** Whether the latest full content check named it; null when no full check has run (or no database was given). */
+  failing: boolean | null;
 };
 
-export type ItemBankPage = { rows: ItemBankRow[]; total: number; matching: number };
+export type ItemBankPage = {
+  rows: ItemBankRow[];
+  total: number;
+  matching: number;
+  bands: string[];
+  checkedAt: Date | null;
+};
 
-const rowOf = (item: Item): ItemBankRow => ({
+const rowOf = (item: Item, failing: ReadonlySet<string> | null): ItemBankRow => ({
   id: item.id,
   title: { en: item.title.en, it: item.title.it },
   band: item.band,
   kind: item.kind,
   tests: isCodeItem(item) ? item.tests.length : 0,
   runnable: isCodeItem(item),
+  failing: failing ? failing.has(item.id) : null,
 });
 
 /** The practice items, in bank order; `search` matches the id or a title in either language, without case. */
 export async function listItemBank(
   actor: Pick<AdminActor, "role">,
-  { search = "", curriculum }: { search?: string; curriculum?: Curriculum } = {},
+  {
+    search = "",
+    band,
+    failingOnly = false,
+    db,
+    curriculum,
+  }: { search?: string; band?: string; failingOnly?: boolean; db?: Db; curriculum?: Curriculum } = {},
 ): Promise<ItemBankPage> {
   if (!roleCan(actor.role, { itemBank: ["read"] })) throw new NotAllowedError();
   const term = search.trim().toLowerCase().slice(0, 100);
-  const rows = (await loadCurriculum({ curriculum })).items.map(rowOf);
-  const matching = term
-    ? rows.filter((r) => [r.id, r.title.en, r.title.it].some((text) => text.toLowerCase().includes(term)))
-    : rows;
-  return { rows: matching, total: rows.length, matching: matching.length };
+  band = band?.slice(0, 100);
+  const items = (await loadCurriculum({ curriculum })).items;
+  // Problems are named `ex-p1-03` or `ex-p1-03 starter`: the first word is the item.
+  const fullRun = db ? await contentCheckRepository.latestFull(db) : null;
+  const failing = fullRun ? new Set(fullRun.problems.map((p) => p.id.split(" ")[0] as string)) : null;
+  const rows = items.map((item) => rowOf(item, failing));
+  const matching = rows.filter(
+    (r) =>
+      (!term || [r.id, r.title.en, r.title.it].some((text) => text.toLowerCase().includes(term))) &&
+      (!band || r.band === band) &&
+      (!failingOnly || r.failing === true),
+  );
+  return {
+    rows: matching,
+    total: rows.length,
+    matching: matching.length,
+    bands: [...new Set(rows.map((r) => r.band))].sort(),
+    checkedAt: fullRun?.ranAt ?? null,
+  };
+}
+
+/** The reference solution of a practice code item, as the console runs it. Authors only; never shown to learners. */
+export async function referenceSolution(
+  actor: Pick<AdminActor, "role">,
+  itemId: string,
+  curriculum?: Curriculum,
+): Promise<string | null> {
+  if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
+  const item = (await loadCurriculum({ curriculum })).getItem(itemId);
+  if (!item || !isCodeItem(item)) return null;
+  return item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
 }
 
 export type ItemRunTest = {

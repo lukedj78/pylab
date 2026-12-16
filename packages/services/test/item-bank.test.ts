@@ -1,7 +1,13 @@
 import type { RunResult, SandboxRunner } from "@pylab/sandbox";
 import { createServerRunner, createTrustedRunner, localProcessClient } from "@pylab/sandbox/server";
 import { describe, expect, it } from "vitest";
-import { checkPublishedContent, listItemBank, NotAllowedError, runItemReference } from "../src/index.ts";
+import {
+  checkPublishedContent,
+  listItemBank,
+  NotAllowedError,
+  referenceSolution,
+  runItemReference,
+} from "../src/index.ts";
 import { fake } from "./support.ts";
 
 const ITEMS = fake.items;
@@ -32,6 +38,27 @@ describe("the item bank list", () => {
     const kinds = new Map((await listItemBank(editor, { curriculum: fake })).rows.map((r) => [r.kind, r.runnable]));
     expect(kinds.get("code_exercise")).toBe(true);
     expect(kinds.get("multiple_choice")).toBe(false);
+  });
+
+  it("filters by band, and lists the bands there are", async () => {
+    const all = await listItemBank(editor, { curriculum: fake });
+    const band = all.rows[0]?.band as string;
+    const some = await listItemBank(editor, { band, curriculum: fake });
+    expect(some.rows.length).toBeGreaterThan(0);
+    expect(some.rows.every((r) => r.band === band)).toBe(true);
+    expect(some.bands).toEqual(all.bands);
+    expect((await listItemBank(editor, { band: "P9", curriculum: fake })).rows).toEqual([]);
+  });
+
+  it("gives the reference solution to authors only, for code items only", async () => {
+    const code = ITEMS.find((i) => i.kind === "code_exercise");
+    const choice = ITEMS.find((i) => i.kind === "multiple_choice");
+    if (!code || !choice) throw new Error("fixture lacks items");
+    expect(await referenceSolution(author, code.id, fake)).toEqual(expect.any(String));
+    expect(await referenceSolution(author, choice.id, fake)).toBeNull();
+    expect(await referenceSolution(author, "no-such-item", fake)).toBeNull();
+    for (const role of ["editor", "user", null])
+      await expect(referenceSolution({ role }, code.id, fake)).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it("lists nothing that carries a solution or a test", async () => {

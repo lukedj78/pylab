@@ -184,6 +184,16 @@ test.describe("the item bank and the test console", () => {
     await page.getByRole("searchbox").fill("ex-p1-01");
     await page.keyboard.press("Enter");
     await page.getByTestId("admin-item-row").first().getByRole("link").click();
+    // Filters: a level narrows the list, "Tests failed" empties it while no check has failed.
+    await page.getByRole("combobox", { name: "Status" }).selectOption("1");
+    await page.getByRole("button", { name: "Filter" }).click();
+    await expect(page.getByTestId("items-empty")).toBeVisible();
+    await page.getByRole("combobox", { name: "Status" }).selectOption("");
+    await page.getByRole("combobox", { name: "Level" }).selectOption("P1");
+    await page.getByRole("button", { name: "Filter" }).click();
+    await page.getByTestId("admin-item-row").first().getByRole("link").click();
+    // The card shows the reference solution beside the list.
+    await expect(page.getByTestId("reference-solution")).toBeVisible();
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByText("All tests passed")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
@@ -295,6 +305,7 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByTestId("admin-item-row").first()).toBeVisible();
     await expect(page.getByTestId("admin-items").getByRole("link")).toHaveCount(0);
     await expect(page.getByTestId("test-console")).toHaveCount(0);
+    await expect(page.getByTestId("reference-solution")).toHaveCount(0);
     await expect(page.getByTestId("content-check")).toHaveCount(0);
     // #8: the drafts are listed for an editor, with no way to write, check or publish one, and no author keys.
     await expect(page.getByTestId("drafts")).toBeVisible();
