@@ -1,4 +1,4 @@
-import { isRole, isRootAdminEmail, type Role, roleCan } from "@pylab/auth/access";
+import { isRootAdminEmail, type Role, roleCan } from "@pylab/auth/access";
 import { readAdminEnv } from "@pylab/config";
 import { getAdminUser } from "@pylab/services";
 import type { Metadata } from "next";
@@ -12,7 +12,7 @@ import { Icon } from "@/components/ui/icon";
 import { Link } from "@/i18n/navigation";
 import { requirePermission } from "@/lib/access";
 import { AdminCrumb } from "../../_components/admin-shell";
-import { lastSeen, placeLabel } from "../_components/place";
+import { lastSeen, placeLabel, primaryRole } from "../_components/place";
 import { ReassessExam } from "./_components/reassess-exam";
 import { RevokeSessions } from "./_components/revoke-sessions";
 import { RoleStatusForm } from "./_components/role-status-form";
@@ -61,7 +61,7 @@ export default async function AdminUserPage({ params }: Props) {
   const person = await getAdminUser(actor, id);
   if (!person) notFound();
   const t = await getTranslations("AdminUsers");
-  const role: Role = person.role && isRole(person.role) ? person.role : "user";
+  const role: Role = primaryRole(person.role);
   const self = person.id === actor.userId;
   const rootAdmin = isRootAdminEmail(person.email, readAdminEnv().ADMIN_EMAILS);
   const canRevoke = roleCan(actor.role, { session: ["revoke"] });

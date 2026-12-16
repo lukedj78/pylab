@@ -451,7 +451,8 @@
       "CANNOT_BAN_YOURSELF": "Non puoi sospendere te stesso: chiedi a un altro admin.",
       "ROOT_ADMIN": "Questo admin è in ADMIN_EMAILS: si cambia lì.",
       "CANNOT_BAN_STAFF": "Un admin o un editor non si può sospendere: cambia prima il ruolo.",
-      "generic": "Non ha funzionato. Riprova."
+      "generic": "Non ha funzionato. Riprova.",
+      "SUSPENDED_STAFF": "Un account sospeso non può diventare admin o editor: riattivalo prima."
     },
     "cancel": "Annulla",
     "reassess": {

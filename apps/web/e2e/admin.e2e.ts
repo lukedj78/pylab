@@ -58,8 +58,8 @@ test.describe
       await expect(page.getByTestId("admin-user-status")).toHaveText("active");
       await expect(form.getByText("Changes saved.")).toBeVisible();
       await form.getByRole("switch").click();
-      await save.click();
-      await expect(form.getByText("An admin or an editor cannot be suspended: change the role first.")).toBeVisible();
+      await expect(form.getByTestId("admin-user-staff-note")).toBeVisible();
+      await expect(save).toBeDisabled();
       await form.getByRole("button", { name: "Cancel" }).click();
       await expect(form.getByRole("switch")).toBeChecked();
 
@@ -85,11 +85,11 @@ test.describe
            where u.email = $1 order by a.at`,
           [person],
         );
-        // One save changes the role first, then the state.
-        expect(rows.map((r) => r.action)).toEqual(["ban", "set-role", "unban", "set-role", "revoke-sessions"]);
+        // Reactivate and promote in one save: the reactivation first (a suspended account cannot become staff).
+        expect(rows.map((r) => r.action)).toEqual(["ban", "unban", "set-role", "set-role", "revoke-sessions"]);
         expect(rows[0]?.detail).toMatchObject({ from: "active", to: "suspended" });
-        expect(rows[1]?.detail).toMatchObject({ from: "user", to: "admin" });
-        expect(rows[2]?.detail).toMatchObject({ from: "suspended", to: "active" });
+        expect(rows[1]?.detail).toMatchObject({ from: "suspended", to: "active" });
+        expect(rows[2]?.detail).toMatchObject({ from: "user", to: "admin" });
       } finally {
         await db.end();
       }

@@ -207,6 +207,15 @@ export function createAuth({
       if (target && isRootAdminEmail(target.email, rootAdmins()) && body.role !== "admin") {
         throw forbidden("ROOT_ADMIN", "This admin is set in ADMIN_EMAILS: change it there.");
       }
+      // Staff are never suspended: a suspended person is reactivated before becoming an admin or an editor.
+      const asked = (Array.isArray(body.role) ? body.role : [body.role]).map(String);
+      const suspended = target?.banned && (!target.banExpires || target.banExpires > new Date());
+      if (suspended && asked.some((r) => STAFF_ROLES.includes(r))) {
+        throw forbidden(
+          "SUSPENDED_STAFF",
+          "A suspended account cannot become an admin or an editor: reactivate it first.",
+        );
+      }
     }
 
     if (ctx.path === "/admin/ban-user") {

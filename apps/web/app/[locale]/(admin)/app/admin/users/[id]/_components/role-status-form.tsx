@@ -41,6 +41,8 @@ export function RoleStatusForm({
   const [saved, setSaved] = useState(false);
   const roles = OFFERED.includes(user.role) ? OFFERED : [...OFFERED.slice(0, 2), user.role, "admin" as Role];
   const changed = role !== user.role || active === user.suspended;
+  // Staff are never suspended (packages/auth): suspending an admin or an editor is refused before anything is sent.
+  const staffSuspended = !active && (role === "admin" || role === "editor");
   const disabled = locked !== null || pending;
 
   function reset() {
@@ -54,22 +56,26 @@ export function RoleStatusForm({
     setPending(true);
     setError(null);
     setSaved(false);
-    if (role !== user.role) {
-      const { error: failed } = await authClient.admin.setRole({ userId: user.id, role });
-      if (failed) {
-        setPending(false);
-        return setError(errorKey(failed.code));
-      }
-    }
-    if (active === user.suspended) {
-      const { error: failed } = active
-        ? await authClient.admin.unbanUser({ userId: user.id })
-        : await authClient.admin.banUser({ userId: user.id });
+    const changeRole = async () =>
+      role === user.role ? null : (await authClient.admin.setRole({ userId: user.id, role })).error;
+    const changeState = async () =>
+      active !== user.suspended
+        ? null
+        : (active
+            ? await authClient.admin.unbanUser({ userId: user.id })
+            : await authClient.admin.banUser({ userId: user.id })
+          ).error;
+    // Reactivating comes before a new role (a suspended account cannot become staff); suspending comes after it (an
+    // admin made a user can then be suspended). Either way a refusal stops the rest.
+    const steps = active ? [changeState, changeRole] : [changeRole, changeState];
+    for (const [index, step] of steps.entries()) {
+      const failed = await step();
       if (failed) {
         setPending(false);
         setError(errorKey(failed.code));
-        // The role may have changed already: show the page as it is now.
-        return router.refresh();
+        // The first step may have gone through: show the page as it is now.
+        if (index > 0) router.refresh();
+        return;
       }
     }
     setPending(false);
@@ -130,8 +136,10 @@ export function RoleStatusForm({
           data-testid="admin-user-active"
         />
       </Field>
-      {!active && !user.suspended && (role === "admin" || role === "editor") && (
-        <p className="m-0 text-sm text-muted-foreground">{t("detail.staffNote")}</p>
+      {staffSuspended && (
+        <p className="m-0 text-sm text-muted-foreground" data-testid="admin-user-staff-note">
+          {t("detail.staffNote")}
+        </p>
       )}
 
       {error && <AuthNotice tone="error">{t(`errors.${error}`)}</AuthNotice>}
@@ -141,7 +149,12 @@ export function RoleStatusForm({
         <Button variant="secondary" onClick={reset} disabled={disabled || (!changed && !error)}>
           {t("detail.cancel")}
         </Button>
-        <Button variant="brand" pending={pending} disabled={locked !== null || !changed} onClick={save}>
+        <Button
+          variant="brand"
+          pending={pending}
+          disabled={locked !== null || !changed || staffSuspended}
+          onClick={save}
+        >
           {t("detail.save")}
         </Button>
       </div>

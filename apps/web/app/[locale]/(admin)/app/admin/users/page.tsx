@@ -1,4 +1,3 @@
-import { isRole } from "@pylab/auth/access";
 import { ADMIN_USER_FILTERS, type AdminUserFilter, isSuspended, listUsers } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -14,7 +13,7 @@ import { Link } from "@/i18n/navigation";
 import { callerCan, requirePermission } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { AdminTitle } from "../_components/admin-skeleton";
-import { lastSeen, placeLabel, ROLE_BADGE } from "./_components/place";
+import { lastSeen, placeLabel, primaryRole, ROLE_BADGE } from "./_components/place";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -49,7 +48,7 @@ export default async function AdminUsersPage({ params, searchParams }: Props) {
   ]);
   const now = new Date();
   const people = rows.map((row) => {
-    const role = row.role && isRole(row.role) ? row.role : "user";
+    const role = primaryRole(row.role);
     const off = isSuspended(row, now);
     return {
       ...row,

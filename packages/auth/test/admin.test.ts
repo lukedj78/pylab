@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import type { Db } from "@pylab/db";
-import { accountRepository, adminAuditRepository, schema } from "@pylab/db";
+import { accountRepository, adminAuditRepository, codeSubmissionRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -176,12 +176,22 @@ describe("bans", () => {
   it("ends the person's sessions and keeps them out until unbanned; staff cannot be banned", async () => {
     const luca = await signIn(ROOT);
     const anna = await signIn("anna@pylab.test");
+    await codeSubmissionRepository.record(db, anna.userId, {
+      itemId: "p1-ex-001",
+      context: "practice",
+      runner: "browser",
+      code: "print(1)",
+      results: [{ name: "ok", passed: true }],
+    });
     await auth.api.banUser({ body: { userId: anna.userId, banReason: "spam" }, headers: luca.headers });
     expect(await getAccess(auth, anna.headers)).toBeNull();
     await expect(signIn("anna@pylab.test")).rejects.toMatchObject({ body: { code: "BANNED_USER" } });
 
-    // Her data stays: the account and its row are there, only suspended.
+    // Her data stays: the account and what she did are there, only suspended.
     expect(await roleOf(anna.userId)).toBe("user");
+    const kept = await accountRepository.exportForUser(db, anna.userId);
+    expect(kept?.adminActions.map((a) => a.action)).toEqual(["ban"]);
+    expect(kept?.data.code_submissions).toHaveLength(1);
 
     await auth.api.unbanUser({ body: { userId: anna.userId }, headers: luca.headers });
     await signIn("anna@pylab.test");
@@ -223,6 +233,11 @@ describe("bans", () => {
     await setRole(luca.headers, anna.userId, "user");
     await auth.api.banUser({ body: { userId: anna.userId }, headers: luca.headers });
     expect(await getAccess(auth, anna.headers)).toBeNull();
+    // And a suspended person cannot become staff until reactivated.
+    await expect(setRole(luca.headers, anna.userId, "admin")).rejects.toMatchObject({
+      body: { code: "SUSPENDED_STAFF" },
+    });
+    expect(await roleOf(anna.userId)).toBe("user");
     expect((await adminAuditRepository.recent(db)).map((e) => e.action)).toEqual(["ban", "set-role", "set-role"]);
   });
 

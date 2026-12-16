@@ -451,7 +451,8 @@
       "CANNOT_BAN_YOURSELF": "You cannot suspend yourself: ask another admin.",
       "ROOT_ADMIN": "This admin is set in ADMIN_EMAILS: change it there.",
       "CANNOT_BAN_STAFF": "An admin or an editor cannot be suspended: change the role first.",
-      "generic": "That did not work. Try again."
+      "generic": "That did not work. Try again.",
+      "SUSPENDED_STAFF": "A suspended account cannot become an admin or an editor: reactivate it first."
     },
     "cancel": "Cancel",
     "reassess": {

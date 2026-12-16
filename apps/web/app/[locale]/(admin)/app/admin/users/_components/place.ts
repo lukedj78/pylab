@@ -1,3 +1,4 @@
+import { isRole, type Role } from "@pylab/auth/access";
 import { pathBands } from "@pylab/contracts";
 import type { AdminUserPlace } from "@pylab/services";
 import type { BadgeVariant } from "@/components/ui/badge";
@@ -37,4 +38,13 @@ export function lastSeen(date: Date | null, locale: string, never: string, now: 
   if (days < 7) return rtf.format(-days, "day");
   if (days < 60) return rtf.format(-Math.floor(days / 7), "week");
   return rtf.format(-Math.floor(days / 30), "month");
+}
+
+/** Highest first: a role stored as several ("author,admin") is shown, and edited, as the strongest of them. */
+const RANK: Role[] = ["admin", "author", "editor", "user"];
+
+/** The role a page shows for a stored role: the strongest known one, or user. */
+export function primaryRole(stored: string | null): Role {
+  const names = (stored ?? "").split(",").map((r) => r.trim());
+  return RANK.find((r) => names.includes(r)) ?? (isRole(names[0]) ? names[0] : "user");
 }
