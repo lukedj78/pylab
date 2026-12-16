@@ -508,6 +508,36 @@ describe("the Measures page on the database", () => {
       expect(weeklyTargetUsd).toBeGreaterThan(0);
     });
 
+    it("leaves suspended admins out of the long suspensions", async () => {
+      const db = await seed();
+      await db.update(schema.user).set({ banned: true }).where(eq(schema.user.id, "adm"));
+      await db
+        .insert(schema.adminAudit)
+        .values({ action: "ban", actorUserId: "adm", targetUserId: "adm", at: at("2026-11-01T10:00:00Z") });
+      expect((await adminOverview(actor, overviewDeps(db))).todo.longSuspended).toBe(0);
+    });
+
+    it("cuts the weeks at Monday 00:00 UTC", async () => {
+      const db = await seed();
+      await db.insert(schema.aiUsage).values([
+        { at: at("2026-12-13T23:59:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "a", costUsd: 1 },
+        { at: at("2026-12-14T00:00:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "b", costUsd: 2 },
+      ]);
+      const { costWeeks } = await adminOverview(actor, overviewDeps(db, "7d"));
+      expect(costWeeks.map((w) => [w.week, w.usd, w.activeUsers])).toEqual([
+        ["2026-12-07", 1, 1],
+        ["2026-12-14", 2, 1],
+      ]);
+    });
+
+    it("sums D7 and D30 over the months shown, like its bars", async () => {
+      const db = await seed();
+      const week = await adminOverview(actor, overviewDeps(db, "7d"));
+      expect(week.metrics.cohorts.map((c) => c.month)).toEqual(["2026-12"]);
+      expect(week.metrics.d7).toEqual(week.metrics.cohorts[0]?.d7);
+      expect((await adminOverview(actor, overviewDeps(db, "all"))).metrics.d7).toEqual({ eligible: 2, met: 1 });
+    });
+
     it("counts the published exercises by band", async () => {
       const db = await seed();
       const { itemsByBand } = await adminOverview(actor, overviewDeps(db));

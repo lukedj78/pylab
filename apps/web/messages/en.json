@@ -331,8 +331,7 @@
     "groups": {
       "people": "People",
       "content": "Content",
-      "costs": "Costs and measures",
-      "overview": ""
+      "costs": "Costs and measures"
     },
     "expiring": "{count, plural, one {# invite expires within 3 days} other {# invites expire within 3 days}}",
     "menu": "Open the admin menu",

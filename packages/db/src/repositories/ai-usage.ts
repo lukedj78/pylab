@@ -32,12 +32,12 @@ export type AiUsageGroup = {
 };
 
 /** One UTC day's spend, all providers. */
-/** One UTC week (starting Monday): its spend and how many distinct people (by reference) made a call. */
-export type AiUsageWeek = { week: string; usd: number; users: number };
-
 export type AiUsageDay = { day: string; usd: number; calls: number };
 
 /** One month's spend for one provider. */
+/** One UTC week (starting Monday): its spend and how many distinct people (by reference) made a call. */
+export type AiUsageWeek = { week: string; usd: number; users: number };
+
 export type AiUsageMonth = { month: string; provider: string; usd: number; calls: number };
 
 const usd = sql<number>`coalesce(sum(${aiUsage.costUsd}), 0)`.mapWith(Number);

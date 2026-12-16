@@ -76,6 +76,7 @@ export const adminUsersRepository = {
       .where(
         and(
           suspendedAt(now),
+          sql`not (${hasRole("admin")})`,
           sql`(select max(${adminAudit.at}) from ${adminAudit} where ${adminAudit.action} = 'ban' and ${adminAudit.targetUserId} = ${user.id}) < ${before}`,
         ),
       );

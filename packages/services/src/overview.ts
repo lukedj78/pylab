@@ -41,6 +41,11 @@ export type AdminOverview = {
   itemsByBand: { band: string; published: number; inReview: number | null; failing: number | null }[];
 };
 
+const sumWindow = (cohorts: AdminMetrics["cohorts"], key: "d7" | "d30") => ({
+  eligible: cohorts.reduce((t, c) => t + c[key].eligible, 0),
+  met: cohorts.reduce((t, c) => t + c[key].met, 0),
+});
+
 /**
  * The Overview (J1): what needs attention and how the beta is going, in counts and percentages only: no name, email or
  * id comes out and the admins are left out of every count. It reuses the Measures and AI spend services, so its numbers
@@ -80,7 +85,13 @@ export async function adminOverview(
   return {
     range,
     todo: { expiringInvites, longSuspended, failingItems: null },
-    metrics: { ...metrics, cohorts },
+    // D7 and D30 are summed over the months shown, so the figures agree with the bars (Tutto is the Measures page's).
+    metrics: {
+      ...metrics,
+      cohorts,
+      d7: sumWindow(cohorts, "d7"),
+      d30: sumWindow(cohorts, "d30"),
+    },
     costWeeks: weeks.map((w) => ({
       week: w.week,
       usd: w.usd,
