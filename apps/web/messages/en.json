@@ -345,76 +345,117 @@
   "AdminUsers": {
     "title": "Users",
     "titleCount": "Users · {count}",
-    "search": "Search by email…",
+    "search": "Search by name or email…",
+    "invite": "Invite a user",
     "never": "never",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "admin": "Admins",
+      "author": "Authors",
+      "suspended": "Suspended"
+    },
     "columns": {
-      "email": "Email",
+      "user": "User",
       "role": "Role",
       "where": "Where they are",
       "lastSeen": "Last seen",
       "status": "Status",
-      "actions": "Actions"
+      "open": "Open"
     },
     "status": {
       "active": "active",
       "suspended": "suspended"
     },
+    "open": "Open the page of {name}",
+    "rowHint": "Open a row to see the person's page.",
+    "place": {
+      "lesson": "{band} · {module}",
+      "exam": "{path} · exam",
+      "none": "—"
+    },
     "empty": {
       "title": "Nobody here yet",
       "body": "People appear here once they sign in with an invite.",
       "searchTitle": "No match",
-      "searchBody": "Nobody's email or name contains “{query}”."
+      "searchBody": "Nobody's email or name contains “{query}”.",
+      "filterTitle": "Nobody in this list",
+      "filterBody": "No one matches this filter right now."
+    },
+    "detail": {
+      "back": "All users",
+      "profile": "Profile and sign-in",
+      "joined": "Joined",
+      "lastSeen": "Last seen",
+      "passkeys": "Passkeys",
+      "passkeysNone": "none",
+      "sessions": "Open sessions",
+      "endAll": "End all",
+      "path": "Path",
+      "level": "Level (estimate)",
+      "levelNone": "not yet",
+      "where": "Where they are",
+      "lessonOf": "{module} · lesson {position} of {of}",
+      "projectOf": "{module} · project",
+      "examReady": "{path} · ready for the exam",
+      "solved": "Exercises solved",
+      "lastPractice": "Last practice",
+      "roleAndStatus": "Role and status",
+      "roleLabel": "Role",
+      "active": "Account active",
+      "activeBody": "If suspended, they can no longer sign in; their data stays.",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "self": "This is your account: another admin can change your role or suspend you.",
+      "rootAdmin": "This admin is set in ADMIN_EMAILS: the role is changed there.",
+      "staffNote": "An admin or an editor is suspended only after their role is changed.",
+      "exam": "Exam",
+      "examBody": "If the review of their final project is stuck, ask it again."
     },
     "roles": {
-      "user": "user: learns",
-      "editor": "editor: reads the item bank",
-      "author": "author: writes and tests items",
-      "admin": "admin: everything"
+      "user": {
+        "title": "User",
+        "body": "Learns: lessons, exams, review."
+      },
+      "author": {
+        "title": "Author",
+        "body": "Can write and test exercises."
+      },
+      "editor": {
+        "title": "Editor",
+        "body": "Reads the item bank."
+      },
+      "admin": {
+        "title": "Admin",
+        "body": "Sees and manages the whole admin area."
+      }
     },
     "actions": {
-      "menu": "Actions for {email}",
-      "role": "Change role",
-      "revoke": "Sign out everywhere",
-      "ban": "Suspend",
-      "unban": "Reactivate",
       "reassess": "Resume the exam's assessment"
     },
     "dialogs": {
-      "role": {
-        "title": "Change the role of {email}",
-        "body": "The new role applies from their next page.",
-        "confirm": "Change role"
-      },
       "revoke": {
-        "title": "Sign {email} out everywhere?",
-        "body": "Every open session ends. They can sign in again with a code or a passkey.",
-        "confirm": "Sign out"
-      },
-      "ban": {
-        "title": "Suspend {email}?",
-        "body": "They are signed out and cannot sign in until you reactivate them. Their data stays.",
-        "confirm": "Suspend"
-      },
-      "unban": {
-        "title": "Reactivate {email}?",
-        "body": "They can sign in again.",
-        "confirm": "Reactivate"
+        "title": "Sign {email} out of every device?",
+        "body": "Every open session ends. They can come back in with a code or a passkey.",
+        "confirm": "End all"
       },
       "reassess": {
-        "title": "Resume the exam's assessment for {email}?",
-        "body": "When the review of their final project is stuck, it is asked again from the run that failed. The action is recorded.",
+        "title": "Resume the assessment of {email}'s exam?",
+        "body": "If the review of their final project is stuck, it is asked again from the run that failed. The action is recorded.",
         "confirm": "Resume"
       }
     },
     "errors": {
       "CANNOT_CHANGE_OWN_ROLE": "You cannot change your own role: ask another admin.",
+      "CANNOT_BAN_YOURSELF": "You cannot suspend yourself: ask another admin.",
       "ROOT_ADMIN": "This admin is set in ADMIN_EMAILS: change it there.",
       "CANNOT_BAN_STAFF": "An admin or an editor cannot be suspended: change the role first.",
       "generic": "That did not work. Try again."
     },
     "cancel": "Cancel",
     "reassess": {
-      "resumed": "Resumed: the result will be on their exam page in a minute or two.",
+      "resumed": "Resumed: the result will be on their exam page within a couple of minutes.",
       "none": "This person has no exam being assessed.",
       "running": "The review is running right now: try again in a few minutes if it does not end."
     }

@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Wordmark } from "@/components/pylab/wordmark";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
@@ -25,6 +25,19 @@ export type ShellLabels = {
   backToApp: string;
   devTools: string;
 };
+
+/** The page's own last step of the breadcrumb (a person's name on their page, J5), set by `AdminCrumb`. */
+const CrumbContext = createContext<(label: string | null) => void>(() => {});
+
+/** Adds the page's own last step to the breadcrumb ("Admin / Users / Giulia") while the page is shown. */
+export function AdminCrumb({ label }: { label: string }) {
+  const set = useContext(CrumbContext);
+  useEffect(() => {
+    set(label);
+    return () => set(null);
+  }, [label, set]);
+  return null;
+}
 
 const linkClass =
   "relative flex h-9 items-center gap-3 rounded-sm px-3 text-sm font-medium no-underline outline-none focus-visible:ring-2 focus-visible:ring-(--ring)";
@@ -163,6 +176,7 @@ export function AdminShell({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [open, setOpen] = useState(false);
+  const [crumb, setCrumb] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the drawer closes when the route changes
   useEffect(() => setOpen(false), [pathname]);
   const toggle = () => {
@@ -257,12 +271,22 @@ export function AdminShell({
                       </Link>
                     )}
                   </li>
+                  {crumb && pathname !== current.href && (
+                    <>
+                      <li aria-hidden="true">/</li>
+                      <li className="min-w-0 truncate font-medium text-foreground" aria-current="page">
+                        {crumb}
+                      </li>
+                    </>
+                  )}
                 </>
               )}
             </ol>
           </nav>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-12 sm:px-8 sm:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-12 sm:px-8 sm:pt-8">
+          <CrumbContext value={setCrumb}>{children}</CrumbContext>
+        </main>
       </div>
     </div>
   );

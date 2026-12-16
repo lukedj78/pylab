@@ -151,10 +151,8 @@ test("a stuck review waits for a person, and an admin resumes it", async ({ page
   // I1: the admin resumes the assessment from the run that failed; the action is recorded.
   const admin = await (await browser.newContext()).newPage();
   await signInWithCode(admin, ADMIN_EMAIL);
-  await admin.goto("/en/app/admin/users");
-  const row = admin.getByTestId("admin-user-row").filter({ hasText: email });
-  await row.getByRole("button", { name: `Actions for ${email}` }).click();
-  await admin.getByRole("menuitem", { name: say(lang, "AdminUsers.actions.reassess") }).click();
+  await admin.goto(`/en/app/admin/users/${userId}`);
+  await admin.getByRole("button", { name: say(lang, "AdminUsers.actions.reassess") }).click();
   await admin
     .getByRole("dialog")
     .getByRole("button", { name: say(lang, "AdminUsers.dialogs.reassess.confirm") })

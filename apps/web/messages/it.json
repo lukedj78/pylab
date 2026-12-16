@@ -345,60 +345,100 @@
   "AdminUsers": {
     "title": "Utenti",
     "titleCount": "Utenti · {count}",
-    "search": "Cerca per email…",
+    "search": "Cerca per nome o email…",
+    "invite": "Invita un utente",
     "never": "mai",
+    "filters": {
+      "label": "Mostra",
+      "all": "Tutti",
+      "admin": "Admin",
+      "author": "Autori",
+      "suspended": "Sospesi"
+    },
     "columns": {
-      "email": "Email",
+      "user": "Utente",
       "role": "Ruolo",
       "where": "Dove è",
       "lastSeen": "Ultimo accesso",
       "status": "Stato",
-      "actions": "Azioni"
+      "open": "Apri"
     },
     "status": {
       "active": "attivo",
       "suspended": "sospeso"
     },
+    "open": "Apri la scheda di {name}",
+    "rowHint": "Tocca una riga per aprire la scheda dell'utente.",
+    "place": {
+      "lesson": "{band} · {module}",
+      "exam": "{path} · esame",
+      "none": "—"
+    },
     "empty": {
       "title": "Ancora nessuno",
       "body": "Le persone compaiono qui quando entrano con un invito.",
       "searchTitle": "Nessun risultato",
-      "searchBody": "Nessuna email o nome contiene “{query}”."
+      "searchBody": "Nessuna email o nome contiene “{query}”.",
+      "filterTitle": "Nessuno in questo elenco",
+      "filterBody": "Per ora nessuno corrisponde a questo filtro."
+    },
+    "detail": {
+      "back": "Tutti gli utenti",
+      "profile": "Profilo e accesso",
+      "joined": "Iscrizione",
+      "lastSeen": "Ultimo accesso",
+      "passkeys": "Passkey",
+      "passkeysNone": "nessuna",
+      "sessions": "Sessioni aperte",
+      "endAll": "Termina tutte",
+      "path": "Percorso",
+      "level": "Livello (stima)",
+      "levelNone": "non ancora",
+      "where": "Dove è",
+      "lessonOf": "{module} · lezione {position} di {of}",
+      "projectOf": "{module} · progetto",
+      "examReady": "{path} · pronto per l'esame",
+      "solved": "Esercizi risolti",
+      "lastPractice": "Ultima sessione",
+      "roleAndStatus": "Ruolo e stato",
+      "roleLabel": "Ruolo",
+      "active": "Account attivo",
+      "activeBody": "Se sospeso non può più accedere; i suoi dati restano.",
+      "cancel": "Annulla",
+      "save": "Salva modifiche",
+      "saved": "Modifiche salvate.",
+      "self": "È il tuo account: il ruolo o la sospensione li cambia un altro admin.",
+      "rootAdmin": "Questo admin è in ADMIN_EMAILS: il ruolo si cambia lì.",
+      "staffNote": "Un admin o un editor si sospende solo dopo avergli cambiato il ruolo.",
+      "exam": "Esame",
+      "examBody": "Se la revisione del suo progetto finale è bloccata, chiedila di nuovo."
     },
     "roles": {
-      "user": "user: studia",
-      "editor": "editor: legge la banca esercizi",
-      "author": "author: scrive e prova gli esercizi",
-      "admin": "admin: tutto"
+      "user": {
+        "title": "Utente",
+        "body": "Impara: lezioni, esami, ripasso."
+      },
+      "author": {
+        "title": "Autore",
+        "body": "Può scrivere e provare esercizi."
+      },
+      "editor": {
+        "title": "Editor",
+        "body": "Legge la banca esercizi."
+      },
+      "admin": {
+        "title": "Admin",
+        "body": "Vede e gestisce tutta l'area admin."
+      }
     },
     "actions": {
-      "menu": "Azioni per {email}",
-      "role": "Cambia ruolo",
-      "revoke": "Esci da tutti i dispositivi",
-      "ban": "Sospendi",
-      "unban": "Riattiva",
       "reassess": "Riprendi la valutazione dell'esame"
     },
     "dialogs": {
-      "role": {
-        "title": "Cambia il ruolo di {email}",
-        "body": "Il nuovo ruolo vale dalla prossima pagina che apre.",
-        "confirm": "Cambia ruolo"
-      },
       "revoke": {
         "title": "Far uscire {email} da tutti i dispositivi?",
         "body": "Tutte le sessioni aperte si chiudono. Può rientrare con un codice o una passkey.",
-        "confirm": "Fai uscire"
-      },
-      "ban": {
-        "title": "Sospendere {email}?",
-        "body": "Esce subito e non può rientrare finché non lo riattivi. I suoi dati restano.",
-        "confirm": "Sospendi"
-      },
-      "unban": {
-        "title": "Riattivare {email}?",
-        "body": "Potrà entrare di nuovo.",
-        "confirm": "Riattiva"
+        "confirm": "Termina tutte"
       },
       "reassess": {
         "title": "Riprendere la valutazione dell'esame di {email}?",
@@ -408,6 +448,7 @@
     },
     "errors": {
       "CANNOT_CHANGE_OWN_ROLE": "Non puoi cambiare il tuo ruolo: chiedi a un altro admin.",
+      "CANNOT_BAN_YOURSELF": "Non puoi sospendere te stesso: chiedi a un altro admin.",
       "ROOT_ADMIN": "Questo admin è in ADMIN_EMAILS: si cambia lì.",
       "CANNOT_BAN_STAFF": "Un admin o un editor non si può sospendere: cambia prima il ruolo.",
       "generic": "Non ha funzionato. Riprova."

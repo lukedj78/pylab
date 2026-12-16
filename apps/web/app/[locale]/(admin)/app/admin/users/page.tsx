@@ -1,20 +1,24 @@
-import { isRole, roleCan } from "@pylab/auth/access";
-import { type AdminUserRow, listUsers } from "@pylab/services";
+import { isRole } from "@pylab/auth/access";
+import { ADMIN_USER_FILTERS, type AdminUserFilter, isSuspended, listUsers } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { ProfileAvatar } from "@/components/account/profile-avatar";
+import { LinkButton } from "@/components/pylab/link-button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { requirePermission } from "@/lib/access";
+import { Link } from "@/i18n/navigation";
+import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
-import { UserActions } from "./_components/user-actions";
+import { lastSeen, placeLabel, ROLE_BADGE } from "./_components/place";
 
-// "Resume the exam's assessment" asks the assessor after the response (#166), within this limit (actions.ts).
-export const maxDuration = 300;
-
-type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ q?: string | string[] }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string | string[]; filter?: string | string[] }>;
+};
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale } = await params;
@@ -22,103 +26,187 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   return { title: t("title") };
 }
 
-const ROLE_BADGE: Record<string, BadgeVariant> = { admin: "violet", author: "info", editor: "info", user: "secondary" };
-
-/** Days between two dates, by the calendar in the page's time (the server's: close enough for "today, yesterday"). */
-function lastSeen(date: Date | null, locale: string, never: string): string {
-  if (!date) return never;
-  const day = 24 * 60 * 60 * 1000;
-  const start = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((start(new Date()) - start(date)) / day);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  if (days < 7) return rtf.format(-days, "day");
-  if (days < 60) return rtf.format(-Math.floor(days / 7), "week");
-  return rtf.format(-Math.floor(days / 30), "month");
-}
-
-const suspended = (row: AdminUserRow) => row.banned && (!row.banExpires || row.banExpires > new Date());
+const isFilter = (value: unknown): value is AdminUserFilter =>
+  typeof value === "string" && (ADMIN_USER_FILTERS as readonly string[]).includes(value);
 
 /**
- * I1, Users: everyone with an account, newest first, with their role, where they are in the path, when they were last
- * in and whether they are suspended; a search by email or name, and the actions on each person. Permission user:list.
+ * J4, Users: everyone with an account, newest first: who they are, their role, where they are on their path, when they
+ * were last in and whether they are suspended. A search by name or email, the filters All, Admins, Authors, Suspended;
+ * each row opens the person's page (J5). On a phone the rows are cards. Permission user:list.
  */
 export default async function AdminUsersPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const actor = await requirePermission(locale, { user: ["list"] }, "/app/admin/users");
   const t = await getTranslations("AdminUsers");
-  const { q } = await searchParams;
+  const { q, filter: rawFilter } = await searchParams;
   const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
-  const { rows, total } = await listUsers(actor, { search: query });
+  const filter: AdminUserFilter = isFilter(rawFilter) ? rawFilter : "all";
+  const [{ rows, total }, canInvite] = await Promise.all([
+    listUsers(actor, { search: query, filter }),
+    callerCan({ invite: ["manage"] }),
+  ]);
+  const now = new Date();
+  const people = rows.map((row) => {
+    const role = row.role && isRole(row.role) ? row.role : "user";
+    const off = isSuspended(row, now);
+    return {
+      ...row,
+      role,
+      off,
+      href: `/app/admin/users/${encodeURIComponent(row.id)}`,
+      where: placeLabel(t, row.place, locale),
+      seen: lastSeen(row.lastSeenAt, locale, t("never"), now),
+    };
+  });
+  const hrefFor = (next: AdminUserFilter) => ({
+    pathname: "/app/admin/users",
+    query: { ...(query ? { q: query } : {}), ...(next === "all" ? {} : { filter: next }) },
+  });
+  const roleBadge = (role: string) => (
+    <Badge variant={ROLE_BADGE[role] ?? "secondary"} shape="square" className="font-mono">
+      {role}
+    </Badge>
+  );
+  const statusBadge = (off: boolean) => (
+    <Badge variant={off ? "destructive" : "success"} shape="square" className="font-mono">
+      {off ? t("status.suspended") : t("status.active")}
+    </Badge>
+  );
 
   return (
     <>
       <AdminTitle
         aside={
-          <form method="get" className="w-full sm:w-56">
-            <Input name="q" type="search" defaultValue={query} aria-label={t("search")} placeholder={t("search")} />
-          </form>
+          canInvite ? (
+            <LinkButton href="/app/admin/invites" variant="brand" data-testid="admin-invite-user">
+              <Icon name="user-plus" />
+              {t("invite")}
+            </LinkButton>
+          ) : undefined
         }
       >
         {t("titleCount", { count: total })}
       </AdminTitle>
 
-      {rows.length === 0 ? (
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <form method="get" className="w-full sm:w-72">
+          {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
+          <Input name="q" type="search" defaultValue={query} aria-label={t("search")} placeholder={t("search")} />
+        </form>
+        <nav aria-label={t("filters.label")} className="flex flex-wrap gap-2" data-testid="admin-user-filters">
+          {ADMIN_USER_FILTERS.map((name) => (
+            <LinkButton
+              key={name}
+              href={hrefFor(name)}
+              size="sm"
+              variant={filter === name ? "brand-soft" : "secondary"}
+              aria-current={filter === name ? "page" : undefined}
+              className="rounded-pill"
+            >
+              {t(`filters.${name}`)}
+            </LinkButton>
+          ))}
+        </nav>
+      </div>
+
+      {people.length === 0 ? (
         <Card className="border-dashed">
           <Empty>
             <EmptyHeader>
               {/* biome-ignore lint/a11y/useHeadingContent: the render prop receives the title as children */}
-              <EmptyTitle render={<h2 />}>{query ? t("empty.searchTitle") : t("empty.title")}</EmptyTitle>
-              <EmptyDescription>{query ? t("empty.searchBody", { query }) : t("empty.body")}</EmptyDescription>
+              <EmptyTitle render={<h2 />}>
+                {query ? t("empty.searchTitle") : filter !== "all" ? t("empty.filterTitle") : t("empty.title")}
+              </EmptyTitle>
+              <EmptyDescription>
+                {query ? t("empty.searchBody", { query }) : filter !== "all" ? t("empty.filterBody") : t("empty.body")}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         </Card>
       ) : (
-        <Card className="gap-0 overflow-x-auto p-0">
-          <Table appearance="plain" data-testid="admin-users">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.email")}</TableHead>
-                <TableHead>{t("columns.role")}</TableHead>
-                <TableHead className="max-sm:hidden">{t("columns.where")}</TableHead>
-                <TableHead className="max-sm:hidden">{t("columns.lastSeen")}</TableHead>
-                <TableHead>{t("columns.status")}</TableHead>
-                <TableHead>
-                  <span className="sr-only">{t("columns.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const role = row.role && isRole(row.role) ? row.role : "user";
-                const off = suspended(row);
-                return (
-                  <TableRow key={row.id} data-testid="admin-user-row" className="[&>td]:align-middle">
-                    <TableCell className="text-foreground">{row.email}</TableCell>
+        <>
+          {/* A phone: one card per person (J4-phone). */}
+          <ul className="m-0 mb-4 flex list-none flex-col gap-3 p-0 md:hidden" data-testid="admin-user-cards">
+            {people.map((p) => (
+              <li key={p.id}>
+                <Card size="sm" className="relative gap-3" data-testid="admin-user-card">
+                  <div className="flex items-center gap-3">
+                    <ProfileAvatar avatar={p.avatar} name={p.name} px={36} />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={p.href}
+                        aria-label={t("open", { name: p.name || p.email })}
+                        className="font-medium text-foreground no-underline after:absolute after:inset-0 after:content-['']"
+                      >
+                        {p.name || p.email}
+                      </Link>
+                      <div className="truncate text-sm text-muted-foreground">{p.email}</div>
+                    </div>
+                    <Icon name="chevron-right" className="text-muted-foreground" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {roleBadge(p.role)}
+                    {statusBadge(p.off)}
+                  </div>
+                  <div className="flex justify-between gap-3 text-sm text-muted-foreground">
+                    <span>{p.where}</span>
+                    <span>{p.seen}</span>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+
+          <Card className="gap-0 overflow-x-auto p-0 max-md:hidden">
+            <Table appearance="plain" data-testid="admin-users">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("columns.user")}</TableHead>
+                  <TableHead>{t("columns.role")}</TableHead>
+                  <TableHead>{t("columns.where")}</TableHead>
+                  <TableHead>{t("columns.lastSeen")}</TableHead>
+                  <TableHead>{t("columns.status")}</TableHead>
+                  <TableHead>
+                    <span className="sr-only">{t("columns.open")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {people.map((p) => (
+                  <TableRow
+                    key={p.id}
+                    data-testid="admin-user-row"
+                    className="relative cursor-pointer hover:bg-accent [&>td]:align-middle"
+                  >
                     <TableCell>
-                      <Badge variant={ROLE_BADGE[role] ?? "secondary"} shape="square" className="font-mono">
-                        {role}
-                      </Badge>
+                      <div className="flex items-center gap-3">
+                        <ProfileAvatar avatar={p.avatar} name={p.name} px={36} />
+                        <div className="min-w-0">
+                          <Link
+                            href={p.href}
+                            className="font-medium text-foreground no-underline after:absolute after:inset-0 after:content-['']"
+                          >
+                            {p.name || p.email}
+                          </Link>
+                          <div className="text-sm text-muted-foreground">{p.email}</div>
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell className="max-sm:hidden">—</TableCell>
-                    <TableCell className="max-sm:hidden">{lastSeen(row.lastSeenAt, locale, t("never"))}</TableCell>
-                    <TableCell>
-                      <Badge variant={off ? "destructive" : "success"} shape="square" className="font-mono">
-                        {off ? t("status.suspended") : t("status.active")}
-                      </Badge>
-                    </TableCell>
+                    <TableCell>{roleBadge(p.role)}</TableCell>
+                    <TableCell>{p.where}</TableCell>
+                    <TableCell>{p.seen}</TableCell>
+                    <TableCell>{statusBadge(p.off)}</TableCell>
                     <TableCell className="w-10 text-end">
-                      <UserActions
-                        user={{ id: row.id, email: row.email, role, banned: off, self: row.id === actor.userId }}
-                        canReassess={roleCan(actor.role, { exam: ["reassess"] })}
-                      />
+                      <Icon name="chevron-right" className="text-muted-foreground" />
                     </TableCell>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </Card>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+          <p className="m-0 mt-3 text-sm text-muted-foreground max-md:hidden">{t("rowHint")}</p>
+        </>
       )}
     </>
   );

@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { admin, emailOTP } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { ac, DEFAULT_ROLE, isRootAdminEmail, roleCan, roles } from "./access.ts";
 import { DISPLAY_NAME_MAX_LENGTH, isSafeDisplayName } from "./display-name.ts";
 import { accessCodeEmail, localeOfRequest, type SendAuthEmail, welcomeEmail } from "./emails.ts";
@@ -84,6 +84,15 @@ const NOT_WHILE_IMPERSONATING = new Set([
   "/passkey/update-passkey",
 ]);
 
+/** The target's state read before an admin action, carried on the request's context to the after hook. */
+type BeforeState = { role: string; status: "active" | "suspended"; sessions: number };
+const BEFORE = Symbol("pylab.adminBefore");
+type WithBefore = { context: { [BEFORE]?: BeforeState } };
+const setBefore = (ctx: unknown, state: BeforeState) => {
+  (ctx as WithBefore).context[BEFORE] = state;
+};
+const beforeOf = (ctx: unknown): BeforeState | undefined => (ctx as WithBefore).context[BEFORE];
+
 const forbidden = (code: string, message: string) => APIError.from("FORBIDDEN", { code, message });
 
 const INVALID_NAME = {
@@ -144,7 +153,13 @@ export function createAuth({
   const findUser = async (id: unknown) => {
     if (typeof id !== "string" || !id) return undefined;
     const [row] = await db
-      .select({ id: schema.user.id, email: schema.user.email, role: schema.user.role })
+      .select({
+        id: schema.user.id,
+        email: schema.user.email,
+        role: schema.user.role,
+        banned: schema.user.banned,
+        banExpires: schema.user.banExpires,
+      })
       .from(schema.user)
       .where(eq(schema.user.id, id));
     return row;
@@ -195,9 +210,33 @@ export function createAuth({
     }
 
     if (ctx.path === "/admin/ban-user") {
+      const session = await getSessionFromCtx(ctx);
+      if (session && body.userId === session.user.id) {
+        throw forbidden("CANNOT_BAN_YOURSELF", "You cannot suspend yourself: ask another admin.");
+      }
       const target = await findUser(body.userId);
       if (target && isStaff(target))
         throw forbidden("CANNOT_BAN_STAFF", "An admin or an editor cannot be banned: change the role first.");
+    }
+
+    // What the person was before the change, for the record's "from" (written once the plugin has made the change).
+    const audited = AUDITED_AFTER[ctx.path];
+    if (audited) {
+      const target = await findUser(body.userId);
+      if (target) {
+        const sessions =
+          audited === "revoke-sessions"
+            ? await db
+                .select({ id: schema.session.id })
+                .from(schema.session)
+                .where(and(eq(schema.session.userId, target.id), gt(schema.session.expiresAt, new Date())))
+            : [];
+        setBefore(ctx, {
+          role: target.role ?? DEFAULT_ROLE,
+          status: target.banned && (!target.banExpires || target.banExpires > new Date()) ? "suspended" : "active",
+          sessions: sessions.length,
+        });
+      }
     }
 
     // Impersonation is recorded before it starts: no record, no impersonation. The checks here are the plugin's own
@@ -229,12 +268,21 @@ export function createAuth({
     if (!session) return;
     const body = (ctx.body ?? {}) as { userId?: unknown; role?: unknown; banExpiresIn?: unknown };
     const targetUserId = typeof body.userId === "string" ? body.userId : null;
-    const detail: Record<string, string | number | null> | undefined =
+    const before = beforeOf(ctx);
+    // Who (the actor), what (the action), and the person's state before and after it.
+    const role = Array.isArray(body.role) ? body.role.join(",") : String(body.role);
+    const detail: Record<string, string | number | null> =
       action === "set-role"
-        ? { role: Array.isArray(body.role) ? body.role.join(",") : String(body.role) }
+        ? { role, from: before?.role ?? null, to: role }
         : action === "ban"
-          ? { expiresInSeconds: typeof body.banExpiresIn === "number" ? body.banExpiresIn : null }
-          : undefined;
+          ? {
+              from: before?.status ?? null,
+              to: "suspended",
+              expiresInSeconds: typeof body.banExpiresIn === "number" ? body.banExpiresIn : null,
+            }
+          : action === "unban"
+            ? { from: before?.status ?? null, to: "active" }
+            : { from: before?.sessions ?? null, to: 0 };
     await audit(action, session.user.id, targetUserId, detail);
   });
 
