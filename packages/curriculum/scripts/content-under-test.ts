@@ -43,13 +43,16 @@ export const ITEMS = CURRICULUM.items;
 export const EXAM_ITEMS = CURRICULUM.examItems;
 export const PLACEMENT_ITEMS = CURRICULUM.placementItems;
 
-/** Every exam form, by band. */
-export const EXAM_FORMS: Readonly<Partial<Record<Band, readonly ExamForm[]>>> = CURRICULUM.examForms.reduce<
-  Partial<Record<Band, ExamForm[]>>
->((byBand, form) => {
-  byBand[form.band] = [...(byBand[form.band] ?? []), form];
-  return byBand;
-}, {});
+/** Every exam form of the Python ladder, by band. */
+export const EXAM_FORMS: Readonly<Partial<Record<Band, readonly ExamForm[]>>> = CURRICULUM.examForms
+  .filter((form) => form.track !== "ai")
+  .reduce<Partial<Record<Band, ExamForm[]>>>((byBand, form) => {
+    byBand[form.band] = [...(byBand[form.band] ?? []), form];
+    return byBand;
+  }, {});
+
+/** The AI track's exam forms (#24), in version order. */
+export const AI_EXAM_FORMS: readonly ExamForm[] = CURRICULUM.examForms.filter((form) => form.track === "ai");
 
 export const getObjective = (id: string) => CURRICULUM.getObjective(id);
 export const getItem = (id: string) => CURRICULUM.getItem(id);

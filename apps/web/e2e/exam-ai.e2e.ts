@@ -124,6 +124,25 @@ test("a final project that calls the model and passes its tests completes the AI
   expect(calls.every((call) => call.status === "settled")).toBe(true);
 });
 
+test("a final project that fails its tests is not passed: E4 says what is missing, the band stays", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const userId = await aiLearner(page, "exam-ai-fail");
+  await startAttempt(userId);
+  await toProject(page);
+  // The starter as it is: it never asks the model, so the project's tests fail.
+  await page.getByTestId("exam-submit").click();
+  await page.waitForURL(/\/en\/app\/ai\/exam\/result$/, { timeout: 90_000 });
+  await expect(page.getByTestId("exam-result-lead")).toContainText(say(lang, "ExamResult.projectTestsLead"));
+  await expect(page.getByTestId("exam-result-project-tests")).toContainText(
+    `0 of ${AI_EXAM_FIXTURE_PROJECT.tests.length}`,
+  );
+  await expect(page.getByTestId("exam-result-project-review")).toHaveCount(0);
+  await expect(page.getByTestId("header-band")).toHaveText("P4");
+  await axe(page);
+});
+
 test("past the cap the model is not called, and the page says so", async ({ page }) => {
   test.setTimeout(150_000);
   const userId = await aiLearner(page, "exam-ai-cap");
