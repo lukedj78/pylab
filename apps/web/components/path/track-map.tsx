@@ -1,9 +1,32 @@
 import type { Band } from "@pylab/contracts";
 import type { ReactNode } from "react";
+import { StatusRing } from "@/components/path/status-ring";
 import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
 import { type TrackLane, type TrackLine, type TrackNodeKind, TrackRail } from "@/components/ui/track-rail";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
+
+/** A lesson (or a module's project) listed in a band's module. `href` is null for a lesson ahead and for a band ahead. */
+export type TrackStep = {
+  readonly id: string;
+  readonly title: string;
+  readonly status: "done" | "current" | "upcoming";
+  readonly project: boolean;
+  readonly href: string | null;
+  /** The step's status in words, for assistive technology. */
+  readonly spoken: string;
+};
+
+/** A module of a Python band, listed inside the band's card (D1): its steps show for the one in progress and open on a touch for a done one. */
+export type TrackBandModule = {
+  readonly id: string;
+  readonly title: string;
+  readonly status: "done" | "current" | "upcoming";
+  /** "2/5 lessons", "5/5 lessons · project done", "5 lessons". */
+  readonly detail: string;
+  readonly steps: readonly TrackStep[];
+};
 
 /** A band of the Python line as Percorso draws it: done (exam passed or placed above it), the one in progress, or ahead. */
 export type TrackBand = {
@@ -16,6 +39,8 @@ export type TrackBand = {
   readonly tag: string | null;
   /** The status said to assistive technology when no tag shows it (a band ahead). */
   readonly spoken?: string;
+  /** The band's modules, listed inside its card; empty when its lessons are not written yet. */
+  readonly modules: readonly TrackBandModule[];
 };
 
 /** A module of the AI branch (A1–A5) as Percorso draws it. */
@@ -58,6 +83,8 @@ export type TrackMapLabels = {
   readonly toOpen: ReactNode | null;
   readonly forkTag: string;
   readonly examCode: string;
+  readonly modulesLabel: string;
+  readonly todayTag: string;
 };
 
 type Props = {
@@ -113,20 +140,84 @@ function Tag({ children, tone }: { children: ReactNode; tone: "success" | "info"
   );
 }
 
-function BandCard({ band, forkTag }: { band: TrackBand; forkTag: string }) {
-  const fork = band.band === FORK;
+function StepList({ steps, today }: { steps: readonly TrackStep[]; today: string }) {
   return (
-    <article
-      data-testid="track-band"
-      data-band={band.band}
-      data-status={band.status}
-      aria-current={band.status === "current" ? "step" : undefined}
-      className={cn(
-        CARD,
-        band.status === "current" ? "border-brand bg-brand-soft" : "bg-card",
-        band.status !== "current" && (fork ? "border-violet" : "border-border-muted"),
-      )}
-    >
+    <ol className="m-0 flex list-none flex-col gap-1 p-0">
+      {steps.map((step) => (
+        <li
+          key={step.id}
+          data-testid="path-step"
+          aria-current={step.status === "current" ? "step" : undefined}
+          className={cn(
+            "flex items-center gap-3 rounded-(--radius-sm) px-2.5 py-1.5 text-sm",
+            step.status === "current" && "bg-selected font-label",
+            step.status === "upcoming" && "text-muted-foreground",
+          )}
+        >
+          <StatusRing status={step.status} square={step.project && step.status !== "done"} size="sm" />
+          <span className="min-w-0 flex-1">
+            {step.href ? (
+              <Link href={step.href} className="text-foreground no-underline hover:underline">
+                {step.title}
+              </Link>
+            ) : (
+              step.title
+            )}
+            <span className="sr-only"> · {step.spoken}</span>
+          </span>
+          {step.status === "current" ? <span className="font-mono text-caption text-foreground">{today}</span> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const SUMMARY =
+  "flex cursor-pointer list-none items-center gap-3 rounded-lg [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function ModuleRow({ module, today }: { module: TrackBandModule; today: string }) {
+  const head = (
+    <>
+      <StatusRing status={module.status} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-heading text-base">{module.title}</span>
+        <span className="text-sm text-muted-foreground">{module.detail}</span>
+      </span>
+    </>
+  );
+  const common = { "data-testid": "path-module", "data-status": module.status } as const;
+  if (module.status === "done" && module.steps.some((step) => step.href)) {
+    return (
+      <li {...common}>
+        <details className="group">
+          <summary className={cn(SUMMARY, "py-1")} data-testid="path-module-toggle">
+            {head}
+            <Icon name="chevron-down" className="text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-1 ps-9">
+            <StepList steps={module.steps} today={today} />
+          </div>
+        </details>
+      </li>
+    );
+  }
+  return (
+    <li {...common}>
+      <div className="flex items-center gap-3 py-1">{head}</div>
+      {module.status === "current" ? (
+        <div className="mt-1 ps-9">
+          <StepList steps={module.steps} today={today} />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function BandCard({ band, forkTag, labels }: { band: TrackBand; forkTag: string; labels: TrackMapLabels }) {
+  const fork = band.band === FORK;
+  const expandable = band.modules.length > 0;
+  const head = (
+    <>
       <span
         className={cn(
           "w-[26px] flex-none font-mono text-caption font-bold",
@@ -153,7 +244,45 @@ function BandCard({ band, forkTag }: { band: TrackBand; forkTag: string }) {
           {fork ? <Tag tone="violet">{forkTag}</Tag> : null}
         </span>
       ) : null}
-    </article>
+    </>
+  );
+  const tone = cn(
+    band.status === "current" ? "border-brand bg-brand-soft" : "bg-card",
+    band.status !== "current" && (fork ? "border-violet" : "border-border-muted"),
+  );
+  const common = {
+    "data-testid": "track-band",
+    "data-band": band.band,
+    "data-status": band.status,
+    "aria-current": band.status === "current" ? ("step" as const) : undefined,
+  };
+  if (!expandable) {
+    return (
+      <article {...common} className={cn(CARD, tone)}>
+        {head}
+      </article>
+    );
+  }
+  // The level in progress is open on its modules; the others open on a touch (a band ahead is read-only).
+  return (
+    <details {...common} open={band.status === "current"} className={cn("group rounded-xl border", tone)}>
+      <summary className={cn(SUMMARY, "min-h-[88px] px-5 py-3 max-lg:px-4 max-sm:flex-wrap max-sm:gap-y-1.5")}>
+        {head}
+        <Icon
+          name="chevron-down"
+          aria-hidden
+          className="flex-none text-muted-foreground transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <ol
+        aria-label={labels.modulesLabel}
+        className="m-0 flex list-none flex-col gap-2 border-t border-border-muted px-5 py-3 max-lg:px-4"
+      >
+        {band.modules.map((module) => (
+          <ModuleRow key={module.id} module={module} today={labels.todayTag} />
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -328,7 +457,7 @@ export function TrackMap({ open, bands, modules, exam, labels }: Props) {
     const branchCard = branchIndex >= 0 ? branchCards[branchIndex] : undefined;
     wide.push({
       key: band?.band ?? `ai-${branchIndex}`,
-      left: band ? <BandCard band={band} forkTag={labels.forkTag} /> : undefined,
+      left: band ? <BandCard band={band} forkTag={labels.forkTag} labels={labels} /> : undefined,
       rail: {
         size: "lg",
         main: band ? mainLane(index) : [null, null],
@@ -347,7 +476,7 @@ export function TrackMap({ open, bands, modules, exam, labels }: Props) {
   bands.slice(0, forkIndex + 1).forEach((band, index) => {
     narrow.push({
       key: band.band,
-      left: <BandCard band={band} forkTag={labels.forkTag} />,
+      left: <BandCard band={band} forkTag={labels.forkTag} labels={labels} />,
       rail: {
         size: "sm",
         main: mainLane(index),
@@ -375,7 +504,7 @@ export function TrackMap({ open, bands, modules, exam, labels }: Props) {
     if (band) {
       narrow.push({
         key: band.band,
-        left: <BandCard band={band} forkTag={labels.forkTag} />,
+        left: <BandCard band={band} forkTag={labels.forkTag} labels={labels} />,
         rail: { size: "sm", main: mainLane(bandIndex), mainNode: bandNode(band), branch: [line, line] },
       });
     }
@@ -396,7 +525,7 @@ export function TrackMap({ open, bands, modules, exam, labels }: Props) {
     const band = bands[bandIndex] as TrackBand;
     narrow.push({
       key: band.band,
-      left: <BandCard band={band} forkTag={labels.forkTag} />,
+      left: <BandCard band={band} forkTag={labels.forkTag} labels={labels} />,
       rail: { size: "sm", main: mainLane(bandIndex), mainNode: bandNode(band) },
     });
   }

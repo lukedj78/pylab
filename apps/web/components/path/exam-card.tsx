@@ -1,6 +1,6 @@
 import type { ExamCard } from "@pylab/services";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { StatusRing } from "@/components/path/path-modules";
+import { StatusRing } from "@/components/path/status-ring";
 import { LinkButton } from "@/components/pylab/link-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";

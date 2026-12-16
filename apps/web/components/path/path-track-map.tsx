@@ -1,9 +1,9 @@
 import { type Band, bandSchema, type LearningPath, pathBands } from "@pylab/contracts";
-import { aiModuleSteps, type PathMap } from "@pylab/paths";
+import { aiModuleSteps, pathMap as buildPathMap, isProject, type PathMap, pathForBand } from "@pylab/paths";
 import type { AiTrackOverview, loadCurriculum } from "@pylab/services";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { type TrackBand, TrackMap, type TrackModule } from "./track-map";
+import { type TrackBand, type TrackBandModule, TrackMap, type TrackModule } from "./track-map";
 
 const rank = (band: Band | null | undefined) => (band ? bandSchema.options.indexOf(band) : -1);
 
@@ -18,6 +18,7 @@ export async function PathTrackMap({
   pathMap,
   curriculum,
   ai,
+  completed,
 }: {
   lang: "en" | "it";
   path: LearningPath;
@@ -25,6 +26,7 @@ export async function PathTrackMap({
   pathMap: PathMap;
   curriculum: Awaited<ReturnType<typeof loadCurriculum>>;
   ai: AiTrackOverview;
+  completed: ReadonlySet<string>;
 }) {
   const t = await getTranslations("Path.track");
   const tPath = await getTranslations("Path");
@@ -34,9 +36,50 @@ export async function PathTrackMap({
   const earned = rank(earnedBand);
   const level = earnedBand && earned > rank(from) ? earnedBand : from;
 
+  /** A band's modules for its card. The band in progress reads the learner's own map; a band behind is all done; a band ahead is read-only. */
+  const modulesOf = (band: Band, status: "done" | "current" | "upcoming"): TrackBandModule[] => {
+    const entries = band === from ? pathMap.modules : buildPathMap(curriculum, pathForBand(band), completed).modules;
+    return entries.map((entry) => {
+      const lessons = entry.steps.filter(({ step }) => !isProject(step));
+      const lessonsDone = lessons.filter(({ status: s }) => s === "done").length;
+      const moduleStatus = status === "done" ? "done" : status === "upcoming" ? "upcoming" : entry.status;
+      const detail =
+        moduleStatus === "done"
+          ? tPath("moduleDone", { total: lessons.length })
+          : moduleStatus === "current"
+            ? tPath("moduleProgress", { done: lessonsDone, total: lessons.length })
+            : tPath("moduleLessons", { count: lessons.length });
+      return {
+        id: entry.module.id,
+        title: entry.module.title[lang],
+        status: moduleStatus,
+        detail,
+        steps: entry.steps.map(({ step, status: stepStatus }) => {
+          const s = status === "done" ? "done" : status === "upcoming" ? "upcoming" : stepStatus;
+          return {
+            id: step.id,
+            title: step.title[lang],
+            status: s,
+            project: isProject(step),
+            href: status === "upcoming" || s === "upcoming" ? null : `/app/lesson/${step.id}`,
+            spoken: tPath(`stepStatus.${s}`),
+          };
+        }),
+      };
+    });
+  };
+
   const bands: TrackBand[] = bandSchema.options.map((band) => {
     const name = tBands(band);
-    if (rank(band) < earned) return { band, name, status: "done", detail: t("bandPassed"), tag: t("bandDone") };
+    if (rank(band) < earned)
+      return {
+        band,
+        name,
+        status: "done",
+        detail: t("bandPassed"),
+        tag: t("bandDone"),
+        modules: modulesOf(band, "done"),
+      };
     if (band === from) {
       const done = pathMap.modules.filter((entry) => entry.status === "done").length;
       const current = pathMap.modules.find((entry) => entry.status !== "done");
@@ -48,13 +91,37 @@ export async function PathTrackMap({
           ? t("bandNow", { done, total: pathMap.modules.length, module: current.module.title[lang] })
           : t("bandExam", { band }),
         tag: t("bandCurrent"),
+        modules: modulesOf(band, "current"),
       };
     }
     // The band earned by exam, when the path has not moved up to it yet (its lessons may not be out): the level now.
     if (rank(band) === earned && earned > rank(from))
-      return { band, name, status: "current", detail: tPath(`topics.${band}`), tag: t("bandLevel") };
-    if (rank(band) < rank(from)) return { band, name, status: "done", detail: t("bandPlaced"), tag: t("bandDone") };
-    return { band, name, status: "upcoming", detail: tPath(`topics.${band}`), tag: null, spoken: t("bandUpcoming") };
+      return {
+        band,
+        name,
+        status: "current",
+        detail: tPath(`topics.${band}`),
+        tag: t("bandLevel"),
+        modules: modulesOf(band, "current"),
+      };
+    if (rank(band) < rank(from))
+      return {
+        band,
+        name,
+        status: "done",
+        detail: t("bandPlaced"),
+        tag: t("bandDone"),
+        modules: modulesOf(band, "done"),
+      };
+    return {
+      band,
+      name,
+      status: "upcoming",
+      detail: tPath(`topics.${band}`),
+      tag: null,
+      spoken: t("bandUpcoming"),
+      modules: modulesOf(band, "upcoming"),
+    };
   });
 
   const state = ai.state;
@@ -155,6 +222,8 @@ export async function PathTrackMap({
         toOpen,
         forkTag: t("fork"),
         examCode: t("examCode"),
+        modulesLabel: tPath("modulesLabel"),
+        todayTag: tPath("todayTag"),
       }}
     />
   );

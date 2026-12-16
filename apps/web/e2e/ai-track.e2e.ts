@@ -61,7 +61,13 @@ test("a learner on P2 sees the AI branch closed, with what is missing to open it
   await expect(wide.getByTestId("track-exam")).toContainText("after A4");
   // The Python part of the page is as before.
   await expect(page.getByTestId("path-title")).toHaveText("P2 · Basics");
-  await expect(page.getByTestId("path-module").first()).toHaveAttribute("data-status", "current");
+  await expect(
+    page
+      .getByTestId("track-map-wide")
+      .locator("[data-testid=track-band][data-status=current]")
+      .getByTestId("path-module")
+      .first(),
+  ).toHaveAttribute("data-status", "current");
   await axe(page);
 
   // The phone: one column, the same map.
