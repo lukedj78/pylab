@@ -27,11 +27,14 @@ export {
   monthBounds,
   type NewAiUsageRow,
 } from "./repositories/ai-usage.ts";
+export { type AuthorKeyRow, authorKeyRepository } from "./repositories/author-keys.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
 export {
+  type AuthorDraft,
   ContentPublishError,
   type ContentRow,
   contentRepository,
+  type DraftRow,
   type NewContentDraft,
   type PublishedContent,
 } from "./repositories/content.ts";

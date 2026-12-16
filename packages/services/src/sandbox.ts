@@ -10,7 +10,11 @@ import {
   vercelSandboxClient,
 } from "@pylab/sandbox/server";
 
-const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner; __pylabTrustedRunner?: TrustedRunner };
+const g = globalThis as unknown as {
+  __pylabServerRunner?: SandboxRunner;
+  __pylabTrustedRunner?: TrustedRunner;
+  __pylabDraftRunner?: TrustedRunner;
+};
 
 /**
  * The server sandbox (PRD §Sandbox): Vercel Sandbox in Frankfurt with no network, or a local python3 in development
@@ -19,21 +23,51 @@ const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner; __pyla
 export function serverRunner(): SandboxRunner {
   if (!g.__pylabServerRunner) {
     const env = readSandboxEnv();
-    const client =
-      env.SANDBOX_PROVIDER === "local"
-        ? localProcessClient({ allowInProduction: localSandboxInProduction(env) })
-        : vercelSandboxClient(
-            env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
-              ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
-              : undefined,
-          );
     g.__pylabServerRunner = createServerRunner({
-      client,
+      client: sandboxClient(env),
       region: "fra1",
-      limits: { timeoutMs: env.SANDBOX_TIMEOUT_MS, memoryMb: env.SANDBOX_MEMORY_MB, maxOutputBytes: 64 * 1024 },
+      limits: sandboxLimits(env),
     });
   }
   return g.__pylabServerRunner;
+}
+
+type SandboxEnv = ReturnType<typeof readSandboxEnv>;
+
+function sandboxClient(env: SandboxEnv) {
+  return env.SANDBOX_PROVIDER === "local"
+    ? localProcessClient({ allowInProduction: localSandboxInProduction(env) })
+    : vercelSandboxClient(
+        env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
+          ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
+          : undefined,
+      );
+}
+
+const sandboxLimits = (env: SandboxEnv) => ({
+  timeoutMs: env.SANDBOX_TIMEOUT_MS,
+  memoryMb: env.SANDBOX_MEMORY_MB,
+  maxOutputBytes: 64 * 1024,
+});
+
+/**
+ * The checks of a draft (#8), in the sandbox: a draft is code nobody has reviewed yet (an author key writes it), so its
+ * programs never run on the trusted runner. Same checks and results as the trusted runner (`createTrustedRunner` over
+ * the sandbox's client: Vercel Sandbox in Frankfurt with no network, or the local python3 where the sandbox is local);
+ * each program run, example and construct scan starts its own sandbox. Content becomes trusted once a person publishes
+ * it, or once every check is green for a practice item from a key.
+ */
+export function draftCheckRunner(): TrustedRunner {
+  if (!g.__pylabDraftRunner) {
+    const env = readSandboxEnv();
+    g.__pylabDraftRunner = createTrustedRunner({ client: sandboxClient(env), limits: sandboxLimits(env) });
+  }
+  return g.__pylabDraftRunner;
+}
+
+/** For tests: replace (or forget, with undefined) the cached draft runner. */
+export function setDraftCheckRunner(runner: TrustedRunner | undefined) {
+  g.__pylabDraftRunner = runner;
 }
 
 /** For tests: replace (or forget, with undefined) the cached runner. */

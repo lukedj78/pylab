@@ -12,6 +12,9 @@ SELECT format('ALTER ROLE app_user PASSWORD %L', :'pw') \gexec
 -- login may switch to it, as the owner may, and inherits nothing from it (Postgres 16 or later, as on Neon).
 SELECT 'GRANT content_reader TO app_user WITH INHERIT FALSE, SET TRUE'
   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'content_reader') \gexec
+-- Since migration 0018: drafts are written as content_author (withContentAuthor), the same way.
+SELECT 'GRANT content_author TO app_user WITH INHERIT FALSE, SET TRUE'
+  WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'content_author') \gexec
 \else
 \echo 'APP_DB_PASSWORD is not set'
 \quit

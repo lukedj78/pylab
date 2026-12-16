@@ -4,14 +4,16 @@ import { createAccessControl } from "better-auth/plugins/access";
  * What can be done in the admin area, by resource. `user` and `session` are the actions of Better Auth's admin plugin
  * that PyLab uses (list people, change a role, ban, see the app as someone for support, close their sessions); the
  * plugin's other actions (create, update, delete a person, set a password, impersonate an admin) are in no role, so its
- * endpoints answer 403 to everyone, and createAuth turns them away before that. `itemBank` is the item bank (read it; `author`: write items and run their reference solution against the tests in the
- * test console), `aiSpend` the AI spend page (`configure`: set the cost target per active user), `metrics` the Measures page (counts of the funnel and retention, no one's data); `invite` is the list of addresses and the invites that open sign-up; `exam`
+ * endpoints answer 403 to everyone, and createAuth turns them away before that. `itemBank` is the item bank (read it and its drafts; `author`: write drafts, run their checks, run a reference solution
+ * in the test console and publish practice content; `publish-exam`: publish exam and placement items, #8), `authorKey` the
+ * author API keys (create and revoke them, #8), `aiSpend` the AI spend page (`configure`: set the cost target per active user), `metrics` the Measures page (counts of the funnel and retention, no one's data); `invite` is the list of addresses and the invites that open sign-up; `exam`
  * `reassess` resumes the assessment of a learner's final project whose rubric is stuck (#166).
  */
 export const statements = {
   user: ["list", "get", "set-role", "ban", "impersonate"],
   session: ["list", "revoke"],
-  itemBank: ["read", "author"],
+  itemBank: ["read", "author", "publish-exam"],
+  authorKey: ["manage"],
   aiSpend: ["read", "configure"],
   metrics: ["read"],
   invite: ["manage"],
@@ -22,7 +24,8 @@ export const ac = createAccessControl(statements);
 
 /**
  * The roles, stored in `user.role` (null reads as user). An editor reads the item bank and nothing else; an author
- * also writes items and runs them in the test console (PRD §Contenuti e admin); an admin does everything above. Checks go by permission, never by role name, so a new role is a line here.
+ * also writes drafts, checks them and publishes practice content (PRD §Contenuti e admin); only an admin publishes exam
+ * and placement items and manages the author API keys, and an admin does everything above. Checks go by permission, never by role name, so a new role is a line here.
  */
 export const roles = {
   user: ac.newRole({}),
@@ -31,7 +34,8 @@ export const roles = {
   admin: ac.newRole({
     user: ["list", "get", "set-role", "ban", "impersonate"],
     session: ["list", "revoke"],
-    itemBank: ["read", "author"],
+    itemBank: ["read", "author", "publish-exam"],
+    authorKey: ["manage"],
     aiSpend: ["read", "configure"],
     metrics: ["read"],
     invite: ["manage"],

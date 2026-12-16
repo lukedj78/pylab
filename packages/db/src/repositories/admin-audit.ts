@@ -15,7 +15,14 @@ export type AdminAuditAction =
   | "set-ai-cost-threshold"
   | "set-ai-project-cap"
   /** An admin resumed the assessment of a learner's final project (#166). */
-  | "exam-reassess";
+  | "exam-reassess"
+  /** The author console and the author API (#8): keys, drafts, checks, publishes. */
+  | "author-key-create"
+  | "author-key-revoke"
+  | "content-draft-save"
+  | "content-draft-delete"
+  | "content-check"
+  | "content-publish";
 
 export type NewAdminAuditRow = {
   action: AdminAuditAction;

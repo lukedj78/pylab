@@ -10,7 +10,9 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth.ts";
 import { BANDS, oneOf } from "./enums.ts";
 
 /**
@@ -108,4 +110,28 @@ export const contentKeys = pgTable(
     }).onDelete("cascade"),
     check("content_keys_secret_check", sql`jsonb_typeof(${t.secret}) = 'object'`),
   ],
+);
+
+/**
+ * The "author" API keys (#8): a key lets Claude (or a script) write drafts and run their checks, nothing else. Only a
+ * hash of the token is stored; the token is shown once, when an admin creates it. A revoked key stops at once: every
+ * request looks the key up. No row-level security: read and written by the admin pages and the author API on the owner
+ * connection (migration 0018); the application role has no privilege on it.
+ */
+export const authorKeys = pgTable(
+  "author_keys",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    name: text("name").notNull(),
+    /** SHA-256 of the token, hex. */
+    tokenHash: text("token_hash").notNull(),
+    /** The first characters of the token, to tell keys apart in the admin. Not secret. */
+    prefix: text("prefix").notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: text("revoked_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("author_keys_token_hash_idx").on(t.tokenHash)],
 );

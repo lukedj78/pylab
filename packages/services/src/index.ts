@@ -5,6 +5,7 @@ export * from "./ai-spend.ts";
 export * from "./ai-track.ts";
 export * from "./analytics.ts";
 export * from "./content.ts";
+export * from "./content-author.ts";
 export * from "./content-check.ts";
 export * from "./exam.ts";
 export { ASSESSOR_TIMEOUT_MS, modelRubricAssessor } from "./exam-assessor.ts";
