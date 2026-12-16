@@ -326,7 +326,21 @@
       "metrics": "Misure"
     },
     "backToApp": "Torna all'app",
-    "devTools": "Strumenti dev"
+    "devTools": "Strumenti dev",
+    "groups": {
+      "people": "Persone",
+      "content": "Contenuti",
+      "costs": "Costi e misure"
+    },
+    "expiring": "{count, plural, one {# invito scade entro 3 giorni} other {# inviti scadono entro 3 giorni}}",
+    "menu": "Apri il menu admin",
+    "menuTitle": "Admin",
+    "menuDescription": "Le sezioni dell'admin",
+    "close": "Chiudi",
+    "collapse": "Comprimi la barra laterale",
+    "expand": "Espandi la barra laterale",
+    "breadcrumb": "Sei qui",
+    "root": "Admin"
   },
   "AdminUsers": {
     "title": "Utenti",
