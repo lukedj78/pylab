@@ -988,6 +988,8 @@
     "offlineText": "Your code stays here and checks still run in this browser; they are saved, and the tutor comes back, when the network does.",
     "outline": "Lesson outline",
     "done": "done",
+    "docsTitle": "Learn more",
+    "docsNewTab": "(opens in a new tab)",
     "conceptEyebrow": "Concept",
     "toProject": "Go to the project",
     "understood": "Got it, let's practise",

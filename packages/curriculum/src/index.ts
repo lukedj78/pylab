@@ -21,6 +21,7 @@ export {
 } from "./content/loader.ts";
 export * from "./content/schema.ts";
 export * from "./define.ts";
+export * from "./doc-links.ts";
 export { EXAM_FIXTURE_FORMS, EXAM_FIXTURE_PROJECT } from "./exam/fixture.ts";
 export { EXAM_PARTS, type ExamForm, type ExamPartNumber } from "./exam/index.ts";
 export type * from "./types.ts";

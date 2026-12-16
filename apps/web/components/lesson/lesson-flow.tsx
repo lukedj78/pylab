@@ -23,6 +23,7 @@ import { cn } from "@/lib/cn";
 import { ClosedItem } from "./closed-item";
 import { CodeItem } from "./code-item";
 import { ConceptPage } from "./concept-page";
+import { DocLinks } from "./doc-links";
 import { ModuleDoneScreen } from "./module-done";
 import { flushChecks } from "./offline-queue";
 import { TutorDrawer } from "./tutor-drawer";
@@ -402,6 +403,7 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
               />
             )
           ) : null}
+          <DocLinks refs={view.docRefs} lang={lang} />
         </div>
       )}
 
