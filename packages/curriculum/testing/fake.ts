@@ -1,3 +1,4 @@
+import { AI_FIXTURE_ITEM } from "../src/ai-fixture.ts";
 import type {
   AiModule,
   ContentData,
@@ -347,13 +348,37 @@ function aiItem(
   return { ...item, id: item.id.replace("-p3-", `-${module}-`) };
 }
 
+const { requires: _requires, ...fixture } = AI_FIXTURE_ITEM;
+const a2Exercise: Item = {
+  ...fixture,
+  id: "ex-a2-01",
+  objective: "A2.LLM.1",
+  tests: fixture.tests.map((test) => ({ ...test, name: test.name.replaceAll(" ", "_") })),
+};
+
 const aiItems: Item[] = [
   aiItem(predict, "a1", 1, "A1.DAT.1", 100),
   aiItem(exercise, "a1", 1, "A1.DAT.1", 101),
   aiItem((band, id, objective) => choice(band, id, objective), "a1", 1, "A1.DAT.1", 0),
   aiItem(bug, "a1", 1, "A1.DAT.2", 6),
   aiItem((band, id, objective, n) => exercise(band, id, objective, n, { hidden: true }), "a1", 2, "A1.DAT.2", 102),
+  // A2 talks to the simulated model: its exercise is the recorded one of `AI_FIXTURE_ITEM`.
+  aiItem((band, id, objective) => choice(band, id, objective), "a2", 1, "A2.LLM.1", 0),
+  a2Exercise,
 ];
+
+/** A2's first lesson: its example calls `pylab_ai`, answered by a recorded response. */
+const a2Lesson: Lesson = {
+  ...lesson("a2-l1", ["A2.LLM.1"], ["mc-a2-01"], ["ex-a2-01"], ["input", "dict", "list", "f_string", "index"]),
+  discover: {
+    text: text("A made-up explanation for a2-l1.", "Una spiegazione inventata per a2-l1."),
+    example: {
+      code: 'import pylab_ai\n\nprint(pylab_ai.complete("Say hello in Italian").text)',
+      stdout: "Ciao!",
+      ai: [{ match: { contains: ["hello", "italian"] }, response: { text: "Ciao!" } }],
+    },
+  },
+};
 
 const planned = (title: string, objectives: string[]) => ({ title: text(title, `${title} (it)`), objectives });
 
@@ -387,7 +412,7 @@ const aiModules: AiModule[] = [
     ],
     project: project("a1-project", ["A1.DAT.1", "A1.DAT.2"], "ex-a1-02"),
   }),
-  aiModule("a2", ["A2.LLM.1"]),
+  aiModule("a2", ["A2.LLM.1"], { lessons: [a2Lesson], project: project("a2-project", ["A2.LLM.1"], "ex-a2-01") }),
   aiModule("a3", ["A3.TLS.1"]),
   aiModule("a4", ["A4.AGT.1"]),
   aiModule("a5", ["A5.TRN.1"], { optional: true }),
