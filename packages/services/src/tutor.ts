@@ -251,7 +251,8 @@ function lessonItems(curriculum: Curriculum, prompt: string): string[] {
  * Lines the lessons already show and lines of the learner's own code (in the context) never count. The refusal is
  * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
  * text the model was given, with the panel's context ("in lesson p1-m1-l1", "on item ex-p1-01", "Answer in Italian").
- * An answer that gives nothing away keeps only the links of the official docs registry: any other link is taken out.
+ * Links are not touched here: a replacement would end the step and drop the agent's tool calls, and an answer can
+ * quote code with a URL in it. The panel makes only the registry's links clickable (TextWithDocLinks).
  */
 export function guardFreeAnswerWith(curriculum: Curriculum, output: string, prompt: string): string | null {
   const { secrets, testItemIds, common } = guardData(curriculum);
@@ -273,10 +274,7 @@ export function guardFreeAnswerWith(curriculum: Curriculum, output: string, prom
     const asLines = lines.filter((line) => written.has(line) && fresh(line));
     return asLines.length >= 2 || anywhere.some((line) => line.length >= LONG_LINE);
   });
-  if (!leaks) {
-    const cited = keepDocLinks(output);
-    return cited === output ? null : cited;
-  }
+  if (!leaks) return null;
   const lang: Lang = /Answer in Italian/.test(prompt) ? "it" : "en";
   const item = open ? curriculum.getItem(open) : undefined;
   return item && "solution" in item ? fallbackHint(curriculum, item, 1, null)[lang] : FREE_ANSWER_FALLBACK[lang];

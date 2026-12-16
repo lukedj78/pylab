@@ -57,6 +57,13 @@ describe("doc links", () => {
       );
     });
 
+    it("finds a registry link inside emphasis, quotes or an ellipsis", () => {
+      for (const wrapped of [`**${it_}**`, `“${it_}”`, `${it_}…`, `_${it_}_`]) {
+        expect(keepDocLinks(`vedi ${wrapped}`)).toBe(`vedi ${wrapped}`);
+        expect(splitDocLinks(wrapped)).toContainEqual({ url: it_, label: "L'istruzione for" });
+      }
+    });
+
     it("cuts a text into plain runs and registry links, a bare URL showing its label", () => {
       expect(splitDocLinks(`Vedi ${en}, oppure [qui](${it_}). Non https://example.com`)).toEqual([
         "Vedi ",

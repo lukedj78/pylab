@@ -205,12 +205,12 @@ export function isDocUrl(url: string): boolean {
 
 /** A Markdown link: its label and URL. */
 const MARKDOWN_LINK = /\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g;
-/** A URL in a text, without the punctuation that closes the sentence around it. */
-const URL_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?]/g;
+/** A URL in a text, without the punctuation or emphasis around it (`**url**`, “url”, `url…`, `url.`). */
+const URL_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`“”‘’«»]+[^\s<>()[\]"'`“”‘’«».,;:!?*_…]/g;
 
 /**
- * A model's text with every link that is not in the registry taken out (a Markdown link keeps its label), so the
- * tutor can cite the official docs it was given and nothing it made up.
+ * A model's text with every link that is not in the registry taken out (a Markdown link keeps its label), so a hint
+ * can cite the official docs it was given and nothing it made up. Hints carry no code, so no code is touched.
  */
 export function keepDocLinks(text: string): string {
   return text

@@ -256,13 +256,10 @@ describe("free answers in the chat (#52)", () => {
     expect(guardFreeAnswerWith(fake, "Usa print due volte, una per riga.", context(itemId))).toBeNull();
   });
 
-  it("keeps the official docs links of the registry and takes out any other", () => {
+  it("lets links through: the panel makes only the registry's clickable", () => {
     const [doc] = docLinksFor(["for"], "it");
     if (!doc) throw new Error("no docs link");
-    expect(guardFreeAnswerWith(fake, `Guarda ${doc.url}`, context(itemId))).toBeNull();
-    expect(guardFreeAnswerWith(fake, `Guarda [qui](https://example.com) e ${doc.url}`, context(itemId))).toBe(
-      `Guarda qui e ${doc.url}`,
-    );
+    expect(guardFreeAnswerWith(fake, `Guarda ${doc.url} e https://example.com`, context(itemId))).toBeNull();
   });
 
   it("replaces an answer with the solution by the open item's first hint, in the panel's language", () => {
