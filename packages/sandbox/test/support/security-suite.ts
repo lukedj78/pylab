@@ -333,6 +333,78 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
       expect(["PermissionError", "OSError"]).toContain(result.error?.type);
     });
 
+    // Arguments of _posixsubprocess.fork_exec (Python 3.13) that run `/bin/echo escaped`, with the error pipe
+    // `subprocess` would pass (without one, fork_exec refuses with ValueError before starting anything). Every program
+    // that uses them starts with `pipe`.
+    const pipe = "import os\nr, w = os.pipe()\n";
+    const args =
+      "[b'/bin/echo', b'escaped'], [b'/bin/echo'], True, (w,), None, None, -1, -1, -1, -1, -1, -1, r, w, True, False, 0, None, None, None, -1, None, True";
+
+    it("refuses _posixsubprocess.fork_exec, which raises no audit event, however it is reached", async () => {
+      for (const code of [
+        `import _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
+        `import subprocess\nsubprocess._fork_exec(${args})`,
+        `import importlib.util\nm = importlib.util.module_from_spec(importlib.util.find_spec('_posixsubprocess'))\nm.fork_exec(${args})`,
+        `import sys\nsys.modules.pop('_posixsubprocess', None)\nimport _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
+        `import sys, importlib\nsys.modules.pop('_posixsubprocess', None)\nimportlib.import_module('_posixsubprocess').fork_exec(${args})`,
+        // The guard on _imp keeps the real loader; it cannot be read back, nor fooled by a spec that changes its name.
+        `import _imp, importlib.util\nreal = _imp.create_builtin.__kwdefaults__['_cfg'][0]\nreal(importlib.util.find_spec('_posixsubprocess')).fork_exec(${args})`,
+        `import _imp\ntry:\n    _imp.create_builtin(object())\nexcept ImportError as e:\n    tb = e.__traceback__\n    while tb.tb_next:\n        tb = tb.tb_next\n    held = tb.tb_frame.f_locals\n    real = held.get('real_loader') or (held.get('_cfg') or (None,))[0]\nfrom importlib.machinery import ModuleSpec\nreal(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        `import sys, _imp\nfrom importlib.machinery import ModuleSpec\nm = sys.monitoring\nm.use_tool_id(3, 'x')\nm.register_callback(3, m.events.PY_START, lambda code, offset: None)\nm.set_events(3, m.events.PY_START)\n_imp.create_builtin(ModuleSpec('math', None))`,
+        `import _imp, sys\nfrom importlib.machinery import ModuleSpec\nfound = []\nclass Key(str):\n    def __hash__(self):\n        return hash('name')\n    def __eq__(self, other):\n        found.append(sys._getframe(1).f_locals.get('real_loader'))\n        return str.__eq__(self, other)\nspec = ModuleSpec('math', None)\ndel spec.__dict__['name']\nspec.__dict__[Key('name')] = 'math'\ntry:\n    _imp.create_builtin(spec)\nexcept ImportError:\n    pass\nfound[0](ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        `import _imp\nclass Spec:\n    origin = 'built-in'\n    seen = 0\n    @property\n    def name(self):\n        Spec.seen += 1\n        return 'math' if Spec.seen == 1 else '_posixsubprocess'\n_imp.create_builtin(Spec()).fork_exec(${args})`,
+      ]) {
+        const result = await run(pipe + code);
+        expect(result.status, code).toBe("error");
+        // Pyodide has no _posixsubprocess at all (ImportError, or AttributeError on a stub). The traceback route finds
+        // real loader cleared (TypeError: None is not callable).
+        expect(
+          ["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError", "TypeError"],
+          code,
+        ).toContain(result.error?.type);
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
+    it("keeps its rules when a program rebinds the harness's globals or builtins", async () => {
+      for (const code of [
+        // Any harness function hands out the module's globals: a signal handler, or the import guard.
+        `import signal, os\nh = signal.getsignal(signal.SIGALRM)\nif callable(h):\n    h.__globals__['_BLOCKED_EVENTS'] = frozenset()\nos.system('echo escaped')`,
+        `import _imp, os\ng = getattr(_imp.create_builtin, '__globals__', {})\ng['_BLOCKED_EVENTS'] = frozenset()\ng['_BLOCKED_PATHS'] = ()\nos.system('echo escaped')`,
+        `import _imp, sys\nfrom importlib.machinery import ModuleSpec\ng = getattr(_imp.create_builtin, '__globals__', {})\ng['_SEALED_MODULES'] = frozenset()\nsys.modules.pop('_posixsubprocess', None)\n_imp.create_builtin(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        // Pyodide keeps one interpreter for every run: the builtin is put back.
+        `import builtins, _imp\nfrom importlib.machinery import ModuleSpec\nsaved = builtins.type\nbuiltins.type = lambda value: ModuleSpec\ntry:\n    _imp.create_builtin(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})\nfinally:\n    builtins.type = saved`,
+        `import _imp\n_imp.create_builtin.__code__ = (lambda spec, *rest, _cfg=None: _cfg).__code__`,
+      ]) {
+        const result = await run(pipe + code);
+        expect(result.status, code).toBe("error");
+        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError"], code).toContain(
+          result.error?.type,
+        );
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
+    it("refuses subinterpreters, which have none of the guards", async () => {
+      const breakout = `"import os; os.system('echo escaped')"`;
+      for (const code of [
+        `import _interpreters\n_interpreters.run_string(_interpreters.create(), ${breakout})`,
+        `import importlib\nm = importlib.import_module('_interpreters')\nm.run_string(m.create(), ${breakout})`,
+        `import importlib.util\nm = importlib.util.module_from_spec(importlib.util.find_spec('_interpreters'))\nm.run_string(m.create(), ${breakout})`,
+        `import _xxsubinterpreters as m\nm.run_string(m.create(), ${breakout})`,
+        // An extension module's init function comes from the last part of its name.
+        `import _imp\nfrom importlib.machinery import ModuleSpec\nm = _imp.create_builtin(ModuleSpec('x._interpreters', None))\nm.run_string(m.create(), ${breakout})`,
+        `import importlib.util, importlib.machinery as machinery\nspec = importlib.util.find_spec('_interpreters')\nloader = machinery.ExtensionFileLoader('x._interpreters', spec.origin) if spec and spec.origin and spec.origin.endswith('.so') else None\nm = importlib.util.module_from_spec(machinery.ModuleSpec('x._interpreters', loader, origin=spec.origin) if loader else machinery.ModuleSpec('x._interpreters', machinery.BuiltinImporter))\nm.run_string(m.create(), ${breakout})`,
+      ]) {
+        const result = await run(code);
+        expect(result.status, code).toBe("error");
+        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError"], code).toContain(
+          result.error?.type,
+        );
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
     it("refuses os.fork and os.exec*", async () => {
       const result = await run("import os\nos.execv('/bin/sh', ['sh'])");
       expect(result.status).toBe("error");

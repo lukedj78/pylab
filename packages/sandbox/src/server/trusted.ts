@@ -74,9 +74,9 @@ work = os.path.join(here, "work")
 os.makedirs(work, exist_ok=True)
 os.chdir(work)
 harness._ai_installer(json.dumps(cfg.get("ai") or []))()
-# The harness's audit hook, as for a graded run (defence in depth, not isolation): it refuses the usual ways to start a
-# process, open a socket, load ctypes or read /proc.
-sys.addaudithook(harness._audit_hook)
+# The harness's guards, as for a graded run (defence in depth, not isolation): process creation sealed (fork_exec
+# included), and the audit hook that refuses sockets, ctypes and /proc.
+harness._install_guards()
 builtins.input = harness._quiet_input
 sys.stdin = io.StringIO(cfg.get("stdin") or "")
 real = sys.stdout

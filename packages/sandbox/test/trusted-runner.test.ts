@@ -30,6 +30,15 @@ describe("trusted runner with a local python3", () => {
     expect(found[2]).toEqual(expect.arrayContaining(["open", "with", "append_mode"]));
   });
 
+  it("an example cannot start a process through _posixsubprocess either", async () => {
+    const args =
+      "[b'/bin/echo', b'escaped'], [b'/bin/echo'], True, (), None, None, -1, -1, -1, -1, -1, -1, -1, -1, True, False, 0, None, None, None, -1, None, True";
+    const result = await runner.example({ code: `import _posixsubprocess\n_posixsubprocess.fork_exec(${args})\n` });
+    expect(result.status).toBe("ok");
+    expect(result.error).toMatch(/^PermissionError: starting a process is not allowed/);
+    expect(result.stdout).not.toContain("escaped");
+  });
+
   it("runs an example once and reports the traceback's last line as Python prints it", async () => {
     expect(await runner.example({ code: "print(input())\n", stdin: "hi\n" })).toEqual({
       status: "ok",
