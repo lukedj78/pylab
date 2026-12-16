@@ -344,14 +344,18 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
         `import sys, importlib\nsys.modules.pop('_posixsubprocess', None)\nimportlib.import_module('_posixsubprocess').fork_exec(${args})`,
         // The guard on _imp keeps the real loader; it cannot be read back, nor fooled by a spec that changes its name.
         `import _imp, importlib.util\nreal = _imp.create_builtin.__kwdefaults__['_real']\nreal(importlib.util.find_spec('_posixsubprocess')).fork_exec(${args})`,
+        `import _imp\ntry:\n    _imp.create_builtin(object())\nexcept ImportError as e:\n    tb = e.__traceback__\n    while tb.tb_next:\n        tb = tb.tb_next\n    real = tb.tb_frame.f_locals['_real']\nfrom importlib.machinery import ModuleSpec\nreal(ModuleSpec('_posixsubprocess', None)).fork_exec(${args})`,
+        `import sys, _imp\nfrom importlib.machinery import ModuleSpec\nm = sys.monitoring\nm.use_tool_id(3, 'x')\nm.register_callback(3, m.events.PY_START, lambda code, offset: None)\nm.set_events(3, m.events.PY_START)\n_imp.create_builtin(ModuleSpec('math', None))`,
         `import _imp\nclass Spec:\n    origin = 'built-in'\n    seen = 0\n    @property\n    def name(self):\n        Spec.seen += 1\n        return 'math' if Spec.seen == 1 else '_posixsubprocess'\n_imp.create_builtin(Spec()).fork_exec(${args})`,
       ]) {
         const result = await run(code);
         expect(result.status, code).toBe("error");
-        // Pyodide has no _posixsubprocess at all (ImportError, or AttributeError on a stub).
-        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError"], code).toContain(
-          result.error?.type,
-        );
+        // Pyodide has no _posixsubprocess at all (ImportError, or AttributeError on a stub). The traceback route finds
+        // `_real` cleared (TypeError: None is not callable).
+        expect(
+          ["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError", "TypeError"],
+          code,
+        ).toContain(result.error?.type);
         expect(result.stdout).not.toContain("escaped");
       }
     });

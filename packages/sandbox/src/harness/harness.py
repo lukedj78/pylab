@@ -78,6 +78,7 @@ _BLOCKED_EVENTS = frozenset(
         "sys._current_frames",
         "sys.settrace",
         "sys.setprofile",
+        "sys.monitoring.register_callback",
         "resource.setrlimit",
         "resource.prlimit",
         "signal.pthread_kill",
@@ -168,17 +169,23 @@ def _seal_process_spawning():
         # The real function is passed a copy of the spec's name and origin, read straight from its __dict__: no code of
         # the program (a property, a str subclass) runs between the check and the call, and the spec cannot change in
         # between.
+        # `_real` is a local of this frame, and a frame outlives its call in a traceback: it is cleared on the way out,
+        # whether the call refuses, fails or returns, so a caught exception's tb_frame.f_locals hands out nothing.
+        # (Watching the frame while it runs takes sys.settrace, sys.setprofile or sys.monitoring, all refused.)
         def create(spec, *rest, _real=real):
-            if type(spec) is not ModuleSpec:
-                raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
-            fields = raw(spec, "__dict__")
-            module = read_dict(fields, "name")
-            origin = read_dict(fields, "origin")
-            if type(module) is not str or (origin is not None and type(origin) is not str):
-                raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
-            if module in _SEALED_MODULES:
-                raise ImportError(f"module {module!r} is not available in the PyLab sandbox")
-            return _real(SimpleNamespace(name=module, origin=origin), *rest)
+            try:
+                if type(spec) is not ModuleSpec:
+                    raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
+                fields = raw(spec, "__dict__")
+                module = read_dict(fields, "name")
+                origin = read_dict(fields, "origin")
+                if type(module) is not str or (origin is not None and type(origin) is not str):
+                    raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
+                if module in _SEALED_MODULES:
+                    raise ImportError(f"module {module!r} is not available in the PyLab sandbox")
+                return _real(SimpleNamespace(name=module, origin=origin), *rest)
+            finally:
+                _real = None
 
         _GUARDS.append(create)
         setattr(_imp, name, create)
