@@ -288,6 +288,11 @@ Replaces the run status when every test is green: Pass Wash background, Pass Gre
 
 One node per module joined by 4px lines: done is a Pass Green disc with a check, current is a Run Cyan ring on Cyan Mist with the line after it filled in cyan up to the lesson reached, next ones are Porcelain rings, and the level exam is a dashed square with a flag. Labels in IBM Plex Sans 13px, the current one bold with a mono "lesson 5 of 7" under it. On phone only the nodes show, with a one-line caption.
 
+### Track Rail (kit gap: TrackRail)
+**Role:** The two tracks on the Path page (boards N1, N2): the Python line and the "Python for AI" branch from P3.
+
+One row's slice of a GitHub-style graph, drawn after the home's level graph: the Python lane in Pass Green up to the bands done, Run Cyan into the band in progress and Porcelain after it; the AI lane in violet, dashed while the branch is closed and solid once open, with the elbow leaving the P3 node. Nodes are 28px discs: done with a check, current ringed, locked a dashed disc with a lock, in preparation a dashed violet disc with a clock, the AI exam a dashed disc with a flag. 144px between the two columns on a computer, 64px at the start of the row on a phone, where the two tracks are interleaved in one column. Drawing only (hidden from assistive technology): each row's card says the node's state in words.
+
 ### Milestone Stamp (kit gap: Stamp)
 **Role:** One milestone on the Milestones tab, in the Today card and in the toast.
 
