@@ -39,7 +39,10 @@ test("a P3 lesson: the path, the example, closed answers and an exercise solved"
   await page.getByTestId("path-choice-P3_P4").click();
   await page.getByTestId("change-path-confirm").click();
   await expect(page.getByTestId("path-title")).toHaveText("P3 · Intermediate");
-  const modules = page.getByTestId("path-module");
+  const modules = page
+    .getByTestId("track-map-wide")
+    .locator("[data-testid=track-band][data-status=current]")
+    .getByTestId("path-module");
   await expect(modules).toHaveCount(p3.length);
   await expect(modules.first()).toHaveAttribute("data-status", "current");
   await expect(modules.first()).toContainText(`0/${firstModule.lessons.length} lessons`);

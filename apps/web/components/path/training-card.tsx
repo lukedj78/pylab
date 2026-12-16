@@ -1,6 +1,6 @@
 import type { Training } from "@pylab/services";
 import { getTranslations } from "next-intl/server";
-import { StatusRing } from "@/components/path/path-modules";
+import { StatusRing } from "@/components/path/status-ring";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";

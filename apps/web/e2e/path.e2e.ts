@@ -91,11 +91,17 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await page.goto("/en/app/path");
   await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
   await expect(page.getByRole("link", { name: say(lang, "App.path") })).toHaveAttribute("aria-current", "page");
-  const modules = page.getByTestId("path-module");
+  const modules = page
+    .getByTestId("track-map-wide")
+    .locator("[data-testid=track-band][data-status=current]")
+    .getByTestId("path-module");
   await expect(modules.first()).toHaveAttribute("data-status", "current");
   await expect(modules.first()).toContainText(`1/${stepsOf(p1[0] as (typeof p1)[number])} lessons`);
   await expect(modules.nth(1)).toHaveAttribute("data-status", "upcoming");
-  const current = page.locator("[data-testid=path-step][aria-current=step]");
+  const current = page
+    .getByTestId("track-map-wide")
+    .locator("[data-testid=track-band][data-status=current]")
+    .locator("[data-testid=path-step][aria-current=step]");
   await expect(current).toContainText(say(lang, "Path.todayTag"));
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
   await expect(page.getByTestId("path-exam-detail")).toHaveText(
@@ -132,7 +138,13 @@ test("the Path page shows the level, and changing path asks first and keeps the 
   await page.getByTestId("change-path-confirm").click();
   await expect(page.getByTestId("path-title")).toHaveText("P1 · Foundations");
   await expect(modules.first()).toContainText(`1/${stepsOf(p1[0] as (typeof p1)[number])} lessons`);
-  await expect(page.getByTestId("path-step").first()).toContainText(say(lang, "Path.stepStatus.done"));
+  await expect(
+    page
+      .getByTestId("track-map-wide")
+      .locator("[data-testid=track-band][data-status=current]")
+      .getByTestId("path-step")
+      .first(),
+  ).toContainText(say(lang, "Path.stepStatus.done"));
 
   // Retaking the placement test (#18) starts from the Path page; on a path, B1 has no "Start from P1" to skip to.
   await page.getByTestId("path-retake").click();
@@ -164,13 +176,29 @@ test("with every module done the exam card opens, on the Path page and on Today"
 
   // D1: every module done, the exam open. The lessons were finished without graded answers, so no objective is backed
   // by server-verified results yet (PRD Decisions 6).
-  await expect(page.locator("[data-testid=path-module][data-status=done]")).toHaveCount(p1.length);
+  await expect(
+    page
+      .getByTestId("track-map-wide")
+      .locator("[data-testid=track-band][data-status=current]")
+      .locator("[data-testid=path-module][data-status=done]"),
+  ).toHaveCount(p1.length);
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "ready");
   await expect(page.getByTestId("path-exam-detail")).toHaveText(say(lang, "Path.examReady"));
   await expect(page.getByTestId("path-exam-readiness")).toHaveText(/^0\/\d+ objectives verified$/);
   // A done module opens again on its lessons.
-  await page.getByTestId("path-module-toggle").first().click();
-  await expect(page.getByTestId("path-step").first()).toBeVisible();
+  await page
+    .getByTestId("track-map-wide")
+    .locator("[data-testid=track-band][data-status=current]")
+    .getByTestId("path-module-toggle")
+    .first()
+    .click();
+  await expect(
+    page
+      .getByTestId("track-map-wide")
+      .locator("[data-testid=track-band][data-status=current]")
+      .getByTestId("path-step")
+      .first(),
+  ).toBeVisible();
   await axe(page);
   await page.getByTestId("path-exam-open").click();
   await page.waitForURL(/\/en\/app\/exam$/);

@@ -1,6 +1,6 @@
 import type { ExamOutcome } from "@pylab/services";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { StatusRing } from "@/components/path/path-modules";
+import { StatusRing } from "@/components/path/status-ring";
 import { LinkButton } from "@/components/pylab/link-button";
 import { Card } from "@/components/ui/card";
 import { examBase } from "@/lib/exam-paths";

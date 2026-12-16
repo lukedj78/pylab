@@ -1,5 +1,5 @@
 import { type Band, type LearningPath, pathBands } from "@pylab/contracts";
-import { isProject, pathMap } from "@pylab/paths";
+import { pathMap } from "@pylab/paths";
 import {
   getAiTrack,
   getExamCard,
@@ -13,7 +13,6 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ChangePathDialog } from "@/components/path/change-path-dialog";
 import { PathExamCard } from "@/components/path/exam-card";
-import { type PathModuleRow, PathModules } from "@/components/path/path-modules";
 import { PathTrackMap } from "@/components/path/path-track-map";
 import { PathTrainingCard } from "@/components/path/training-card";
 import { StartEmptyActions } from "@/components/today/start-empty-actions";
@@ -73,22 +72,6 @@ export default async function PathPage({ params }: Props) {
   const band: Band = pathBands(path).from;
   const curriculum = await loadCurriculum();
   const map = pathMap(curriculum, path, new Set(overview.completed));
-  const modules: PathModuleRow[] = map.modules.map((entry) => {
-    const lessons = entry.steps.filter(({ step }) => !isProject(step));
-    return {
-      id: entry.module.id,
-      title: entry.module.title[lang],
-      status: entry.status,
-      lessons: lessons.length,
-      lessonsDone: lessons.filter(({ status }) => status === "done").length,
-      steps: entry.steps.map(({ step, status }) => ({
-        id: step.id,
-        title: step.title[lang],
-        status,
-        project: isProject(step),
-      })),
-    };
-  });
   const choices = (await pathChoices()).map(({ path: choice, ready }) => {
     const from = pathBands(choice).from;
     return {
@@ -120,13 +103,10 @@ export default async function PathPage({ params }: Props) {
           pathMap={map}
           curriculum={curriculum}
           ai={ai}
+          completed={new Set(overview.completed)}
         />
       ) : null}
-      <section aria-labelledby="path-level" className="mt-6 flex w-full max-w-[752px] flex-col gap-4">
-        <h2 id="path-level" className="m-0 font-heading text-heading-sm">
-          {t("levelTitle", { band })}
-        </h2>
-        <PathModules modules={modules} />
+      <section className="mt-6 flex w-full max-w-[752px] flex-col gap-4">
         {training && training.sessions.length > 0 ? <PathTrainingCard training={training} lang={lang} /> : null}
         {exam.kind === "none" ? null : <PathExamCard card={exam} />}
         <p className="m-0 mt-2 text-sm text-muted-foreground">
