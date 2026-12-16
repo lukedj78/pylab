@@ -85,12 +85,18 @@ _BLOCKED_EVENTS = frozenset(
     }
 )
 _BLOCKED_PREFIXES = ("ctypes.",)
+# A subinterpreter has none of this interpreter's guards (an audit hook added in Python covers only its own
+# interpreter), so the modules that make one are refused like ctypes.
+_SUBINTERPRETERS = ("_interpreters", "_interpqueues", "_interpchannels", "_xxsubinterpreters", "_xxinterpchannels")
 _BLOCKED_MODULES = frozenset(
-    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess"}
+    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess", *_SUBINTERPRETERS}
 )
-# Modules a program may not load a fresh copy of (importlib.util.module_from_spec raises no audit event): the one
-# that starts processes, and the one that loads built-in modules.
-_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp"})
+# Built-in modules nobody may load (a fresh copy of): the one that starts processes, the one that loads built-in
+# modules, and the subinterpreters. `importlib.import_module` and `importlib.util.module_from_spec` raise no `import`
+# event, so these are refused where every import of a built-in or extension module ends: `_imp`.
+_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp", *_SUBINTERPRETERS})
+# The two `_imp` functions that refuse them (see _seal_process_spawning): their attributes are not to be read.
+_GUARDS = []
 _BLOCKED_PATHS = ("/proc", "/sys", "/dev/")
 _ALLOWED_PATHS = frozenset({"/dev/null"})
 
@@ -104,6 +110,10 @@ class SandboxTimeout(BaseException):
 def _audit_hook(event, args):
     if event in _BLOCKED_EVENTS or event.startswith(_BLOCKED_PREFIXES):
         raise PermissionError(f"{event} is not allowed in the PyLab sandbox")
+    # Reading a guard's __kwdefaults__ would hand out the real `_imp` function it keeps there. Compared by identity:
+    # nothing a program defines runs here.
+    if event == "object.__getattr__" and args and any(args[0] is guard for guard in _GUARDS):
+        raise PermissionError("the PyLab sandbox's import guard cannot be inspected")
     if event == "import" and args and args[0] in _BLOCKED_MODULES:
         raise ImportError(f"module {args[0]!r} is not available in the PyLab sandbox")
     if event == "open" and args:
@@ -123,10 +133,14 @@ def _seal_process_spawning():
 
     ``_posixsubprocess.fork_exec`` is what ``subprocess`` calls underneath ``Popen``; called directly it forks and
     executes a program without the ``subprocess.Popen`` event the hook refuses. So, before any program runs:
-    ``subprocess`` is loaded (and with it ``_posixsubprocess``, so a later ``import`` raises no event and changes
-    nothing), ``fork_exec`` and ``subprocess._fork_exec`` are replaced with a function that refuses, importing
-    ``_posixsubprocess`` again is refused by the hook, and ``_imp`` refuses to build a fresh copy of it (or of itself).
-    Pyodide has no processes: whatever is missing there is skipped.
+    ``subprocess`` is loaded (and with it ``_posixsubprocess``, so a later ``import`` finds the sealed one), and
+    ``fork_exec`` and ``subprocess._fork_exec`` are replaced with a function that refuses. A fresh copy of the module
+    (``import`` after removing it from ``sys.modules``, ``importlib.import_module``, ``module_from_spec``) has to be
+    built by ``_imp``, whose two builders refuse the sealed modules (subinterpreters included). The ``import``
+    statement for them is refused by the hook too. Pyodide has no processes: whatever is missing there is skipped.
+
+    Defence in depth, like the rest of the harness: the isolation is the sandbox's microVM (and, for the trusted
+    runner, that it runs only content PyLab publishes).
     """
     try:
         import subprocess  # noqa: F401 - loads _posixsubprocess before the hook, see above
@@ -140,18 +154,33 @@ def _seal_process_spawning():
             sub._fork_exec = _refuse_process
     try:
         import _imp
+        from importlib.machinery import ModuleSpec
+        from types import SimpleNamespace
     except ImportError:
         return
+    read_dict = dict.get
+    raw = object.__getattribute__
     for name in ("create_builtin", "create_dynamic"):
         real = getattr(_imp, name, None)
         if real is None:
             continue
 
+        # The real function is passed a copy of the spec's name and origin, read straight from its __dict__: no code of
+        # the program (a property, a str subclass) runs between the check and the call, and the spec cannot change in
+        # between.
         def create(spec, *rest, _real=real):
-            if getattr(spec, "name", None) in _SEALED_MODULES:
-                raise ImportError(f"module {spec.name!r} is not available in the PyLab sandbox")
-            return _real(spec, *rest)
+            if type(spec) is not ModuleSpec:
+                raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
+            fields = raw(spec, "__dict__")
+            module = read_dict(fields, "name")
+            origin = read_dict(fields, "origin")
+            if type(module) is not str or (origin is not None and type(origin) is not str):
+                raise ImportError("only a module spec can load a built-in module in the PyLab sandbox")
+            if module in _SEALED_MODULES:
+                raise ImportError(f"module {module!r} is not available in the PyLab sandbox")
+            return _real(SimpleNamespace(name=module, origin=origin), *rest)
 
+        _GUARDS.append(create)
         setattr(_imp, name, create)
 
 

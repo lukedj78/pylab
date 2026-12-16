@@ -341,11 +341,32 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
         `import subprocess\nsubprocess._fork_exec(${args})`,
         `import importlib.util\nm = importlib.util.module_from_spec(importlib.util.find_spec('_posixsubprocess'))\nm.fork_exec(${args})`,
         `import sys\nsys.modules.pop('_posixsubprocess', None)\nimport _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
+        `import sys, importlib\nsys.modules.pop('_posixsubprocess', None)\nimportlib.import_module('_posixsubprocess').fork_exec(${args})`,
+        // The guard on _imp keeps the real loader; it cannot be read back, nor fooled by a spec that changes its name.
+        `import _imp, importlib.util\nreal = _imp.create_builtin.__kwdefaults__['_real']\nreal(importlib.util.find_spec('_posixsubprocess')).fork_exec(${args})`,
+        `import _imp\nclass Spec:\n    origin = 'built-in'\n    seen = 0\n    @property\n    def name(self):\n        Spec.seen += 1\n        return 'math' if Spec.seen == 1 else '_posixsubprocess'\n_imp.create_builtin(Spec()).fork_exec(${args})`,
       ]) {
         const result = await run(code);
         expect(result.status, code).toBe("error");
         // Pyodide has no _posixsubprocess at all (ImportError, or AttributeError on a stub).
         expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError"], code).toContain(
+          result.error?.type,
+        );
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
+    it("refuses subinterpreters, which have none of the guards", async () => {
+      const breakout = `"import os; os.system('echo escaped')"`;
+      for (const code of [
+        `import _interpreters\n_interpreters.run_string(_interpreters.create(), ${breakout})`,
+        `import importlib\nm = importlib.import_module('_interpreters')\nm.run_string(m.create(), ${breakout})`,
+        `import importlib.util\nm = importlib.util.module_from_spec(importlib.util.find_spec('_interpreters'))\nm.run_string(m.create(), ${breakout})`,
+        `import _xxsubinterpreters as m\nm.run_string(m.create(), ${breakout})`,
+      ]) {
+        const result = await run(code);
+        expect(result.status, code).toBe("error");
+        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError"], code).toContain(
           result.error?.type,
         );
         expect(result.stdout).not.toContain("escaped");
