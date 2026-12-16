@@ -264,22 +264,27 @@ describe("exam exercises need what they require", () => {
   });
 });
 
-describe("the stand-in P4 exam of the e2e tests (#166)", () => {
+describe("the stand-in P4 and P5 exams of the e2e tests (#166, #3)", () => {
   it("is outside the bank and the written exams", () => {
     expect(getExamItem(EXAM_FIXTURE_PROJECT.id)).toBeUndefined();
-    for (const form of EXAM_FORMS.P4 ?? []) expect(form.project).not.toBe(EXAM_FIXTURE_PROJECT.id);
+    for (const form of [...(EXAM_FORMS.P4 ?? []), ...(EXAM_FORMS.P5 ?? [])])
+      expect(form.project).not.toBe(EXAM_FIXTURE_PROJECT.id);
     expect(itemIdSchema.safeParse(EXAM_FIXTURE_PROJECT.id).success).toBe(true);
   });
 
-  it("asks existing items in parts 1–3 and its own project, with the P4 shape", () => {
-    const [form] = EXAM_FIXTURE_FORMS;
-    expect(form?.band).toBe("P4");
-    expect(form?.project).toBe(EXAM_FIXTURE_PROJECT.id);
-    expect(form?.items.write_code).toHaveLength(3);
-    expect(form?.items.debug).toHaveLength(2);
-    for (const skill of skillSchema.options) {
-      for (const id of form?.items[skill] ?? [])
-        expect(getExamItem(id) && ITEM_KIND_SKILL[getExamItem(id)?.kind ?? "fix_bug"], id).toBe(skill);
+  it("ask existing items in parts 1–3 and their own project, with the P4–P5 shape", () => {
+    expect(EXAM_FIXTURE_FORMS.map((form) => [form.band, form.version])).toEqual([
+      ["P4", 1],
+      ["P5", 1],
+    ]);
+    for (const form of EXAM_FIXTURE_FORMS) {
+      expect(form.project).toBe(EXAM_FIXTURE_PROJECT.id);
+      expect(form.items.write_code).toHaveLength(3);
+      expect(form.items.debug).toHaveLength(2);
+      for (const skill of skillSchema.options) {
+        for (const id of form.items[skill])
+          expect(getExamItem(id) && ITEM_KIND_SKILL[getExamItem(id)?.kind ?? "fix_bug"], id).toBe(skill);
+      }
     }
   });
 

@@ -4,8 +4,8 @@ import { type Curriculum, EXAM_FIXTURE_FORMS, EXAM_FIXTURE_PROJECT, type ExamFor
 
 /**
  * The exams as the services see them: the written ones (the published curriculum's forms), and on the e2e server only
- * (EXAM_FIXTURES_E2E=1, never on Vercel) the stand-in P4 exam that tests the final project on the fake curriculum,
- * which has no P4 exam (#166, #2). Every exam read in the services goes through here.
+ * (EXAM_FIXTURES_E2E=1, never on Vercel) the stand-in P4 and P5 exams that test the final project and the end of the
+ * scale without the real content (#166, #2, #3). Every exam read in the services goes through here.
  */
 
 const fixtures = () => examFixturesOn();
