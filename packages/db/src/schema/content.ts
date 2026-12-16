@@ -115,8 +115,9 @@ export const contentKeys = pgTable(
 /**
  * The "author" API keys (#8): a key lets Claude (or a script) write drafts and run their checks, nothing else. Only a
  * hash of the token is stored; the token is shown once, when an admin creates it. A revoked key stops at once: every
- * request looks the key up. No row-level security: read and written by the admin pages and the author API on the owner
- * connection (migration 0018); the application role has no privilege on it.
+ * request looks the key up. No row-level security: read and written by the admin pages and the author API (migration
+ * 0018). As for signup_invite, the application role may read, add and change a key but never delete one; what it could
+ * read is a hash of a 256-bit token, which cannot be turned back into the token.
  */
 export const authorKeys = pgTable(
   "author_keys",

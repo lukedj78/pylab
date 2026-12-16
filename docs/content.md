@@ -67,7 +67,14 @@ deploy.
 Nel database (migrazione 0018) le bozze si scrivono come `content_author` (`withContentAuthor`): vede il curriculum tranne
 gli item d'esame e del test d'ingresso pubblicati, e scrive solo le **proprie** bozze, senza stato, release o esito della
 verifica. Pubblicazione, esito della verifica e cancellazione da admin passano da `content_publisher`
-(`withContentPublisher`). Nessuno dei due ruoli tocca altre tabelle (`packages/db/test/author.test.ts`).
+(`withContentPublisher`). Nessuno dei due ruoli tocca altre tabelle (`packages/db/test/author.test.ts`). Su Vercel
+`DATABASE_URL` è il proprietario, che la migrazione autorizza a passare ai due ruoli; un ambiente che entra come `app_user`
+deve rilanciare `packages/db/scripts/create-app-login.sql` dopo la 0018, altrimenti bozze e pubblicazioni falliscono.
+
+Quello che una chiave ha scritto e pubblicato non l'ha rivisto nessuno: **Controlla tutto** e la console dei test lo
+eseguono nella sandbox, non sulla funzione fidata (solo la scansione del percorso, che con `ast` legge il codice senza
+eseguirlo, resta sulla funzione fidata). La pubblicazione ricontrolla, sotto il lock, che ogni bozza sia esattamente
+quella verificata e che non esista una versione pubblicata più nuova.
 
 API della chiave (`Authorization: Bearer pylab_ak_…`):
 

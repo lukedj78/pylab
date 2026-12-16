@@ -201,7 +201,7 @@ function draftShape(input: DraftInput): string[] {
  * The release a publish of `drafts` would make: the published entries, the drafts in place of their ids. Throws
  * InvalidDraftError with every problem when it does not hold together (a schema, a reference).
  */
-async function candidateRelease(db: Db, drafts: readonly ContentRow[]) {
+async function candidateRelease(db: Db, drafts: readonly ContentRow[], byKey = false) {
   const published = await contentRepository.loadPublished(db);
   const replaced = new Set(drafts.map((draft) => draft.id));
   const release = (published?.release ?? 0) + 1;
@@ -213,9 +213,16 @@ async function candidateRelease(db: Db, drafts: readonly ContentRow[]) {
     return { base: published?.release ?? null, content, publishedVersions: published?.entries ?? [] };
   } catch (error) {
     if (error instanceof ContentError) {
-      // The published release holds together, so the problems are the drafts'. A problem names an entry, a field and
-      // the rule, never a value; for a key, only problems about entries it may see are kept.
-      throw new InvalidDraftError(error.problems.slice(0, 50));
+      // The published release holds together, so the problems come from the drafts. A problem names an entry, a field
+      // and the rule, never a value. A key is told only the problems of its own drafts: one about another entry (an
+      // exam form that loses an item) could name exam ids.
+      const ids = drafts.map((draft) => ` ${draft.id} `);
+      const own = byKey
+        ? error.problems.filter((problem) => ids.some((id) => ` ${problem} `.includes(id)))
+        : error.problems;
+      throw new InvalidDraftError(
+        own.length > 0 ? own.slice(0, 50) : ["the draft breaks a reference held by another entry"],
+      );
     }
     throw error;
   }
@@ -240,7 +247,8 @@ export async function saveDraft(
     contentRepository.latestOf(db, input.id),
   ]);
   // An id keeps its type: a practice item cannot take the place of an exam item, nor the other way round.
-  if (latest && latest.type !== input.type) throw new InvalidDraftError([`type: ${input.id} is a ${latest.type}`]);
+  // The message does not say which type: a key must not learn which exam ids exist.
+  if (latest && latest.type !== input.type) throw new InvalidDraftError(["type: this id belongs to another type"]);
   const version = own.draft?.version ?? (latest?.version ?? 0) + 1;
   const row: ContentRow = {
     id: input.id,
@@ -251,7 +259,14 @@ export async function saveDraft(
     public: input.public,
     secret: input.secret ?? null,
   };
-  await candidateRelease(db, [row]);
+  try {
+    await candidateRelease(db, [row], author.kind === "key");
+  } catch (error) {
+    if (error instanceof InvalidDraftError && author.kind === "key") {
+      await audit(db, author, "content-draft-refused", { id: row.id, problems: error.problems.length });
+    }
+    throw error;
+  }
   await contentRepository.saveAuthorDraft(db, authorId, {
     id: row.id,
     version,
@@ -379,6 +394,9 @@ export async function readEntry(author: ContentAuthor, id: string, db: Db = getD
   }
   if (!ID.test(id)) return { published: null, draft: null };
   const read = await contentRepository.readAsAuthor(db, authorIdOf(author), id);
+  // What a key reads goes to the record too: it may read the secret part of practice items.
+  if (author.kind === "key")
+    await audit(db, author, "content-read", { id, found: read.published || read.draft ? 1 : 0 });
   if (read.published || !isContentAdmin(author)) return read;
   // An admin starts an exam or placement item's next version from the published one.
   return { ...read, published: await contentRepository.readPublished(db, id) };
@@ -416,7 +434,7 @@ export async function checkDrafts(
   let base: number | null;
   let report: { ok: boolean; problems: readonly ContentProblem[]; runs: number };
   try {
-    const candidate = await candidateRelease(db, drafts);
+    const candidate = await candidateRelease(db, drafts, author.kind === "key");
     base = candidate.base;
     report = await checkContent(createCurriculum(candidate.content), runner ?? draftCheckRunner(), {
       only: new Set(drafts.map((draft) => draft.id)),
@@ -456,7 +474,20 @@ export async function checkDrafts(
   });
   let published: number | null = null;
   if (author.kind === "key" && report.ok && drafts.every((draft) => AUTO_PUBLISH_TYPES.includes(draft.type))) {
-    published = await publishChecked(db, author, drafts, base);
+    try {
+      published = await publishChecked(db, author, drafts, base);
+    } catch (error) {
+      // Another release came out, the draft changed or the key was revoked while the check ran: the report stands, and
+      // the draft waits for a new check.
+      if (
+        !(error instanceof ContentPublishError) &&
+        !(error instanceof DraftNotReadyError) &&
+        !(error instanceof NotAllowedError) &&
+        !(error instanceof DraftNotFoundError)
+      ) {
+        throw error;
+      }
+    }
   }
   return { ok: report.ok, problems: report.problems, published, runs: report.runs, ms: Date.now() - started };
 }
@@ -468,11 +499,23 @@ async function publishChecked(
   drafts: readonly DraftRow[],
   base: number | null,
 ): Promise<number> {
+  // A key revoked while its check ran publishes nothing.
+  if (author.kind === "key" && !(await authorKeyRepository.isActive(db, author.keyId))) throw new NotAllowedError();
   const release = await contentRepository.publish(db, {
     entries: drafts.map((draft) => ({ id: draft.id, version: draft.version })),
     publishedBy: authorIdOf(author),
     note: `Published from the admin: ${drafts.map((draft) => draft.id).join(", ")}`.slice(0, 500),
     expectLatest: base,
+    // Under the publish's lock: each draft is still exactly what its green check saw (a draft written again while it
+    // was checked is refused).
+    guard: (now) => {
+      for (const draft of drafts) {
+        const current = now.find((row) => row.id === draft.id && row.version === draft.version);
+        if (!current) throw new DraftNotFoundError(`${draft.id} v${draft.version}`);
+        const state = stateOf(current, base);
+        if (state !== "ok") throw new DraftNotReadyError(draft.id, state);
+      }
+    },
   });
   expireCurriculum(db);
   await audit(db, author, "content-publish", {
@@ -512,7 +555,9 @@ export async function publishDrafts(
     return { release: await publishChecked(db, author, drafts, latest) };
   } catch (error) {
     // Someone published in between: the check no longer speaks for the release this one would make.
-    if (error instanceof ContentPublishError) throw new DraftNotReadyError(entries[0]?.id ?? "?", "stale");
+    if (error instanceof ContentPublishError) {
+      throw new DraftNotReadyError(entries[0]?.id ?? "?", /newer than/.test(error.message) ? "superseded" : "stale");
+    }
     throw error;
   }
 }

@@ -59,6 +59,15 @@ export const authorKeyRepository = {
     return row ?? null;
   },
 
+  /** Whether a key is still active: asked again just before a key's check publishes. */
+  async isActive(db: Db, id: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: authorKeys.id })
+      .from(authorKeys)
+      .where(and(eq(authorKeys.id, id), isNull(authorKeys.revokedAt)));
+    return row !== undefined;
+  },
+
   /** The active key with this token hash, noting its use; null for an unknown or revoked one. */
   async useActive(db: Db, tokenHash: string): Promise<{ id: string; name: string } | null> {
     const [row] = await db

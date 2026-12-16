@@ -222,6 +222,11 @@ export const contentRepository = {
        * nothing is published. Left out, any.
        */
       expectLatest?: number | null;
+      /**
+       * Looks at the drafts as they are now, locked until the publish commits, and throws to refuse them: what makes
+       * sure the content published is the content that was checked (a draft rewritten during its check is refused).
+       */
+      guard?: (drafts: readonly DraftRow[]) => void;
     },
   ): Promise<number> {
     if (input.entries.length === 0) throw new ContentPublishError("nothing to publish");
@@ -236,6 +241,34 @@ export const contentRepository = {
         if ((latest?.number ?? null) !== input.expectLatest) {
           throw new ContentPublishError("another release was published since these drafts were checked");
         }
+      }
+      // A draft never replaces a newer published version of its id (an old draft would roll it back).
+      const newer = await tx
+        .select({ id: contentEntries.id, version: contentEntries.version })
+        .from(contentEntries)
+        .where(and(eq(contentEntries.status, "published"), inArray(contentEntries.id, ids)));
+      for (const row of newer) {
+        const wanted = input.entries.find((entry) => entry.id === row.id);
+        if (wanted && row.version > wanted.version) {
+          throw new ContentPublishError(`${row.id} version ${row.version} is newer than ${wanted.version}`);
+        }
+      }
+      if (input.guard) {
+        // Locking the entries holds off a draft being written again (it changes its entry row first) until we commit.
+        const wantedRows = or(
+          ...input.entries.map((e) => and(eq(contentEntries.id, e.id), eq(contentEntries.version, e.version))),
+        );
+        await tx
+          .select({ id: contentEntries.id })
+          .from(contentEntries)
+          .where(and(eq(contentEntries.status, "draft"), wantedRows))
+          .for("update");
+        const drafts = await tx
+          .select(draftColumns)
+          .from(contentEntries)
+          .leftJoin(contentKeys, keyJoin)
+          .where(and(eq(contentEntries.status, "draft"), wantedRows));
+        input.guard(drafts);
       }
       const [release] = await tx
         .insert(contentReleases)
@@ -384,6 +417,18 @@ export const contentRepository = {
         .where(and(eq(contentEntries.id, id), eq(contentEntries.status, "published")));
       return row ?? null;
     });
+  },
+
+  /**
+   * The published entries an author API key wrote (#8): code no person has reviewed, so the admin's checks run it in the
+   * sandbox, never on the trusted runner.
+   */
+  async keyAuthoredPublished(db: Db): Promise<Set<string>> {
+    const rows = await db
+      .select({ id: contentEntries.id })
+      .from(contentEntries)
+      .where(and(eq(contentEntries.status, "published"), sql`${contentEntries.createdBy} like 'author-key:%'`));
+    return new Set(rows.map((row) => row.id));
   },
 
   /** The names of the people who have drafts open, by user id (keys are named by the author key list). */

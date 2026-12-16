@@ -21,6 +21,8 @@ export type AdminAuditAction =
   | "author-key-revoke"
   | "content-draft-save"
   | "content-draft-delete"
+  | "content-draft-refused"
+  | "content-read"
   | "content-check"
   | "content-publish";
 

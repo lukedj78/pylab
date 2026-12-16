@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { type ContentRow, contentRowsOf } from "@pylab/curriculum";
 import { fakeContent } from "@pylab/curriculum/testing";
-import { adminAuditRepository, type Db, schema } from "@pylab/db";
+import { adminAuditRepository, contentRepository, type Db, schema } from "@pylab/db";
 import { createTrustedRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -12,6 +12,7 @@ import {
   authenticateAuthorKey,
   type ContentAuthor,
   checkDrafts,
+  checkPublishedContent,
   createAuthorKey,
   DraftNotFoundError,
   DraftNotReadyError,
@@ -143,7 +144,9 @@ describe("drafts (#8)", () => {
     await expect(saveDraft(author, draftOf(item, { objective: "P1.ZZZ.9" }), db)).rejects.toBeInstanceOf(
       InvalidDraftError,
     );
-    await expect(saveDraft(author, { ...draftOf(item), type: "exam_item" }, db)).rejects.toThrow(/is a item/);
+    await expect(saveDraft(author, { ...draftOf(item), type: "exam_item" }, db)).rejects.toThrow(
+      /belongs to another type/,
+    );
     await expect(saveDraft(author, { ...draftOf(item), id: "../etc" }, db)).rejects.toBeInstanceOf(InvalidDraftError);
     expect(await listDrafts({ userId: "author-1", role: "author" }, db)).toEqual([]);
   });
@@ -234,4 +237,67 @@ describe("drafts (#8)", () => {
     const saved = await saveDraft(author, draftOf(rowOf("ex-p1-01")), db);
     await expect(publishDrafts(author, [saved], db)).rejects.toBeInstanceOf(DraftNotReadyError);
   });
+});
+
+describe("what a key published, afterwards (#8)", () => {
+  it("is checked in the sandbox by Check everything, never on the trusted runner", async () => {
+    const { key } = await newKey();
+    const item = firstOf("item");
+    const saved = await saveDraft(key, draftOf(item), db);
+    expect((await checkDrafts(key, [saved], { db, runner })).published).toBe(2);
+    const seen: { trusted: string[]; sandbox: string[] } = { trusted: [], sandbox: [] };
+    const spy = (into: string[]) => ({
+      run: (request: Parameters<typeof runner.run>[0]) => {
+        into.push(request.code);
+        return runner.run(request);
+      },
+      constructs: (sources: readonly string[]) => runner.constructs(sources),
+      example: (input: Parameters<typeof runner.example>[0]) => runner.example(input),
+    });
+    const keyAuthored = await contentRepository.keyAuthoredPublished(db);
+    expect([...keyAuthored]).toEqual([item.id]);
+    const report = await checkPublishedContent({ role: "author" }, spy(seen.trusted), await loadCurriculum({ db }), {
+      sandbox: spy(seen.sandbox),
+      keyAuthored,
+    });
+    expect(report.problems).toEqual([]);
+    const solution = (item.secret as { solution: string }).solution;
+    expect(seen.sandbox.some((code) => code.includes(solution))).toBe(true);
+    expect(seen.trusted.some((code) => code.includes(solution))).toBe(false);
+  }, 180_000);
+
+  it("is not published when the draft is written again while its check runs", async () => {
+    const { key } = await newKey();
+    const item = firstOf("item");
+    const saved = await saveDraft(key, draftOf(item), db);
+    const slow = {
+      ...runner,
+      run: async (request: Parameters<typeof runner.run>[0]) => {
+        const result = await runner.run(request);
+        return result;
+      },
+      constructs: async (sources: readonly string[]) => {
+        // The key rewrites its draft while the check is running.
+        await saveDraft(key, draftOf(item, {}, { ...(item.secret as object), solution: "print('unchecked')" }), db);
+        return runner.constructs(sources);
+      },
+      example: (input: Parameters<typeof runner.example>[0]) => runner.example(input),
+    };
+    const outcome = await checkDrafts(key, [saved], { db, runner: slow });
+    expect(outcome).toMatchObject({ ok: true, published: null });
+    expect((await listOwnDrafts(key, db))[0]?.state).toBe("changed");
+  }, 180_000);
+
+  it("does not roll back a newer published version", async () => {
+    const { key } = await newKey();
+    const item = firstOf("item");
+    const old = await saveDraft(key, draftOf(item), db);
+    const newer = await saveDraft(admin, draftOf(item, { title: { en: "Newer", it: "Più nuovo" } }), db);
+    expect(newer.version).toBeGreaterThan(old.version);
+    await checkDrafts(admin, [newer], { db, runner });
+    await publishDrafts(admin, [newer], db);
+    const outcome = await checkDrafts(key, [old], { db, runner });
+    expect(outcome.published).toBeNull();
+    expect((await loadCurriculum({ db })).getItem(item.id)?.title.en).toBe("Newer");
+  }, 180_000);
 });
