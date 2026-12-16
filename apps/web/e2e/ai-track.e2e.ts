@@ -189,7 +189,7 @@ test("a learner past P3 does the first AI lesson and Percorso moves on to the ne
   if (!a1) throw new Error("no AI module in the fake curriculum");
   const [first, second] = a1.lessons;
   if (!first || !second) throw new Error("A1 needs two lessons");
-  await learnerOn(page, "ai-lesson", { path: "P3_P4", earned: "P4", overall: "P4" });
+  const userId = await learnerOn(page, "ai-lesson", { path: "P3_P4", earned: "P4", overall: "P4" });
   await page.goto(`/en/app/lesson/${first.id}`);
 
   // The concept: its example runs in the browser, like a Python lesson.
@@ -217,6 +217,12 @@ test("a learner past P3 does the first AI lesson and Percorso moves on to the ne
   // The end of the lesson, then Percorso: A1 in progress on its second lesson, which opens from the map.
   await expect(page).toHaveURL(new RegExp(`/app/lesson/${first.id}/done`));
   await expect(page.getByTestId("lesson-done-title")).toContainText(first.title.en);
+  // The first completion is stored: the moment `ai_lesson_completed` fires (#21; the event and its properties are
+  // checked in packages/services/test/ai-track.test.ts, since the browser cannot read the server's log).
+  const done = await asLearner(userId, (client) =>
+    client.query("select completed_at from lesson_progress where user_id = $1 and lesson_id = $2", [userId, first.id]),
+  );
+  expect(done.rows[0]?.completed_at).toBeTruthy();
   await page.goto("/en/app/path");
   const of = a1.plan.lessons.length + 1;
   const current = page
