@@ -63,16 +63,12 @@ describe("the next step on the AI track", () => {
   });
 
   it("waits when the next module is in preparation: nothing after it is current", () => {
-    const a1 = aiModuleSteps(curriculum.aiModules[0] as AiModule).map((step) => done(step.id));
-    expect(aiNextStep(curriculum, a1)).toEqual({ kind: "waiting" });
-    const map = aiTrackMap(curriculum, new Set(a1.map((record) => record.lessonId)));
-    expect(map.modules.map((entry) => entry.status)).toEqual([
-      "done",
-      "preparing",
-      "preparing",
-      "preparing",
-      "preparing",
-    ]);
+    const finished = [0, 1].flatMap((index) =>
+      aiModuleSteps(curriculum.aiModules[index] as AiModule).map((step) => done(step.id)),
+    );
+    expect(aiNextStep(curriculum, finished)).toEqual({ kind: "waiting" });
+    const map = aiTrackMap(curriculum, new Set(finished.map((record) => record.lessonId)));
+    expect(map.modules.map((entry) => entry.status)).toEqual(["done", "done", "preparing", "preparing", "preparing"]);
     expect(map.examOpen).toBe(false);
   });
 
