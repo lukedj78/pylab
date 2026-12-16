@@ -166,17 +166,74 @@ export function docUrl(docRef: DocRef, lang: keyof Localized): string {
   return `${base}/${docRef.page}${docRef.anchor ? `#${docRef.anchor}` : ""}`;
 }
 
+/** References as links in the learner's language, in order, each page once, at most `limit` of them. */
+export function docLinksOf(refs: readonly DocRef[], lang: keyof Localized, limit = 3): readonly DocLink[] {
+  const links = new Map<string, DocLink>();
+  for (const docRef of refs) {
+    if (links.size >= limit) break;
+    const url = docUrl(docRef, lang);
+    if (!links.has(url)) links.set(url, { url, label: docRef.label[lang] });
+  }
+  return [...links.values()];
+}
+
 /** The references for a set of constructs, in order, each page once, at most `limit` of them. */
 export function docLinksFor(constructs: readonly Construct[], lang: keyof Localized, limit = 3): readonly DocLink[] {
-  const seen = new Set<string>();
-  const links: DocLink[] = [];
-  for (const construct of constructs) {
-    for (const docRef of DOC_REFS[construct] ?? []) {
-      const url = docUrl(docRef, lang);
-      if (seen.has(url) || links.length >= limit) continue;
-      seen.add(url);
-      links.push({ url, label: docRef.label[lang] });
-    }
+  return docLinksOf(
+    constructs.flatMap((construct) => DOC_REFS[construct] ?? []),
+    lang,
+    limit,
+  );
+}
+
+let registry: ReadonlyMap<string, string> | undefined;
+
+/** Every URL of the registry, in both languages, with its label in that language. */
+function registryLabels(): ReadonlyMap<string, string> {
+  registry ??= new Map(
+    Object.values(DOC_REFS).flatMap((refs) =>
+      refs.flatMap((docRef) => (["en", "it"] as const).map((lang) => [docUrl(docRef, lang), docRef.label[lang]])),
+    ),
+  );
+  return registry;
+}
+
+/** Whether a URL is one of the registry's, in either language: the only links the tutor may give. */
+export function isDocUrl(url: string): boolean {
+  return registryLabels().has(url);
+}
+
+/** A Markdown link: its label and URL. */
+const MARKDOWN_LINK = /\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g;
+/** A URL in a text, without the punctuation that closes the sentence around it. */
+const URL_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?]/g;
+
+/**
+ * A model's text with every link that is not in the registry taken out (a Markdown link keeps its label), so the
+ * tutor can cite the official docs it was given and nothing it made up.
+ */
+export function keepDocLinks(text: string): string {
+  return text
+    .replace(MARKDOWN_LINK, (link, label: string, url: string) => (isDocUrl(url) ? link : label))
+    .replace(URL_IN_TEXT, (url) => (isDocUrl(url) ? url : ""));
+}
+
+/**
+ * A text cut into plain runs and registry links (Markdown or bare), so a page can show the tutor's citations as links.
+ * Any other URL stays plain text.
+ */
+export function splitDocLinks(text: string): readonly (string | DocLink)[] {
+  const parts: (string | DocLink)[] = [];
+  const pattern = new RegExp(`${MARKDOWN_LINK.source}|${URL_IN_TEXT.source}`, "g");
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    const url = match[2] ?? match[0];
+    const label = registryLabels().get(url);
+    if (label === undefined) continue;
+    if (match.index > at) parts.push(text.slice(at, match.index));
+    parts.push({ url, label: match[1] || label });
+    at = match.index + match[0].length;
   }
-  return links;
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
 }
