@@ -12,7 +12,7 @@ import {
   reviewRepository,
 } from "@pylab/db";
 import { itemsSummary } from "@pylab/learner-model";
-import { isProject, lessonPages, moduleSteps, PATHS, pathModules, pathOfStep, placeOf } from "@pylab/paths";
+import { aiTrackMap, isProject, lessonPages, moduleSteps, PATHS, pathModules } from "@pylab/paths";
 import {
   bestWeekDays,
   dayOf,
@@ -77,8 +77,8 @@ export function milestoneFacts(
   }
   let bestFirstTry = 0;
   for (const row of rows) {
-    const path = pathOfStep(curriculum, row.lessonId);
-    const step = path ? placeOf(curriculum, path, row.lessonId)?.step : undefined;
+    // A lesson of either track: an AI lesson counts like a Python one (#13).
+    const step = curriculum.getLesson(row.lessonId);
     if (!step || isProject(step)) continue;
     const exercises = lessonPages(step).flatMap((page) =>
       page.kind === "item" && page.phase === "practice" ? [page.itemId] : [],
@@ -89,9 +89,10 @@ export function milestoneFacts(
     (row) =>
       row.completedAt && row.solutionShown.length === 0 && Object.values(row.hints).every((count) => count === 0),
   ).length;
-  const modulesCompleted = PATHS.flatMap((path) => pathModules(curriculum, path)).filter((module) =>
-    moduleSteps(module).every((step) => completed.has(step.id)),
-  ).length;
+  const modulesCompleted =
+    PATHS.flatMap((path) => pathModules(curriculum, path)).filter((module) =>
+      moduleSteps(module).every((step) => completed.has(step.id)),
+    ).length + aiTrackMap(curriculum, completed).modules.filter((entry) => entry.status === "done").length;
   const practiceDays = practiceDaysOf(rows, outcomes, timeZone);
   return {
     passedAttempts: codeOutcomes.filter((outcome) => outcome.passed).length,

@@ -99,6 +99,13 @@
       "when": 1797356385698,
       "tag": "0016_profile_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797376227854,
+      "tag": "0017_track_progress",
+      "breakpoints": true
     }
   ]
 }

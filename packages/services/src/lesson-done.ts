@@ -1,8 +1,17 @@
+import type { Track } from "@pylab/contracts";
 import type { Localized } from "@pylab/curriculum";
 import { codeSubmissionRepository, getDb, lessonProgressRepository, practiceHistoryRepository } from "@pylab/db";
 import { itemsSummary } from "@pylab/learner-model";
-import { isProject, lessonPages, moduleSteps, pathOfStep, placeOf } from "@pylab/paths";
-import { dayOf, type NextStep, nextStep, type WeekProgress, weekProgress } from "@pylab/progress-policy";
+import { aiModuleSteps, aiPlaceOf, isProject, lessonPages, moduleSteps, pathOfStep, placeOf } from "@pylab/paths";
+import {
+  type AiNextStep,
+  aiNextStep,
+  dayOf,
+  type NextStep,
+  nextStep,
+  type WeekProgress,
+  weekProgress,
+} from "@pylab/progress-policy";
 import { loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
 import { DEFAULT_TIME_ZONE, type PracticeOptions } from "./practice.ts";
@@ -10,6 +19,8 @@ import { loadReviewCards } from "./review-cards.ts";
 
 /** The end of a lesson (board C5): what to remember, what went wrong, where the module stands, and what is next. */
 export interface LessonDone {
+  /** The Python ladder or the AI track (#13): the next step is on the same track. */
+  readonly track: Track;
   readonly lesson: { readonly id: string; readonly title: Localized; readonly position: number; readonly of: number };
   readonly module: { readonly id: string; readonly title: Localized };
   /** Exercises solved without the solution shown, out of the lesson's exercises (practice and check). */
@@ -24,7 +35,7 @@ export interface LessonDone {
   readonly reviewInDays: number | null;
   /** Lessons of the module finished, and the next step of the path. */
   readonly moduleProgress: { readonly done: number; readonly of: number };
-  readonly next: NextStep;
+  readonly next: NextStep | AiNextStep;
   /** This week's practice, already counting this lesson. */
   readonly week: WeekProgress;
 }
@@ -44,8 +55,11 @@ export async function getLessonDone(
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
   const path = pathOfStep(curriculum, lessonId);
-  const place = path ? placeOf(curriculum, path, lessonId) : null;
-  if (!path || !place || isProject(place.step)) return null;
+  const pythonPlace = path ? placeOf(curriculum, path, lessonId) : null;
+  // A lesson of the AI track ends the same way, with the track's own next step (#13).
+  const aiPlace = pythonPlace ? null : aiPlaceOf(curriculum, lessonId);
+  const place = pythonPlace ?? aiPlace;
+  if (!place || isProject(place.step)) return null;
   const rows = await lessonProgressRepository.list(db, learner.userId);
   const row = rows.find((entry) => entry.lessonId === lessonId);
   if (!row?.completedAt) return null;
@@ -80,7 +94,7 @@ export async function getLessonDone(
     ...outcomes.filter((outcome) => outcome.context === "practice").map((outcome) => dayOf(outcome.at, timeZone)),
     ...rows.flatMap((entry) => (entry.completedAt ? [dayOf(entry.completedAt, timeZone)] : [])),
   ]);
-  const steps = moduleSteps(place.module);
+  const steps = aiPlace ? aiModuleSteps(aiPlace.module) : pythonPlace ? moduleSteps(pythonPlace.module) : [];
   const minutes = Math.min(
     MINUTES_MAX,
     Math.max(1, Math.round((row.updatedAt.getTime() - row.startedAt.getTime()) / 60_000)),
@@ -90,6 +104,7 @@ export async function getLessonDone(
   );
   const reviewInDays = card ? daysBetween(dayOf(now, timeZone), dayOf(card.dueAt, timeZone)) : null;
   return {
+    track: aiPlace ? "ai" : "python",
     lesson: { id: lessonId, title: place.step.title, position: place.position, of: place.of },
     module: { id: place.module.id, title: place.module.title },
     exercises: { solved: summary.solved, total: exerciseIds.length },
@@ -98,8 +113,8 @@ export async function getLessonDone(
     remember: place.step.remember,
     mistake,
     reviewInDays,
-    moduleProgress: { done: steps.filter((step) => finished.has(step.id)).length, of: steps.length },
-    next: nextStep(curriculum, path, records),
+    moduleProgress: { done: steps.filter((step) => finished.has(step.id)).length, of: place.of },
+    next: path ? nextStep(curriculum, path, records) : aiNextStep(curriculum, records),
     week: weekProgress(days, dayOf(now, timeZone)),
   };
 }

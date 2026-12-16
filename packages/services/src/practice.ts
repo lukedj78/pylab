@@ -1,4 +1,4 @@
-import type { AiRecording, LearningPath } from "@pylab/contracts";
+import type { AiRecording, LearningPath, Track } from "@pylab/contracts";
 import type { Curriculum, Item, Localized, RunnableExample } from "@pylab/curriculum";
 import { visibleTests } from "@pylab/curriculum";
 import {
@@ -10,10 +10,12 @@ import {
   lessonProgressRepository,
   practiceHistoryRepository,
   profileRepository,
+  trackProgressRepository,
 } from "@pylab/db";
 import { examAttempts, itemsSummary, type ObjectiveRecord, objectiveRecords } from "@pylab/learner-model";
-import { isProject, type LessonPage, lessonPages, type PathStep, pathOfStep, placeOf } from "@pylab/paths";
+import { aiPlaceOf, isProject, type LessonPage, lessonPages, type PathStep, pathOfStep, placeOf } from "@pylab/paths";
 import {
+  canOpenAiTrack,
   dayOf,
   type LessonRecord,
   type NextStep,
@@ -105,7 +107,8 @@ export async function getTodayOverview(learner: Learner, options: PracticeOption
   const path = profile?.currentPath ?? null;
   let lastResult: TodayOverview["lastResult"] = null;
   if (last) {
-    const step = placeOf(curriculum, pathOfStep(curriculum, last.lessonId) ?? "P1_P2", last.lessonId)?.step;
+    // The last lesson finished, on either track (an AI lesson counts like a Python one).
+    const step = curriculum.getLesson(last.lessonId);
     if (step) {
       const itemIds = lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
       const summary = itemsSummary(itemIds, outcomes, new Set(last.solutionShown));
@@ -249,7 +252,10 @@ export type ClientPage =
 
 export interface LessonView {
   readonly id: string;
-  readonly path: LearningPath;
+  /** The Python ladder or the AI track (#13). */
+  readonly track: Track;
+  /** The Python path the lesson is on; null on the AI track. */
+  readonly path: LearningPath | null;
   readonly title: Localized;
   readonly minutes: number;
   readonly module: { readonly id: string; readonly title: Localized; readonly position: number; readonly of: number };
@@ -268,20 +274,40 @@ export interface LessonView {
   };
 }
 
-function stepOf(
-  curriculum: Curriculum,
-  lessonId: string,
-): {
+export interface StepOf {
   step: PathStep;
-  path: LearningPath;
+  track: Track;
+  path: LearningPath | null;
   position: number;
   of: number;
   module: { id: string; title: Localized };
-} {
+}
+
+/** A lesson or project of either track: a Python path's, or the AI track's (#13). */
+function stepOf(curriculum: Curriculum, lessonId: string): StepOf {
   const path = pathOfStep(curriculum, lessonId);
   const place = path ? placeOf(curriculum, path, lessonId) : null;
-  if (!path || !place) throw new PracticeError("not_found", `no lesson ${lessonId}`);
-  return { step: place.step, path, position: place.position, of: place.of, module: place.module };
+  if (path && place) {
+    return { step: place.step, track: "python", path, position: place.position, of: place.of, module: place.module };
+  }
+  const ai = aiPlaceOf(curriculum, lessonId);
+  if (!ai) throw new PracticeError("not_found", `no lesson ${lessonId}`);
+  return { step: ai.step, track: "ai", path: null, position: ai.position, of: ai.of, module: ai.module };
+}
+
+/**
+ * A step the learner may work on: any Python step (the ladder is free to browse), an AI step only once the track is
+ * open, after the P3 exam (#13). The AI track's lessons are published module by module, so a step that exists is out.
+ */
+export async function openStepOf(db: Db, learner: Learner, curriculum: Curriculum, lessonId: string): Promise<StepOf> {
+  const found = stepOf(curriculum, lessonId);
+  if (found.track === "ai") {
+    const profile = await profileRepository.get(db, learner.userId);
+    if (!canOpenAiTrack(profile?.earnedBand)) {
+      throw new PracticeError("not_reachable", "the AI track opens after the P3 exam");
+    }
+  }
+  return found;
 }
 
 function itemOrThrow(curriculum: Curriculum, itemId: string): Item {
@@ -303,7 +329,9 @@ export async function getLessonView(
 ): Promise<LessonView> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { step, path, position, of, module } = stepOf(curriculum, lessonId);
+  const { step, track, path, position, of, module } = await openStepOf(db, learner, curriculum, lessonId);
+  // Opening a lesson of the AI track opens the track (from N4, Percorso or Today): stored the first time only.
+  if (track === "ai") await trackProgressRepository.markOpened(db, learner.userId, "ai", options.now);
   const pages = lessonPages(step);
   const itemIds = pages.flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
   const [row, resolved] = await Promise.all([
@@ -312,6 +340,7 @@ export async function getLessonView(
   ]);
   return {
     id: step.id,
+    track,
     path,
     title: step.title,
     minutes: step.minutes,
@@ -341,12 +370,15 @@ export async function getLessonView(
   };
 }
 
-function itemIndexIn(
+/** An item of a lesson the learner may work on (an AI lesson only once the track is open), and where it sits. */
+async function itemIndexIn(
+  db: Db,
+  learner: Learner,
   curriculum: Curriculum,
   lessonId: string,
   itemId: string,
-): { pages: readonly LessonPage[]; index: number } {
-  const { step } = stepOf(curriculum, lessonId);
+): Promise<{ pages: readonly LessonPage[]; index: number }> {
+  const { step } = await openStepOf(db, learner, curriculum, lessonId);
   const pages = lessonPages(step);
   const index = pages.findIndex((page) => page.kind === "item" && page.itemId === itemId);
   if (index === -1) throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
@@ -366,7 +398,7 @@ export async function advanceLesson(
 ): Promise<{ step: number; completed: boolean; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { step } = stepOf(curriculum, lessonId);
+  const { step } = await openStepOf(db, learner, curriculum, lessonId);
   const pages = lessonPages(step);
   if (!Number.isInteger(toStep) || toStep < 0 || toStep > pages.length) {
     throw new PracticeError("bad_request", "no such step");
@@ -432,7 +464,7 @@ export async function answerClosedItem(
 ): Promise<{ correct: boolean; answer: number; rationale: Localized; newMilestones: readonly string[] }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  await itemIndexIn(db, learner, curriculum, input.lessonId, input.itemId);
   const item = itemOrThrow(curriculum, input.itemId);
   if (item.kind !== "multiple_choice" && item.kind !== "predict_output") {
     throw new PracticeError("bad_request", "not a closed item");
@@ -512,7 +544,7 @@ export async function checkPracticeCode(
 ): Promise<CheckOutcome> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  itemIndexIn(curriculum, input.lessonId, input.itemId);
+  await itemIndexIn(db, learner, curriculum, input.lessonId, input.itemId);
   const item = codeItem(itemOrThrow(curriculum, input.itemId));
   if (input.code.length > 100_000) throw new PracticeError("bad_request", "code too long");
   const visible = visibleTests(item);

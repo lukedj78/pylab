@@ -16,6 +16,8 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang: Lang }) {
   const t = await getTranslations("LessonDone");
   const next = done.next;
+  // The AI exam arrives with #20: on the AI track there is no exam page to send to yet.
+  const examNext = next.kind === "exam" && done.track === "python";
   return (
     <main className="mx-auto flex w-full max-w-[720px] flex-col gap-5 p-6 py-10 max-md:p-4 max-md:py-6">
       <div className="flex items-center gap-4">
@@ -80,7 +82,7 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
         <Progress value={(done.moduleProgress.done / done.moduleProgress.of) * 100} aria-label={t("moduleProgress")} />
         <p className="m-0 text-sm text-muted-foreground">
           {next.kind === "lesson" ? t("next", { title: next.place.step.title[lang] }) : null}
-          {next.kind === "exam" ? t("examNext") : null}
+          {examNext ? t("examNext") : null}
         </p>
       </Card>
 
@@ -99,14 +101,14 @@ export async function LessonDoneScreen({ done, lang }: { done: LessonDone; lang:
           >
             {t("nextLesson")}
           </LinkButton>
-        ) : next.kind === "exam" ? (
+        ) : examNext ? (
           <LinkButton href="/app/exam" variant="brand" size="lg" className="flex-1" data-testid="next-lesson">
             {t("startExam")}
           </LinkButton>
         ) : null}
         <LinkButton
           href="/app"
-          variant={next.kind === "lesson" || next.kind === "exam" ? "outline" : "brand"}
+          variant={next.kind === "lesson" || examNext ? "outline" : "brand"}
           size="lg"
           className="flex-1"
           data-testid="back-to-today"

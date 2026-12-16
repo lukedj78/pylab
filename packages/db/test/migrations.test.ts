@@ -16,6 +16,7 @@ const USER_OWNED = [
   "review_cards",
   "review_logs",
   "subscriptions",
+  "track_progress",
   "user_profiles",
 ];
 

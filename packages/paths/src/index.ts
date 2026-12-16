@@ -171,3 +171,5 @@ export function lessonPages(step: PathStep): readonly LessonPage[] {
     })),
   ];
 }
+
+export * from "./ai.ts";

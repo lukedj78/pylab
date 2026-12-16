@@ -198,6 +198,8 @@ describe("loading AI modules from the database", () => {
       aiModuleEntrySchema.safeParse({ ...(aiRow.public as object), lessons: ["a1-l1", "a1-l2", "a1-l3"] }).success,
     ).toBe(false);
     expect(aiModuleEntrySchema.safeParse({ ...(aiRow.public as object), project: "a2-project" }).success).toBe(false);
+    // The project comes last: never before every planned lesson is out.
+    expect(aiModuleEntrySchema.safeParse({ ...(aiRow.public as object), lessons: ["a1-l1"] }).success).toBe(false);
   });
 
   it("accepts a module in preparation: planned, with no lesson and no project yet", () => {

@@ -160,7 +160,12 @@ test("the admin sets the AI project cap per attempt, out-of-range values are ref
     await field.fill(bad);
     await save.click();
     await expect(save).toBeEnabled();
-    await expect(page.getByText("Enter an amount from 0.10 to 10.00 euros, with at most two decimals.")).toBeVisible();
+    // The field's own error (the kit's announcer repeats it in a live region for a moment).
+    await expect(
+      page
+        .getByTestId("spend-project-cap-form")
+        .getByText("Enter an amount from 0.10 to 10.00 euros, with at most two decimals."),
+    ).toBeVisible();
   }
   await field.fill("2,5");
   await save.click();

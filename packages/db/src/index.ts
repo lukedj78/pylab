@@ -92,8 +92,10 @@ export {
   codeSubmissionRepository,
   type NewCodeSubmission,
 } from "./repositories/submissions.ts";
+export { type TrackProgressRow, trackProgressRepository } from "./repositories/tracks.ts";
 export { dailyUsageRepository, usageDay } from "./repositories/usage.ts";
 export type { ContentStatus, ContentType } from "./schema/content.ts";
 export type { SubmissionContext, SubmissionRunner } from "./schema/enums.ts";
 export * as schema from "./schema/index.ts";
 export type { SubmissionTestResult } from "./schema/submissions.ts";
+export type { BranchTrack } from "./schema/tracks.ts";

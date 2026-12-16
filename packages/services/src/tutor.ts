@@ -1,13 +1,13 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
 import { type Curriculum, type Item, type Localized, visibleTests } from "@pylab/curriculum";
-import { getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
+import { type Db, getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
 import { lessonPages } from "@pylab/paths";
 import { generateText } from "ai";
 import { trackProductEvent } from "./analytics.ts";
 import { type ContentOptions, loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
-import { PracticeError, type PracticeOptions } from "./practice.ts";
+import { openStepOf, PracticeError, type PracticeOptions } from "./practice.ts";
 import { consumeTutorMessage, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
 
 /**
@@ -44,10 +44,9 @@ export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt, u
 
 export type TutorOptions = PracticeOptions & QuotaOptions & { model?: TutorModel };
 
-function codeItemIn(curriculum: Curriculum, lessonId: string, itemId: string) {
-  // A lesson of either track: the Python ladder or the AI track.
-  const step = curriculum.getLesson(lessonId);
-  if (!step) throw new PracticeError("not_found", `no lesson ${lessonId}`);
+/** A code item of a lesson the learner may work on: a Python lesson, or an AI lesson once the track is open (#13). */
+async function codeItemIn(db: Db, learner: Learner, curriculum: Curriculum, lessonId: string, itemId: string) {
+  const { step } = await openStepOf(db, learner, curriculum, lessonId);
   if (!lessonPages(step).some((page) => page.kind === "item" && page.itemId === itemId)) {
     throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
   }
@@ -327,7 +326,7 @@ export async function giveHint(
 ): Promise<{ level: number; of: number; text: string; source: "model" | "fallback" }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
+  const { item } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
   const quota = await consumeTutorMessage(learner, { ...options, db });
   if (!quota.allowed) throw new DailyLimitError("tutor_message", quota.limit);
   const level = await hintRepository.next(db, learner.userId, input.lessonId, item.id, options.now);
@@ -435,7 +434,7 @@ export async function revealSolution(
 ): Promise<{ solution: string }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
+  const { item } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
   const row = await lessonProgressRepository.get(db, learner.userId, input.lessonId);
   if ((row?.hints[item.id] ?? 0) < MAX_HINTS)
     throw new PracticeError("not_reachable", "the solution comes after the third hint");
