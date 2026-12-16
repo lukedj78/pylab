@@ -64,6 +64,14 @@ describe("invites", () => {
     expect(await acceptInvite("WHATEVER22", "not-an-email", db)).toBe("email");
     const revoked = await createInvite(admin, { email: "a@esempio.it" }, db);
     expect(await revokeInvite(admin, revoked.id, db)).toBe(true);
+    const [audit] = await adminAuditRepository.recent(db, 1);
+    expect(audit).toMatchObject({
+      action: "invite-revoke",
+      actor: { id: admin.userId },
+      detail: { inviteId: revoked.id },
+    });
+    expect((await listInvites(admin, db)).find((i) => i.id === revoked.id)?.status).toBe("revoked");
+    await expect(revokeInvite(author, revoked.id, db)).rejects.toBeInstanceOf(NotAllowedError);
     expect(await acceptInvite(revoked.code, "a@esempio.it", db)).toBe("invalid");
     const expired = await createInvite(
       admin,

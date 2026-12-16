@@ -28,13 +28,14 @@ const STATUS_BADGE: Record<InviteStatus, BadgeVariant> = {
   revoked: "secondary",
 };
 
-function RevokeForm({ id, locale, label }: { id: string; locale: string; label: string }) {
+function RevokeForm({ id, locale, label, email }: { id: string; locale: string; label: string; email: string }) {
   return (
     <form action={revokeInviteAction}>
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="id" value={id} />
       <Button type="submit" variant="link" size="inline" className="text-sm text-muted-foreground">
-        {label}
+        <span aria-hidden="true">{label}</span>
+        <span className="sr-only">{`${label}: ${email}`}</span>
       </Button>
     </form>
   );
@@ -88,8 +89,8 @@ export default async function AdminInvitesPage({ params }: Props) {
                     <TableCell className="text-end">
                       {invite.status === "active" && (
                         <span className="inline-flex items-center gap-4">
-                          <CopyLinkButton link={links.get(invite.id) ?? ""} />
-                          <RevokeForm id={invite.id} locale={locale} label={t("revoke")} />
+                          <CopyLinkButton link={links.get(invite.id) ?? ""} email={invite.note ?? ""} />
+                          <RevokeForm id={invite.id} locale={locale} label={t("revoke")} email={invite.note ?? ""} />
                         </span>
                       )}
                     </TableCell>
@@ -118,8 +119,8 @@ export default async function AdminInvitesPage({ params }: Props) {
                   </dl>
                   {invite.status === "active" && (
                     <div className="flex items-center gap-4">
-                      <CopyLinkButton link={links.get(invite.id) ?? ""} />
-                      <RevokeForm id={invite.id} locale={locale} label={t("revoke")} />
+                      <CopyLinkButton link={links.get(invite.id) ?? ""} email={invite.note ?? ""} />
+                      <RevokeForm id={invite.id} locale={locale} label={t("revoke")} email={invite.note ?? ""} />
                     </div>
                   )}
                 </Card>

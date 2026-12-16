@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { ADMIN_EMAIL } from "../playwright.config";
 import { expect, test } from "./coverage";
 import { signInWithCode } from "./outbox";
@@ -41,6 +42,10 @@ test("the invites list is cards with Copy link and Revoke on a phone", async ({ 
   const card = page.getByTestId("invite-card").first();
   await expect(card).toContainText("pending");
   await expect(card.getByTestId("invite-copy")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   await card.getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByTestId("invite-card").first()).toContainText("revoked");
 });
