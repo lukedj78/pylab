@@ -1,4 +1,5 @@
-import { getExamOutcome } from "@pylab/services";
+import { AI_TRACK_BRANCHES_FROM } from "@pylab/contracts";
+import { getAiTrack, getExamOutcome } from "@pylab/services";
 import type { Metadata } from "next";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { ExamNotPassed } from "@/components/exam/not-passed";
@@ -19,7 +20,7 @@ type Props = { params: Promise<{ locale: string }> };
 /**
  * The exam's result (board E3, `/app/exam/result`): the level earned, in Pass Green because it was earned, and each
  * part against what it needed. A result without the promotion is board E4 (#31): what is missing, the path updated on
- * it, the retry date.
+ * it, the retry date. The P3 exam passed opens the AI branch: its button leads to the opening screen (N4) the first time.
  */
 export default async function ExamResultPage({ params }: Props) {
   const { locale } = await params;
@@ -33,6 +34,9 @@ export default async function ExamResultPage({ params }: Props) {
   const promoted = outcome.promoted;
   // The top exam completes the scale: "you completed P5", not a new level.
   const completed = promoted && outcome.completesScale;
+  // The P3 exam opens the AI branch: the first time, the way on is its opening screen (N4, #16), once.
+  const ai = promoted && outcome.band === AI_TRACK_BRANCHES_FROM ? await getAiTrack(learner).catch(() => null) : null;
+  const openingNext = ai !== null && ai.state.kind !== "closed" && !ai.introSeen;
 
   return (
     <main className="mx-auto flex w-full max-w-[600px] flex-col items-center gap-5 px-(--page-gutter) py-12 text-center max-md:py-8">
@@ -75,9 +79,16 @@ export default async function ExamResultPage({ params }: Props) {
       {outcome.project ? <ProjectReview project={outcome.project} improveFirst={false} /> : null}
       {outcome.project?.rubric ? <p className="m-0 text-caption text-muted-foreground">{t("reviewFootnote")}</p> : null}
 
-      <LinkButton href="/app" variant="brand" data-testid="exam-result-continue">
-        {promoted && outcome.nextPathReady ? t("startNext", { band: outcome.target }) : t("backToday")}
-      </LinkButton>
+      {openingNext ? (
+        // Not prefetched: opening the screen is what records it as seen.
+        <LinkButton href="/app/ai" prefetch={false} variant="brand" data-testid="exam-result-continue">
+          {t("seeAiBranch")}
+        </LinkButton>
+      ) : (
+        <LinkButton href="/app" variant="brand" data-testid="exam-result-continue">
+          {promoted && outcome.nextPathReady ? t("startNext", { band: outcome.target }) : t("backToday")}
+        </LinkButton>
+      )}
     </main>
   );
 }

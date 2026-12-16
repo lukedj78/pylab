@@ -76,6 +76,20 @@ test("a learner at the end of P3→P4 passes the P3 exam and becomes P4", async 
   await expect(page.getByTestId("header-band")).toHaveText("P4");
   await axe(page);
 
+  // The P3 exam opens the AI branch: the first time, the way on is its opening screen (N4, #16).
+  await expect(page.getByTestId("exam-result-continue")).toHaveText("Discover the AI branch");
+  await page.getByTestId("exam-result-continue").click();
+  await page.waitForURL(/\/en\/app\/ai$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Now you can learn Python for AI");
+  await expect(page.getByTestId("ai-opening-start")).toHaveText("Start with data (A1)");
+  await axe(page);
+  // Seen once: E3 now leads back to Today, and the branch stays on Percorso.
+  await page.goto("/en/app/exam/result");
+  await expect(page.getByTestId("exam-result-continue")).toHaveText("Back to Today");
+  await page.goto("/en/app/ai");
+  await page.getByTestId("ai-opening-start").click();
+  await page.waitForURL(new RegExp(`/en/app/lesson/${fake.aiModules[0]?.lessons[0]?.id}$`));
+
   // E1 says the level is earned, and Today shows it instead of the exam (#99).
   await page.goto("/en/app/exam");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are P4 · Advanced");
