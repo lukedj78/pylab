@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { docLinksFor } from "@pylab/curriculum";
 import { type Db, lessonProgressRepository, schema } from "@pylab/db";
 import { lessonPages } from "@pylab/paths";
 import { drizzle } from "drizzle-orm/pglite";
@@ -81,6 +82,21 @@ describe("graded hints", () => {
       { itemId, level: 3 },
     ]);
     expect((await getLessonView(anna, lesson, { db })).progress.hints).toEqual({ [itemId]: 3 });
+  });
+
+  it("from the second hint offers the lesson's official docs, and passes on no other link", async () => {
+    const db = await database();
+    const step = fake.getLesson(lesson);
+    const docs = docLinksFor(step && "introduces" in step ? step.introduces : [], "it");
+    const cited = docs[0];
+    if (!cited) throw new Error("the lesson has no docs links");
+    const model = fakeModel(`Rileggi ${cited.url} e https://example.com/print.`);
+    const ask = () => giveHint(anna, { lessonId: lesson, itemId, code: "", lang: "it" }, { db, model, log: quiet });
+    await ask();
+    const second = await ask();
+    expect(model.calls[0]?.prompt).not.toContain("docs.python.org");
+    expect(model.calls[1]?.prompt).toContain(cited.url);
+    expect(second.text).toBe(`Rileggi ${cited.url} e .`);
   });
 
   it("never passes on a hint that gives the solution away", async () => {
@@ -238,6 +254,12 @@ describe("free answers in the chat (#52)", () => {
 
   it("lets an answer that points the way through", () => {
     expect(guardFreeAnswerWith(fake, "Usa print due volte, una per riga.", context(itemId))).toBeNull();
+  });
+
+  it("lets links through: the panel makes only the registry's clickable", () => {
+    const [doc] = docLinksFor(["for"], "it");
+    if (!doc) throw new Error("no docs link");
+    expect(guardFreeAnswerWith(fake, `Guarda ${doc.url} e https://example.com`, context(itemId))).toBeNull();
   });
 
   it("replaces an answer with the solution by the open item's first hint, in the panel's language", () => {

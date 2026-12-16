@@ -89,7 +89,9 @@ test("after the P3 exam the branch is open and its current lesson opens from the
   await expect(wide.getByTestId("track-to-open")).toHaveCount(0);
   // A2–A4 come after A1 (not links yet); A5 has no lesson in the fake curriculum: in preparation. A5 is optional.
   await expect(wide.locator("[data-testid=track-module][data-status=upcoming]")).toHaveCount(3);
-  await expect(wide.locator("[data-testid=track-module][data-status=preparing]")).toHaveCount(1);
+  await expect(wide.locator("[data-testid=track-module][data-status=preparing]")).toHaveCount(
+    fake.aiModules.filter((module) => module.lessons.length === 0).length,
+  );
   await expect(wide.locator("[data-module=a5]")).toContainText("optional");
   await axe(page);
 
@@ -107,6 +109,42 @@ test("after the P3 exam the branch is open and its current lesson opens from the
   await expect(narrow.getByTestId("track-ai")).toHaveAttribute("data-state", "open");
   await expect(narrow.getByRole("link", { name: new RegExp(`^A1 ${a1.title.en}, `) })).toBeVisible();
   await axe(page);
+});
+
+test("a learner past P3 does an A2 lesson, where the model is simulated", async ({ page }) => {
+  test.setTimeout(180_000);
+  const lesson = fake.aiModules[1]?.lessons[0];
+  if (!lesson) throw new Error("no A2 lesson in the fake curriculum");
+  const userId = await learnerOn(page, "ai-a2-lesson", { path: "P3_P4", earned: "P4", overall: "P4" });
+  await page.goto(`/en/app/lesson/${lesson.id}`);
+
+  // The example calls pylab_ai: the answer is the recorded one, and it runs in the browser.
+  const run = page.getByRole("button", { name: new RegExp(`^${say(lang, "Lesson.run")}`) });
+  await expect(run).toBeEnabled({ timeout: 45_000 });
+  await run.click();
+  await expect(page.getByTestId("output")).toContainText(lesson.discover.example.stdout);
+  await page.getByTestId("next-step").click();
+  for (const id of [...lesson.practice, ...lesson.check]) {
+    const item = fake.getItem(id);
+    if (!item) throw new Error(`no item ${id}`);
+    if ("answer" in item) {
+      await page.getByRole("radio").nth(item.answer).click();
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("closed-feedback")).toBeVisible();
+    } else if ("solution" in item) {
+      // The learner's code asks the simulated model, hidden test included: no network, the same answer every time.
+      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+      await typeCode(page, lang, item.solution);
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("next-step")).toBeVisible({ timeout: 20_000 });
+    }
+    await page.getByTestId("next-step").click();
+  }
+  await expect(page).toHaveURL(new RegExp(`/app/lesson/${lesson.id}/done`));
+  const done = await asLearner(userId, (client) =>
+    client.query("select completed_at from lesson_progress where user_id = $1 and lesson_id = $2", [userId, lesson.id]),
+  );
+  expect(done.rows[0]?.completed_at).toBeTruthy();
 });
 
 test("with the branch closed Today has no AI card", async ({ page }) => {

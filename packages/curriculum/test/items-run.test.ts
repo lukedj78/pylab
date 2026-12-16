@@ -24,6 +24,8 @@ function referenceProgram(item: Exclude<Item, { kind: "multiple_choice" | "predi
 describe("reference solutions pass every test", () => {
   for (const item of ITEMS) {
     if (item.kind === "multiple_choice" || item.kind === "predict_output") continue;
+    // An item that talks to the simulated model needs its recordings: `pnpm items:eval` runs it with them, on both runners.
+    if (item.ai?.length) continue;
     it(item.id, () => {
       expect(failures(referenceProgram(item), item.tests)).toEqual([]);
     });

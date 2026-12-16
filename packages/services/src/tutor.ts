@@ -1,8 +1,16 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
-import { type Curriculum, type Item, type Localized, visibleTests } from "@pylab/curriculum";
+import {
+  type Curriculum,
+  DOC_REFS,
+  docLinksOf,
+  type Item,
+  keepDocLinks,
+  type Localized,
+  visibleTests,
+} from "@pylab/curriculum";
 import { type Db, getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
-import { lessonPages } from "@pylab/paths";
+import { isProject, lessonPages } from "@pylab/paths";
 import { generateText } from "ai";
 import { trackProductEvent } from "./analytics.ts";
 import { type ContentOptions, loadCurriculum } from "./content.ts";
@@ -243,6 +251,8 @@ function lessonItems(curriculum: Curriculum, prompt: string): string[] {
  * Lines the lessons already show and lines of the learner's own code (in the context) never count. The refusal is
  * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
  * text the model was given, with the panel's context ("in lesson p1-m1-l1", "on item ex-p1-01", "Answer in Italian").
+ * Links are not touched here: a replacement would end the step and drop the agent's tool calls, and an answer can
+ * quote code with a URL in it. The panel makes only the registry's links clickable (TextWithDocLinks).
  */
 export function guardFreeAnswerWith(curriculum: Curriculum, output: string, prompt: string): string | null {
   const { secrets, testItemIds, common } = guardData(curriculum);
@@ -326,7 +336,7 @@ export async function giveHint(
 ): Promise<{ level: number; of: number; text: string; source: "model" | "fallback" }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { item } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
+  const { item, step } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
   const quota = await consumeTutorMessage(learner, { ...options, db });
   if (!quota.allowed) throw new DailyLimitError("tutor_message", quota.limit);
   const level = await hintRepository.next(db, learner.userId, input.lessonId, item.id, options.now);
@@ -334,6 +344,12 @@ export async function giveHint(
   const lesson = curriculum.getLesson(input.lessonId);
   const remember = lesson ? lesson.remember : null;
   const fallback = fallbackHint(curriculum, item, level, remember)[input.lang];
+  const docs = isProject(step)
+    ? []
+    : docLinksOf(
+        step.introduces.flatMap((construct) => DOC_REFS[construct] ?? []),
+        input.lang,
+      );
   const prompt = [
     `Exercise (${item.kind}): ${item.prompt.en}`,
     `Expected behaviour, from the visible tests: ${visibleTests(item)
@@ -343,7 +359,13 @@ export async function giveHint(
       .join("; ")}`,
     `Reference solution, for you only (never show or paraphrase it line by line):\n${item.solution}`,
     `The learner's code now:\n${input.code.slice(0, 4_000)}`,
-  ].join("\n\n");
+    // From the second hint (the concept or tool), the lesson's official docs: one may close the hint.
+    level >= 2 && docs.length > 0
+      ? `Official docs you may cite, one at most, URL exactly as written, no other links: ${docs.map((doc) => `${doc.label} ${doc.url}`).join("; ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   try {
     const text = await (options.model ?? defaultTutorModel)({
       // The third hint goes to a deeper model call: the learner is still stuck after two (#55).
@@ -354,7 +376,7 @@ export async function giveHint(
     });
     if (!text || revealsSolution(curriculum, text, item.solution))
       return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
-    return { level, of: MAX_HINTS, text, source: "model" };
+    return { level, of: MAX_HINTS, text: keepDocLinks(text), source: "model" };
   } catch (error) {
     console.warn(`[tutor] hint fell back to the curriculum (${error instanceof Error ? error.name : "error"})`);
     return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
