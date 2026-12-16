@@ -37,6 +37,13 @@ export default async function AdminLayout({ children, params }: Props) {
   ]);
   const groups: NavGroup[] = [
     {
+      id: "overview",
+      label: "",
+      items: areas.metrics
+        ? [{ href: "/app/admin/overview", label: t("tabs.overview"), icon: "layout-dashboard" as const }]
+        : [],
+    },
+    {
       id: "people",
       label: t("groups.people"),
       items: [

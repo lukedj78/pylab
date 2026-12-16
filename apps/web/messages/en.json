@@ -323,7 +323,8 @@
       "invites": "Invites",
       "spend": "AI spend",
       "items": "Exercises",
-      "metrics": "Measures"
+      "metrics": "Measures",
+      "overview": "Overview"
     },
     "backToApp": "Back to the app",
     "devTools": "Dev tools",
@@ -1642,5 +1643,68 @@
     "toPath": "See the branch on the Path page",
     "stay": "Stay on Python for now",
     "stayNote": "You'll always find it on the Path page."
+  },
+  "AdminOverview": {
+    "title": "Overview",
+    "range": {
+      "label": "Period",
+      "7d": "7 days",
+      "30d": "30 days",
+      "all": "All"
+    },
+    "todo": {
+      "title": "To do",
+      "none": "Nothing needs you right now.",
+      "invites": "{count, plural, one {# invite runs out within 3 days} other {# invites run out within 3 days}}",
+      "items": "{count, plural, one {# exercise fails its reference tests} other {# exercises fail their reference tests}}",
+      "suspended": "{count, plural, one {# person suspended for over 2 weeks} other {# people suspended for over 2 weeks}}"
+    },
+    "figures": {
+      "firstSession": "First session",
+      "firstSessionNone": "No one has finished a first session yet.",
+      "firstSessionSub": "{within} of {count} within {minutes} min",
+      "open": "No one's {days}-day window is over yet.",
+      "retentionSub": "{met} of {eligible} reached it",
+      "reached": "Goal {value} reached",
+      "below": "Below the {value} goal",
+      "cost": "AI cost per active user",
+      "costNone": "Not readable.",
+      "costSub": "{count, plural, one {# active user} other {# active users}} this month · target {limit}",
+      "costReached": "Target reached",
+      "costOk": "Within the target"
+    },
+    "charts": {
+      "goal": "goal {value}",
+      "retention": {
+        "title": "Activation and retention",
+        "activated": "Activated · {month}",
+        "open": "window open",
+        "summary": "D7 is {d7} and D30 is {d30} across the months shown.",
+        "summaryOpen": "No retention window is over yet."
+      },
+      "cost": {
+        "title": "AI cost per active user, by week",
+        "week": "Week of {date}",
+        "summary": "{over} of {weeks} weeks above the weekly share of the target.",
+        "summaryNoGoal": "No target is set."
+      },
+      "items": {
+        "title": "Exercises by band",
+        "row": "{published} published",
+        "summary": "{count, plural, one {# published exercise} other {# published exercises}}.",
+        "pending": "In review and failing tests appear once the checks keep their result."
+      },
+      "exams": {
+        "title": "Exams this month",
+        "none": "No exam finished this month.",
+        "summary": "{passed} of {count, plural, one {# attempt} other {# attempts}} passed.",
+        "row": "{passed} passed · {failed} not"
+      }
+    },
+    "empty": {
+      "title": "No data yet",
+      "body": "The figures appear once people sign up with an invite."
+    },
+    "note": "Counts and percentages only; admins are left out. Days are counted in {zone}."
   }
 }

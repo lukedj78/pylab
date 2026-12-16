@@ -63,7 +63,7 @@ export type AdminMetrics = {
   d7: RetentionCount;
   d30: RetentionCount;
   /** Registration to the first session, over the people activated in the months shown. */
-  firstSession: { activated: number; medianMinutes: number | null };
+  firstSession: { activated: number; medianMinutes: number | null; withinTarget: number };
   /** The exams finished this month, by band. */
   exams: { band: string; attempts: number; passed: number }[];
   /** The AI cost per active user this month against the target (the AI spend page's figure); null when not readable. */
@@ -229,7 +229,11 @@ export function summarizeMetrics(input: MetricsInput): Omit<AdminMetrics, "cost"
     cohorts: kept,
     d7: sum("d7"),
     d30: sum("d30"),
-    firstSession: { activated: minutes.length, medianMinutes: median(minutes) },
+    firstSession: {
+      activated: minutes.length,
+      medianMinutes: median(minutes),
+      withinTarget: minutes.filter((m) => m <= METRIC_TARGETS.firstSessionMinutes).length,
+    },
     exams: [...byBand].map(([band, row]) => ({ band, ...row })).sort((a, b) => a.band.localeCompare(b.band)),
   };
 }

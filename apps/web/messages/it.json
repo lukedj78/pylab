@@ -323,7 +323,8 @@
       "invites": "Inviti",
       "spend": "Spesa AI",
       "items": "Esercizi",
-      "metrics": "Misure"
+      "metrics": "Misure",
+      "overview": "Panoramica"
     },
     "backToApp": "Torna all'app",
     "devTools": "Strumenti dev",
@@ -1642,5 +1643,68 @@
     "toPath": "Vedi il ramo in Percorso",
     "stay": "Resta su Python per ora",
     "stayNote": "Lo ritrovi sempre in Percorso."
+  },
+  "AdminOverview": {
+    "title": "Panoramica",
+    "range": {
+      "label": "Periodo",
+      "7d": "7 giorni",
+      "30d": "30 giorni",
+      "all": "Tutto"
+    },
+    "todo": {
+      "title": "Da fare",
+      "none": "Per ora niente richiede la tua attenzione.",
+      "invites": "{count, plural, one {# invito scade entro 3 giorni} other {# inviti scadono entro 3 giorni}}",
+      "items": "{count, plural, one {# esercizio ha i test di riferimento che falliscono} other {# esercizi hanno i test di riferimento che falliscono}}",
+      "suspended": "{count, plural, one {# persona sospesa da più di 2 settimane} other {# persone sospese da più di 2 settimane}}"
+    },
+    "figures": {
+      "firstSession": "Prima sessione",
+      "firstSessionNone": "Nessuno ha ancora finito una prima sessione.",
+      "firstSessionSub": "{within} su {count} entro {minutes} min",
+      "open": "La finestra di {days} giorni non è ancora chiusa per nessuno.",
+      "retentionSub": "{met} su {eligible} l'hanno raggiunta",
+      "reached": "Obiettivo {value} raggiunto",
+      "below": "Sotto l'obiettivo del {value}",
+      "cost": "Costo AI per utente attivo",
+      "costNone": "Non leggibile.",
+      "costSub": "{count, plural, one {# utente attivo} other {# utenti attivi}} questo mese · soglia {limit}",
+      "costReached": "Soglia raggiunta",
+      "costOk": "Entro la soglia"
+    },
+    "charts": {
+      "goal": "obiettivo {value}",
+      "retention": {
+        "title": "Attivazione e ritenzione",
+        "activated": "Attivati · {month}",
+        "open": "finestra aperta",
+        "summary": "D7 è {d7} e D30 è {d30} nei mesi mostrati.",
+        "summaryOpen": "Nessuna finestra di ritenzione è ancora chiusa."
+      },
+      "cost": {
+        "title": "Costo AI per utente attivo, per settimana",
+        "week": "Settimana del {date}",
+        "summary": "{over} settimane su {weeks} sopra la quota settimanale della soglia.",
+        "summaryNoGoal": "Nessuna soglia impostata."
+      },
+      "items": {
+        "title": "Esercizi per banda",
+        "row": "{published} pubblicati",
+        "summary": "{count, plural, one {# esercizio pubblicato} other {# esercizi pubblicati}}.",
+        "pending": "In revisione e test falliti compaiono quando i controlli conservano il risultato."
+      },
+      "exams": {
+        "title": "Esami del mese",
+        "none": "Nessun esame finito questo mese.",
+        "summary": "{passed} su {count, plural, one {# tentativo} other {# tentativi}} promossi.",
+        "row": "{passed} promossi · {failed} no"
+      }
+    },
+    "empty": {
+      "title": "Ancora nessun dato",
+      "body": "I numeri compaiono quando le persone si iscrivono con un invito."
+    },
+    "note": "Solo conteggi e percentuali; gli admin sono esclusi. I giorni sono contati in {zone}."
   }
 }

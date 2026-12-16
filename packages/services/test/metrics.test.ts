@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import {
   adminMetrics,
+  adminOverview,
   learnerOutcome,
   METRIC_TARGETS,
   median,
@@ -14,6 +15,7 @@ import {
   NotAdminError,
   summarizeMetrics,
 } from "../src/index.ts";
+import { fake } from "./support.ts";
 
 const ROME = "Europe/Rome";
 const ADMIN = { role: "admin" };
@@ -185,7 +187,7 @@ describe("summing the facts", () => {
     });
     expect(result.cohorts[0]).toMatchObject({ month: "2026-12", invited: 0, registered: 0 });
     expect(result.d7).toEqual({ eligible: 1, met: 1 });
-    expect(result.firstSession).toEqual({ activated: 1, medianMinutes: 20 });
+    expect(result.firstSession).toEqual({ activated: 1, medianMinutes: 20, withinTarget: 1 });
     expect(result.empty).toBe(false);
   });
 
@@ -200,7 +202,7 @@ describe("summing the facts", () => {
     });
     expect(result.empty).toBe(true);
     expect(result.cohorts.map((c) => c.month)).toEqual(["2026-12"]);
-    expect(result.firstSession).toEqual({ activated: 0, medianMinutes: null });
+    expect(result.firstSession).toEqual({ activated: 0, medianMinutes: null, withinTarget: 0 });
     expect(result.exams).toEqual([]);
   });
 
@@ -412,7 +414,7 @@ describe("the Measures page on the database", () => {
     expect(metrics.d7).toEqual({ eligible: 2, met: 1 });
     expect(metrics.d30).toEqual({ eligible: 1, met: 0 });
     // Anna: registered at 09:00, first practice at 09:20; Carla: 08:00 and 08:40.
-    expect(metrics.firstSession).toEqual({ activated: 2, medianMinutes: 30 });
+    expect(metrics.firstSession).toEqual({ activated: 2, medianMinutes: 30, withinTarget: 1 });
     expect(metrics.exams).toEqual([
       { band: "P1", attempts: 2, passed: 1 },
       { band: "P2", attempts: 2, passed: 1 },
@@ -462,5 +464,97 @@ describe("the Measures page on the database", () => {
     for (const role of ["editor", "author", "user", null]) {
       await expect(adminMetrics({ role }, deps(db))).rejects.toBeInstanceOf(NotAdminError);
     }
+  });
+
+  describe("the overview", () => {
+    const actor = { role: "admin", userId: "adm" };
+    const overviewDeps = (db: Db, range?: "7d" | "30d" | "all") => ({ ...deps(db), range, curriculum: fake });
+
+    it("shows the numbers of the Measures page, not its own", async () => {
+      const db = await seed();
+      const metrics = await adminMetrics(ADMIN, deps(db));
+      const overview = await adminOverview(actor, overviewDeps(db, "all"));
+      expect(overview.metrics).toEqual(metrics);
+    });
+
+    it("lists what needs attention: invites running out in 3 days, people suspended for over 2 weeks", async () => {
+      const db = await seed();
+      await db.insert(schema.signupInvite).values([
+        { code: "HHHHHHHHHH", createdAt: at("2026-12-01T10:00:00Z"), expiresAt: at("2026-12-16T11:00:00Z") },
+        { code: "IIIIIIIIII", createdAt: at("2026-12-01T10:00:00Z"), expiresAt: at("2026-12-20T11:00:00Z") },
+      ]);
+      await db.update(schema.user).set({ banned: true }).where(eq(schema.user.id, "dino"));
+      await db.update(schema.user).set({ banned: true }).where(eq(schema.user.id, "bruno"));
+      await db.insert(schema.adminAudit).values([
+        { action: "ban", actorUserId: "adm", targetUserId: "dino", at: at("2026-11-20T10:00:00Z") },
+        { action: "ban", actorUserId: "adm", targetUserId: "bruno", at: at("2026-12-10T10:00:00Z") },
+      ]);
+      const { todo } = await adminOverview(actor, overviewDeps(db));
+      expect(todo).toEqual({ expiringInvites: 1, longSuspended: 1, failingItems: null });
+    });
+
+    it("gives the AI cost per active user by week", async () => {
+      const db = await seed();
+      await db.insert(schema.aiUsage).values([
+        { at: at("2026-12-09T10:00:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "a", costUsd: 0.2 },
+        { at: at("2026-12-10T10:00:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "b", costUsd: 0.4 },
+        { at: at("2026-12-14T10:00:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "a", costUsd: 0.1 },
+      ]);
+      const { costWeeks, weeklyTargetUsd } = await adminOverview(actor, overviewDeps(db, "7d"));
+      expect(costWeeks.map((w) => w.week)).toEqual(["2026-12-07", "2026-12-14"]);
+      expect(costWeeks[0]).toMatchObject({ activeUsers: 2 });
+      expect(costWeeks[0]?.perActiveUserUsd).toBeCloseTo(0.3);
+      expect(costWeeks[1]?.perActiveUserUsd).toBeCloseTo(0.1);
+      expect(weeklyTargetUsd).toBeGreaterThan(0);
+    });
+
+    it("leaves suspended admins out of the long suspensions", async () => {
+      const db = await seed();
+      await db.update(schema.user).set({ banned: true }).where(eq(schema.user.id, "adm"));
+      await db
+        .insert(schema.adminAudit)
+        .values({ action: "ban", actorUserId: "adm", targetUserId: "adm", at: at("2026-11-01T10:00:00Z") });
+      expect((await adminOverview(actor, overviewDeps(db))).todo.longSuspended).toBe(0);
+    });
+
+    it("cuts the weeks at Monday 00:00 UTC", async () => {
+      const db = await seed();
+      await db.insert(schema.aiUsage).values([
+        { at: at("2026-12-13T23:59:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "a", costUsd: 1 },
+        { at: at("2026-12-14T00:00:00Z"), task: "chat", provider: "anthropic", model: "m", userRef: "b", costUsd: 2 },
+      ]);
+      const { costWeeks } = await adminOverview(actor, overviewDeps(db, "7d"));
+      expect(costWeeks.map((w) => [w.week, w.usd, w.activeUsers])).toEqual([
+        ["2026-12-07", 1, 1],
+        ["2026-12-14", 2, 1],
+      ]);
+    });
+
+    it("sums D7 and D30 over the months shown, like its bars", async () => {
+      const db = await seed();
+      const week = await adminOverview(actor, overviewDeps(db, "7d"));
+      expect(week.metrics.cohorts.map((c) => c.month)).toEqual(["2026-12"]);
+      expect(week.metrics.d7).toEqual(week.metrics.cohorts[0]?.d7);
+      expect((await adminOverview(actor, overviewDeps(db, "all"))).metrics.d7).toEqual({ eligible: 2, met: 1 });
+    });
+
+    it("counts the published exercises by band", async () => {
+      const db = await seed();
+      const { itemsByBand } = await adminOverview(actor, overviewDeps(db));
+      expect(itemsByBand.length).toBeGreaterThan(0);
+      expect(itemsByBand.reduce((t, b) => t + b.published, 0)).toBe(fake.items.length);
+      expect(itemsByBand.every((b) => b.failing === null)).toBe(true);
+    });
+
+    it("holds no name, email or id of anyone, and is for admins only", async () => {
+      const db = await seed();
+      const text = JSON.stringify(await adminOverview(actor, overviewDeps(db, "all"))).toLowerCase();
+      for (const secret of ["anna", "bruno", "carla", "dino", "luca", "boss", "a.test", "name of", "aaaaaaaaaa"]) {
+        expect(text).not.toContain(secret);
+      }
+      for (const role of ["editor", "author", "user", null]) {
+        await expect(adminOverview({ role, userId: "x" }, overviewDeps(db))).rejects.toBeInstanceOf(NotAdminError);
+      }
+    });
   });
 });

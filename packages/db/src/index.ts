@@ -23,6 +23,7 @@ export {
   type AiUsageGroup,
   type AiUsageMonth,
   type AiUsageRow,
+  type AiUsageWeek,
   aiUsageRepository,
   monthBounds,
   type NewAiUsageRow,

@@ -49,3 +49,17 @@ test("the invites list is cards with Copy link and Revoke on a phone", async ({ 
   await card.getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByTestId("invite-card").first()).toContainText("revoked");
 });
+
+test("the Overview fits a phone: no sideways scroll, charts one under the other", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/overview");
+  await expect(page.getByTestId("overview-todo")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
