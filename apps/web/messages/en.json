@@ -697,7 +697,15 @@
     "examSoonText": "Today will offer it as soon as it is ready.",
     "trainingNext": "Session {number}: {lesson}",
     "examCompletedTitle": "You completed {band}: the whole scale is behind you",
-    "examCompletedText": "There is no level above this one. Practice and review stay open whenever you want them."
+    "examCompletedText": "There is no level above this one. Practice and review stay open whenever you want them.",
+    "ai": {
+      "eyebrow": "Python for AI · branch from P3 · {module}",
+      "lesson": "lesson {position} of {of}",
+      "last": "last time {when}",
+      "continue": "Continue AI",
+      "start": "Start with {module}",
+      "startFirst": "Start with data (A1)"
+    }
   },
   "Path": {
     "title": "Path",

@@ -697,7 +697,15 @@
     "examSoonText": "Oggi te lo proporrà appena è pronto.",
     "trainingNext": "Sessione {number}: {lesson}",
     "examCompletedTitle": "Hai completato {band}: la scala è tutta alle spalle",
-    "examCompletedText": "Sopra questo non c'è un altro livello. Pratica e ripasso restano aperti quando vuoi."
+    "examCompletedText": "Sopra questo non c'è un altro livello. Pratica e ripasso restano aperti quando vuoi.",
+    "ai": {
+      "eyebrow": "Python per l'AI · ramo da P3 · {module}",
+      "lesson": "lezione {position} di {of}",
+      "last": "ultima volta {when}",
+      "continue": "Continua AI",
+      "start": "Inizia con {module}",
+      "startFirst": "Inizia con i dati (A1)"
+    }
   },
   "Path": {
     "title": "Percorso",

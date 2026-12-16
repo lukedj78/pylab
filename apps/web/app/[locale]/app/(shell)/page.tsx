@@ -1,6 +1,7 @@
 import { pathBands } from "@pylab/contracts";
 import { pathMap } from "@pylab/paths";
 import {
+  getAiTrack,
   getExamCard,
   getMilestones,
   getPlacementOutcome,
@@ -10,6 +11,7 @@ import {
 } from "@pylab/services";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AiContinueCard } from "@/components/today/ai-card";
 import {
   ContinueCard,
   ExamCard,
@@ -34,7 +36,8 @@ type Props = { params: Promise<{ locale: string }> };
 
 /**
  * Today (board C1, `/app`): "Continue the lesson" in large, the level's modules, the current module's map and the
- * week. The lesson is chosen by @pylab/progress-policy; one primary action only.
+ * week. The lesson is chosen by @pylab/progress-policy; one primary action only. Once the AI branch is open, a compact
+ * card under it leads back to the AI lesson, with a secondary button (N3b-B, #15).
  */
 export default async function TodayPage({ params }: Props) {
   const { locale } = await params;
@@ -42,10 +45,12 @@ export default async function TodayPage({ params }: Props) {
   const lang = locale === "it" ? "it" : "en";
   const caller = await requireCaller("/app");
   const t = await getTranslations("Today");
-  const [overview, milestones] = await Promise.all([
+  const [overview, milestones, ai] = await Promise.all([
     getTodayOverview({ userId: caller.userId }),
     // The milestones are a bonus on Today: a failed read must not take the page down.
     getMilestones({ userId: caller.userId }).catch(() => []),
+    // The AI branch (N3b-B) is a way back, not the session: a failed read leaves Today as it was.
+    getAiTrack({ userId: caller.userId }).catch(() => null),
   ]);
   const firstName = displayName(caller).split(/\s+/)[0] ?? "";
 
@@ -97,6 +102,7 @@ export default async function TodayPage({ params }: Props) {
           ) : exam && exam.kind !== "none" && exam.kind !== "locked" ? (
             <ExamCard card={exam} next={training?.next ?? null} lang={lang} />
           ) : null}
+          {ai ? <AiContinueCard ai={ai} lang={lang} now={new Date()} /> : null}
           <div className="grid gap-6 md:grid-cols-2">
             <WeekCard week={overview.week} history={overview.weekHistory} streak={overview.streakWeeks} lang={lang} />
             <MilestonesCard milestones={milestones} lang={lang} />
