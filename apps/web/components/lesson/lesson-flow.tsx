@@ -3,7 +3,12 @@
 import type { LessonView, ModuleDone } from "@pylab/services";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { advanceAction, checkCodeAction, moduleDoneAction } from "@/app/[locale]/app/lesson/[id]/actions";
+import {
+  advanceAction,
+  checkCodeAction,
+  moduleDoneAction,
+  openLessonAction,
+} from "@/app/[locale]/app/lesson/[id]/actions";
 import { PylabMark } from "@/components/app/pylab-mark";
 import { MilestoneToast } from "@/components/milestones/milestone-toast";
 import { SessionExpiredDialog } from "@/components/pylab/session-expired-dialog";
@@ -79,6 +84,13 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
       live = false;
     };
   }, [online, view.id, learnerId, signedInAgain]);
+
+  // A lesson of the AI track on screen opens the track (#13, #21). Here and not on the server's render: a link's
+  // prefetch draws the page without the learner opening it. Best effort: a failure only delays the moment.
+  useEffect(() => {
+    if (view.track !== "ai") return;
+    void openLessonAction(view.id).catch(() => null);
+  }, [view.id, view.track]);
 
   const page = pages[current];
   const itemPages = pages.filter((entry) => entry.kind === "item");

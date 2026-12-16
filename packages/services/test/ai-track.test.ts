@@ -16,6 +16,7 @@ import {
   giveHint,
   markAiIntroSeen,
   memoryAnalytics,
+  openTrackLesson,
   PracticeError,
   revealSolution,
   setAnalyticsAdapter,
@@ -92,6 +93,9 @@ describe("the AI track's state (#13)", () => {
     await markAiIntroSeen(anna, { db });
     const view = await getLessonView(anna, "a1-l1", { db, now: day("2027-03-10T09:00:00Z") });
     expect(view).toMatchObject({ track: "ai", path: null, module: { id: "a1", position: 1, of: 3 } });
+    // Drawing the lesson (a prefetched link too) opens nothing: the lesson on screen does.
+    expect(await getAiTrack(anna, { db })).toMatchObject({ introSeen: true, opened: false });
+    expect(await openTrackLesson(anna, "a1-l1", { db, now: day("2027-03-10T09:00:00Z") })).toBe(true);
     const after = await getAiTrack(anna, { db });
     expect(after).toMatchObject({ introSeen: true, opened: true });
     // Bruno's track is his own.
@@ -153,16 +157,21 @@ describe("the AI track's events (#21)", () => {
     const memory = memoryAnalytics();
     setAnalyticsAdapter(memory);
     await profileRepository.upsert(db, anna.userId, { earnedBand: "P4", currentPath: "P4_P5" });
+    // Drawing the page alone (a link's prefetch) sends nothing.
     await getLessonView(anna, "a1-l1", { db });
-    await getLessonView(anna, "a1-l1", { db });
-    await getLessonView(anna, "a1-l2", { db });
+    expect(memory.events.filter((event) => event.event === "track_opened")).toHaveLength(0);
+    // A Python lesson opens no track.
+    expect(await openTrackLesson(anna, "p1-m1-l1", { db })).toBe(false);
+    expect(await openTrackLesson(anna, "a1-l1", { db })).toBe(true);
+    expect(await openTrackLesson(anna, "a1-l1", { db })).toBe(false);
+    expect(await openTrackLesson(anna, "a1-l2", { db })).toBe(false);
     const opened = memory.events.filter((event) => event.event === "track_opened");
     expect(opened.map((event) => [event.distinctId, event.properties])).toEqual([
       [anna.userId, { track: "ai", lessonId: "a1-l1" }],
     ]);
     // A closed track opens nothing.
     await profileRepository.upsert(db, bruno.userId, { earnedBand: "P3" });
-    await expect(getLessonView(bruno, "a1-l1", { db })).rejects.toBeInstanceOf(PracticeError);
+    await expect(openTrackLesson(bruno, "a1-l1", { db })).rejects.toBeInstanceOf(PracticeError);
     expect(memory.events.filter((event) => event.event === "track_opened")).toHaveLength(1);
   });
 

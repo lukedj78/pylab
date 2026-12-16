@@ -321,6 +321,26 @@ async function resolvedItems(db: Db, learner: Learner, itemIds: readonly string[
   return new Set([...status.passed, ...status.answered]);
 }
 
+/**
+ * The learner opened a lesson of the AI track (from N4, Percorso or Today): the track's `opened` moment, stored the first
+ * time only, and `track_opened` goes out with the call that stored it (#21). Called by the lesson once it is on screen,
+ * never while the page is drawn: a link's prefetch draws the page without the learner opening anything. True when this
+ * call opened the track; a Python lesson opens nothing.
+ */
+export async function openTrackLesson(
+  learner: Learner,
+  lessonId: string,
+  options: PracticeOptions = {},
+): Promise<boolean> {
+  const db = options.db ?? getDb();
+  const curriculum = await loadCurriculum({ ...options, db });
+  const { step, track } = await openStepOf(db, learner, curriculum, lessonId);
+  if (track !== "ai") return false;
+  if (!(await trackProgressRepository.markOpened(db, learner.userId, "ai", options.now))) return false;
+  await trackProductEvent("track_opened", learner.userId, { track: "ai", lessonId: step.id });
+  return true;
+}
+
 /** The lesson page's data for the learner, with where they are in it. */
 export async function getLessonView(
   learner: Learner,
@@ -329,12 +349,8 @@ export async function getLessonView(
 ): Promise<LessonView> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
+  // Reading only: the page is also drawn for a prefetched link, which must not open the AI track (`openTrackLesson`).
   const { step, track, path, position, of, module } = await openStepOf(db, learner, curriculum, lessonId);
-  // Opening a lesson of the AI track opens the track (from N4, Percorso or Today): stored the first time only, and
-  // `track_opened` goes out with the call that stored it (#21).
-  if (track === "ai" && (await trackProgressRepository.markOpened(db, learner.userId, "ai", options.now))) {
-    await trackProductEvent("track_opened", learner.userId, { track: "ai", lessonId: step.id });
-  }
   const pages = lessonPages(step);
   const itemIds = pages.flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
   const [row, resolved] = await Promise.all([

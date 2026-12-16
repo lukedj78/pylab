@@ -33,6 +33,14 @@ async function learnerOn(page: Page, who: string, profile: { path: string; earne
   return userId;
 }
 
+/** When the learner's AI branch was opened (its first lesson on screen), or null. */
+async function aiOpenedAt(userId: string): Promise<Date | null> {
+  const { rows } = await asLearner(userId, (client) =>
+    client.query("select opened_at from track_progress where user_id = $1 and track = 'ai'", [userId]),
+  );
+  return rows[0]?.opened_at ?? null;
+}
+
 test("a learner on P2 sees the AI branch closed, with what is missing to open it", async ({ page }) => {
   test.setTimeout(120_000);
   if (!a1) throw new Error("no AI module in the fake curriculum");
@@ -116,7 +124,7 @@ test("once the branch is open, Today keeps one primary action and leads back to 
   if (!first) throw new Error("A1 has no lesson");
 
   // After the P3 exam: the card under "Continue the lesson", inviting to start A1, with a secondary button.
-  await learnerOn(page, "today-open", { path: "P3_P4", earned: "P4", overall: "P4" });
+  const userId = await learnerOn(page, "today-open", { path: "P3_P4", earned: "P4", overall: "P4" });
   await page.goto("/en/app");
   const card = page.getByTestId("today-ai");
   await expect(card).toHaveAttribute("data-started", "false");
@@ -131,6 +139,7 @@ test("once the branch is open, Today keeps one primary action and leads back to 
   // It opens the AI lesson; back on Today the card continues the branch.
   await page.getByTestId("today-ai-continue").click();
   await page.waitForURL(new RegExp(`/en/app/lesson/${first.id}$`));
+  await expect.poll(() => aiOpenedAt(userId)).not.toBeNull();
   await page.goto("/en/app");
   await expect(card).toHaveAttribute("data-started", "true");
   await expect(page.getByTestId("today-ai-continue")).toHaveText("Continue AI");
@@ -230,4 +239,28 @@ test("a learner past P3 does the first AI lesson and Percorso moves on to the ne
     .getByRole("link", { name: `A1 ${a1.title.en}, in progress, lesson 2 of ${of}` });
   await expect(current).toBeVisible();
   await expect(current).toHaveAttribute("href", new RegExp(`/app/lesson/${second.id}$`));
+});
+
+test("looking at Percorso, Today and the opening screen opens nothing: the branch opens with its first lesson", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  const first = a1.lessons[0];
+  if (!first) throw new Error("A1 has no lesson");
+  const userId = await learnerOn(page, "ai-prefetch", { path: "P3_P4", earned: "P4", overall: "P4" });
+
+  // Each page links to A1's first lesson, which the browser prefetches: the learner opened nothing yet.
+  for (const url of ["/en/app/path", "/en/app", "/en/app/ai", "/en/app"]) {
+    await page.goto(url);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(await aiOpenedAt(userId)).toBeNull();
+  await expect(page.getByTestId("today-ai")).toHaveAttribute("data-started", "false");
+  await expect(page.getByTestId("today-ai-continue")).toHaveText("Start with data (A1)");
+
+  // The lesson on screen opens it.
+  await page.getByTestId("today-ai-continue").click();
+  await page.waitForURL(new RegExp(`/en/app/lesson/${first.id}$`));
+  await expect.poll(() => aiOpenedAt(userId)).not.toBeNull();
 });
