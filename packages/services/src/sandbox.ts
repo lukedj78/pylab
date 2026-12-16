@@ -43,16 +43,16 @@ export function setServerRunner(runner: SandboxRunner | undefined) {
 
 /**
  * The trusted runner (#7): runs the code PyLab writes itself (content checks), never a learner's. On Vercel it calls the
- * deployment's own Python function (`api/trusted_python.py`, signed with CRON_SECRET); elsewhere python3 on the
- * machine. No sandbox is created, so it costs nothing and counts against no one's quota.
+ * deployment's own Python function (`api/trusted_python.py`, signed with a key derived from BETTER_AUTH_SECRET and
+ * bound to this deployment); elsewhere python3 on the machine. No sandbox is created, so it costs nothing and counts against no one's quota.
  */
 export function trustedRunner(): TrustedRunner {
   if (!g.__pylabTrustedRunner) {
     const env = readTrustedPythonEnv();
     const url = trustedPythonUrl(env);
     const client =
-      url && env.CRON_SECRET
-        ? pythonFunctionClient({ url, secret: env.CRON_SECRET })
+      url && env.BETTER_AUTH_SECRET && env.VERCEL_DEPLOYMENT_ID
+        ? pythonFunctionClient({ url, secret: env.BETTER_AUTH_SECRET, deployment: env.VERCEL_DEPLOYMENT_ID })
         : // Trusted code only: running python3 on the machine is fine under a production build (self-hosting, e2e).
           localProcessClient({ allowInProduction: true });
     g.__pylabTrustedRunner = createTrustedRunner({ client });

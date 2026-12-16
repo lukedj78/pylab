@@ -14,8 +14,13 @@ import type { SandboxClient, SandboxCommandResult } from "./client.ts";
 export interface PythonFunctionOptions {
   /** The function's URL: `https://<production domain>/api/trusted_python`. */
   url: string;
-  /** The deployment's CRON_SECRET: requests are signed with a key derived from it, never with the secret itself. */
+  /**
+   * The deployment's BETTER_AUTH_SECRET, which never leaves the server: requests are signed with a key derived from it
+   * and from `deployment`, never with the secret itself.
+   */
   secret: string;
+  /** The deployment the function belongs to (VERCEL_DEPLOYMENT_ID): another deployment's function refuses the call. */
+  deployment: string;
   /** For tests. */
   fetch?: typeof fetch;
   /** For tests: the clock the signature is stamped with, in seconds. */
@@ -27,14 +32,16 @@ export const PYTHON_FUNCTION_WORKDIR = "{workdir}";
 const SIGNING_CONTEXT = "pylab trusted python v1";
 
 /** The key requests are signed with, as the function derives it (`signing_key` in trusted_python.py). */
-export function pythonFunctionSigningKey(secret: string): Buffer {
-  return createHmac("sha256", secret).update(SIGNING_CONTEXT).digest();
+export function pythonFunctionSigningKey(secret: string, deployment: string): Buffer {
+  return createHmac("sha256", secret).update(`${SIGNING_CONTEXT}\n${deployment}`).digest();
 }
 
 /** `X-PyLab-Signature: t=<seconds>,v1=<hex HMAC-SHA256 of "<t>." + body>`. */
-export function signPythonFunctionRequest(secret: string, body: string, seconds: number): string {
+export function signPythonFunctionRequest(secret: string, deployment: string, body: string, seconds: number): string {
   const stamp = String(Math.floor(seconds));
-  const mac = createHmac("sha256", pythonFunctionSigningKey(secret)).update(`${stamp}.${body}`).digest("hex");
+  const mac = createHmac("sha256", pythonFunctionSigningKey(secret, deployment))
+    .update(`${stamp}.${body}`)
+    .digest("hex");
   return `t=${stamp},v1=${mac}`;
 }
 
@@ -44,7 +51,7 @@ const answerSchema = z.object({ exitCode: z.number().int(), stdout: z.string(), 
 const REQUEST_GRACE_MS = 15_000;
 
 export function pythonFunctionClient(options: PythonFunctionOptions): SandboxClient {
-  if (!options.secret) throw new Error("pythonFunctionClient needs the deployment's CRON_SECRET");
+  if (!options.secret) throw new Error("pythonFunctionClient needs the deployment's BETTER_AUTH_SECRET");
   const send = options.fetch ?? fetch;
   const now = options.now ?? (() => Date.now() / 1000);
   return {
@@ -73,11 +80,13 @@ export function pythonFunctionClient(options: PythonFunctionOptions): SandboxCli
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-PyLab-Signature": signPythonFunctionRequest(options.secret, body, now()),
+              "X-PyLab-Signature": signPythonFunctionRequest(options.secret, options.deployment, body, now()),
             },
             body,
             signal,
             cache: "no-store",
+            // A redirect would carry the content and the signature somewhere else.
+            redirect: "error",
           });
           if (!response.ok) throw new Error(`the Python function answered ${response.status}`);
           const answer = answerSchema.parse(await response.json());

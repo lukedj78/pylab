@@ -57,10 +57,13 @@ pnpm --filter @pylab/services content:compare /percorso/contenuti.json          
 
 Nell'admin, **Esercizi → Controlla tutto** (autori e admin) lancia gli stessi controlli sulla release pubblicata, esami e
 test d'ingresso compresi, e mostra ogni problema per id e controllo. Su Vercel le esecuzioni vanno alla funzione Python
-del deploy (`apps/web/api/trusted_python.py`): l'app Node non ha Python. La funzione accetta solo richieste firmate con una
-chiave derivata da `CRON_SECRET`, scrive i file in una cartella temporanea ed esegue `python -I` con l'ambiente vuoto
-(niente `DATABASE_URL` né chiavi). Nessuna sandbox, nessun costo, nessuna quota di chi studia toccata. Il codice di chi
-studia va sempre nella sandbox.
+del deploy (`apps/web/api/trusted_python.py`): l'app Node non ha Python. La funzione accetta solo richieste firmate dal
+server dello stesso deploy (chiave derivata da `BETTER_AUTH_SECRET`, che non esce mai dal server, e legata a
+`VERCEL_DEPLOYMENT_ID`: una preview o un deploy vecchio non possono firmare). Esegue soltanto gli script del runner
+fidato (`harness.py`, `scan.py`, `example.py`) in una cartella temporanea, con l'ambiente svuotato e l'audit hook
+dell'harness. Senza microVM a proteggere il deploy è la firma, non la cartella: per questo ci passa solo codice scritto
+da noi. Nessuna sandbox, nessun costo, nessuna quota di chi studia toccata. Il codice di chi studia va sempre nella
+sandbox.
 
 ## Il binario «Python per l'AI»
 

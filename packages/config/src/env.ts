@@ -213,12 +213,15 @@ export function readSandboxEnv(source: Record<string, string | undefined> = proc
 
 /**
  * Where the trusted runner (#7) finds Python: the deployment's own Python function on Vercel (`api/trusted_python.py`,
- * signed with CRON_SECRET), python3 on the machine elsewhere. Read on the first content check.
+ * signed with a key derived from BETTER_AUTH_SECRET and bound to the deployment), python3 on the machine elsewhere.
+ * Read on the first content check.
  */
 export const trustedPythonEnvSchema = envSchema
   .extend({
     VERCEL: z.string().optional(),
-    CRON_SECRET: z.string().optional(),
+    BETTER_AUTH_SECRET: z.string().optional(),
+    /** Set by Vercel at runtime: the function of another deployment (a preview, an older one) refuses the call. */
+    VERCEL_DEPLOYMENT_ID: z.string().optional(),
     /** The app's public URL: the function is called on the production domain, which Deployment Protection leaves open. */
     BETTER_AUTH_URL: z.url().optional(),
     /** Set by Vercel: the project's production domain, used when BETTER_AUTH_URL is not set. */
@@ -226,7 +229,10 @@ export const trustedPythonEnvSchema = envSchema
   })
   .superRefine((env, ctx) => {
     if (env.VERCEL !== "1") return;
-    if (!env.CRON_SECRET) ctx.addIssue({ code: "custom", path: ["CRON_SECRET"], message: "required on Vercel" });
+    if (!env.BETTER_AUTH_SECRET)
+      ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_SECRET"], message: "required on Vercel" });
+    if (!env.VERCEL_DEPLOYMENT_ID)
+      ctx.addIssue({ code: "custom", path: ["VERCEL_DEPLOYMENT_ID"], message: "required on Vercel" });
     if (!env.BETTER_AUTH_URL && !env.VERCEL_PROJECT_PRODUCTION_URL)
       ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_URL"], message: "needed to reach the Python function" });
   });

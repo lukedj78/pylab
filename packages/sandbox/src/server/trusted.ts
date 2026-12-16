@@ -60,8 +60,8 @@ sys.stdout.write("\\n" + json.dumps([None if names is None else sorted(names) fo
 `;
 
 /**
- * Runs one program for `example`: the harness's quiet `input()` and `pylab_ai`, stdout captured, and the traceback's
- * last line as Python prints it. The answer is the last line of stdout, after the program's own output.
+ * Runs one program for `example`: the harness's quiet `input()`, `pylab_ai` and audit hook, stdout captured, and the
+ * traceback's last line as Python prints it. The answer is the last line of stdout, after the program's own output.
  */
 export const EXAMPLE_SOURCE = `import builtins, io, json, os, sys, traceback
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -74,6 +74,8 @@ work = os.path.join(here, "work")
 os.makedirs(work, exist_ok=True)
 os.chdir(work)
 harness._ai_installer(json.dumps(cfg.get("ai") or []))()
+# The harness's audit hook, as for a graded run: no processes, sockets, ctypes or /proc.
+sys.addaudithook(harness._audit_hook)
 builtins.input = harness._quiet_input
 sys.stdin = io.StringIO(cfg.get("stdin") or "")
 real = sys.stdout
