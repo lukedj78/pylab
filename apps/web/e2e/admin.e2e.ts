@@ -24,9 +24,11 @@ test.describe
       await expect(row).toContainText("active");
       // Filters: the person is not an admin; the admin is.
       await page.getByRole("link", { name: "Admins", exact: true }).click();
+      await expect(page).toHaveURL(/filter=admin/);
       await expect(page.getByTestId("admin-user-row").filter({ hasText: ADMIN_EMAIL })).toBeVisible();
       await expect(row).toHaveCount(0);
       await page.getByRole("link", { name: "All", exact: true }).click();
+      await expect(page).toHaveURL(/\/en\/app\/admin\/users$/);
       await page.getByRole("searchbox").fill(person);
       await page.getByRole("searchbox").press("Enter");
       await expect(page.getByTestId("admin-user-row")).toHaveCount(1);
@@ -83,9 +85,11 @@ test.describe
            where u.email = $1 order by a.at`,
           [person],
         );
-        expect(rows.map((r) => r.action)).toEqual(["ban", "unban", "set-role", "set-role", "revoke-sessions"]);
+        // One save changes the role first, then the state.
+        expect(rows.map((r) => r.action)).toEqual(["ban", "set-role", "unban", "set-role", "revoke-sessions"]);
         expect(rows[0]?.detail).toMatchObject({ from: "active", to: "suspended" });
-        expect(rows[2]?.detail).toMatchObject({ from: "user", to: "admin" });
+        expect(rows[1]?.detail).toMatchObject({ from: "user", to: "admin" });
+        expect(rows[2]?.detail).toMatchObject({ from: "suspended", to: "active" });
       } finally {
         await db.end();
       }

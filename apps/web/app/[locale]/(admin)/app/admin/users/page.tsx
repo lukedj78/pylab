@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import { callerCan, requirePermission } from "@/lib/access";
+import { cn } from "@/lib/cn";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { lastSeen, placeLabel, ROLE_BADGE } from "./_components/place";
 
@@ -100,9 +101,9 @@ export default async function AdminUsersPage({ params, searchParams }: Props) {
               key={name}
               href={hrefFor(name)}
               size="sm"
-              variant={filter === name ? "brand-soft" : "secondary"}
+              variant="secondary"
               aria-current={filter === name ? "page" : undefined}
-              className="rounded-pill"
+              className={cn("rounded-pill", filter === name && "border-brand bg-selected text-selected-foreground")}
             >
               {t(`filters.${name}`)}
             </LinkButton>

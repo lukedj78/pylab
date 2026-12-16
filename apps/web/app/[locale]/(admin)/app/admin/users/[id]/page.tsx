@@ -84,14 +84,14 @@ export default async function AdminUserPage({ params }: Props) {
       <Card className="flex-row items-center gap-4">
         <ProfileAvatar avatar={person.avatar} name={person.name} px={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-heading-sm font-bold text-foreground">{name}</h1>
+          <h1 className="m-0 text-heading-sm font-bold text-foreground [overflow-wrap:anywhere]">{name}</h1>
           {person.username && <div className="font-mono text-sm text-muted-foreground">@{person.username}</div>}
           <div className="truncate text-sm text-muted-foreground">{person.email}</div>
         </div>
         <Badge
           variant={person.suspended ? "destructive" : "success"}
           shape="square"
-          className="font-mono"
+          className="shrink-0 self-start font-mono sm:self-center"
           data-testid="admin-user-status"
         >
           {person.suspended ? t("status.suspended") : t("status.active")}
