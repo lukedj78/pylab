@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { AI_TRACK_BRANCHES_FROM, aiModuleIdSchema } from "@pylab/contracts";
 import { describe, expect, it } from "vitest";
-import { AI_MODULES, CONTENT_DATA, getObjective, MODULES, REAL_CONTENT } from "../scripts/content-under-test.ts";
+import {
+  AI_MODULES,
+  CONTENT_DATA,
+  getItem,
+  getObjective,
+  MODULES,
+  REAL_CONTENT,
+} from "../scripts/content-under-test.ts";
 import {
   aiModuleEntrySchema,
   buildContent,
@@ -115,6 +122,36 @@ describe("the AI track's modules", () => {
       expect(module.objectives.length, module.id).toBeLessThanOrEqual(6);
       expect(module.plan.lessons.length, module.id).toBeGreaterThanOrEqual(4);
       expect(module.plan.lessons.length, module.id).toBeLessThanOrEqual(6);
+    }
+  });
+
+  onReal("publish every planned lesson and the project, each with practice and a check", () => {
+    for (const module of AI_MODULES) {
+      expect(module.lessons.length, module.id).toBe(module.plan.lessons.length);
+      expect(module.project, module.id).not.toBeNull();
+      for (const lesson of module.lessons) {
+        expect(lesson.practice.length, lesson.id).toBeGreaterThanOrEqual(3);
+        expect(lesson.check.length, lesson.id).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  onReal("use only the standard library and pylab_ai in every program (no extra Pyodide package)", () => {
+    const allowed = new Set(["collections", "csv", "io", "json", "math", "pylab_ai", "statistics", "sys"]);
+    for (const module of AI_MODULES) {
+      for (const step of module.lessons) {
+        for (const id of [...step.practice, ...step.check]) {
+          const item = getItem(id);
+          if (!item || item.kind === "multiple_choice" || item.kind === "predict_output") continue;
+          const code =
+            item.kind === "complete_line" ? item.template : item.kind === "fix_bug" ? item.code : item.starter;
+          for (const source of [code, item.solution]) {
+            for (const match of source.matchAll(/^\s*(?:from|import)\s+([A-Za-z_]+)/gm)) {
+              expect(allowed.has(match[1] ?? ""), `${id} imports ${match[1]}`).toBe(true);
+            }
+          }
+        }
+      }
     }
   });
 
