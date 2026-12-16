@@ -60,8 +60,8 @@ sys.stdout.write("\\n" + json.dumps([None if names is None else sorted(names) fo
 `;
 
 /**
- * Runs one program for `example`: the harness's quiet `input()` and `pylab_ai`, stdout captured, and the traceback's
- * last line as Python prints it. The answer is the last line of stdout, after the program's own output.
+ * Runs one program for `example`: the harness's quiet `input()`, `pylab_ai` and audit hook, stdout captured, and the
+ * traceback's last line as Python prints it. The answer is the last line of stdout, after the program's own output.
  */
 export const EXAMPLE_SOURCE = `import builtins, io, json, os, sys, traceback
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -74,6 +74,9 @@ work = os.path.join(here, "work")
 os.makedirs(work, exist_ok=True)
 os.chdir(work)
 harness._ai_installer(json.dumps(cfg.get("ai") or []))()
+# The harness's audit hook, as for a graded run (defence in depth, not isolation): it refuses the usual ways to start a
+# process, open a socket, load ctypes or read /proc.
+sys.addaudithook(harness._audit_hook)
 builtins.input = harness._quiet_input
 sys.stdin = io.StringIO(cfg.get("stdin") or "")
 real = sys.stdout
@@ -82,12 +85,11 @@ error = None
 try:
     try:
         exec(compile(cfg["code"], "main.py", "exec"), {"__name__": "__main__", "__file__": "main.py"})
-    except SystemExit:
-        pass
     finally:
         harness._wait_for_threads()
 except BaseException as exc:
-    error = traceback.format_exception(exc)[-1].rstrip("\\n")
+    # The last line Python prints, as a reader of the traceback sees it (sys.exit() included).
+    error = "".join(traceback.format_exception(exc)).strip().split("\\n")[-1]
 sys.stdout = real
 real.write("\\n" + json.dumps({"stdout": out.getvalue(), "error": error}) + "\\n")
 real.flush()

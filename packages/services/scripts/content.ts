@@ -3,13 +3,15 @@
 //   node --experimental-strip-types scripts/content.ts compare <file.json>                            prove the published release equals the file
 //   node --experimental-strip-types scripts/content.ts export <file.json>                             write the published release to a file
 // The content file holds solutions, hidden tests and exam answers: it never goes into the repository (docs/content.md).
-// `compare` exits 1 on any difference.
+// `compare` exits 1 on any difference. `import` runs the content checks (#7) first and exits 1, writing nothing, when
+// any fails: the output names ids and checks only.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ContentData } from "@pylab/curriculum";
 import { createDb } from "@pylab/db";
 import { compareWithDatabase, exportFromDatabase, importContent } from "../src/content-import.ts";
+import { trustedRunner } from "../src/sandbox.ts";
 
 const USAGE =
   "usage: content.ts import <file.json> [--dry-run] [--republish] | content.ts compare <file.json> | content.ts export <file.json>";
@@ -31,9 +33,11 @@ try {
       publishedBy: process.env.CONTENT_PUBLISHED_BY ?? "import",
       dryRun: flags.includes("--dry-run"),
       republish: flags.includes("--republish"),
+      // The content checks (#7) on the release this would write, with python3 on this machine: refused on any problem.
+      check: trustedRunner(),
     });
     console.log(JSON.stringify(outcome, null, 2));
-    if (outcome.action === "differs") process.exitCode = 1;
+    if (outcome.action === "differs" || outcome.action === "refused") process.exitCode = 1;
   } else if (command === "compare") {
     const result = await compareWithDatabase(db, readContent(file));
     for (const [name, { published, repository }] of Object.entries(result.counts)) {

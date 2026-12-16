@@ -2,13 +2,15 @@ import { roleCan } from "@pylab/auth/access";
 import { type Curriculum, fillTemplate, type Item } from "@pylab/curriculum";
 import type { RunStatus, SandboxRunner } from "@pylab/sandbox";
 import { loadCurriculum } from "./content.ts";
+import { type ContentCheckReport, type ContentCheckRunner, checkContent } from "./content-check.ts";
 import { type AdminActor, NotAllowedError } from "./invites.ts";
-import { gradingRequest, serverRunner } from "./sandbox.ts";
+import { gradingRequest, trustedRunner } from "./sandbox.ts";
 
 /**
  * The item bank for the admin pages (I3): a read-only list for editors, and for authors a console that runs an item's
- * reference solution against its tests in the server sandbox. Items are written in the repository, never here. Only the
- * practice bank is listed: placement and exam items stay out of reach until their moment (DESIGN §Riservatezza).
+ * reference solution against its tests, and "Check everything", the content checks on the published release (#7).
+ * Both run on the trusted runner, not in the sandbox: reference solutions are PyLab's own code. Only the practice bank
+ * is listed: placement and exam items stay out of reach until their moment (DESIGN §Riservatezza).
  */
 
 type CodeItem = Extract<Item, { kind: "code_exercise" | "fix_bug" | "complete_line" }>;
@@ -84,7 +86,7 @@ export async function runItemReference(
   const item = (await loadCurriculum({ curriculum })).getItem(itemId);
   if (!item || !isCodeItem(item)) return null;
   const code = item.kind === "complete_line" ? fillTemplate(item.template, item.solution) : item.solution;
-  const result = await (runner ?? serverRunner()).run(gradingRequest(item, code));
+  const result = await (runner ?? trustedRunner()).run(gradingRequest(item, code));
   const tests = item.tests.map((test): ItemRunTest => {
     const run = result.tests.find((r) => r.name === test.name);
     const passed = run?.passed === true;
@@ -104,4 +106,19 @@ export async function runItemReference(
     durationMs: result.durationMs,
     error: result.error ? `${result.error.type}: ${result.error.message}` : null,
   };
+}
+
+/**
+ * "Check everything" (#7): the content checks on the published release, every bank (exams and placement included) and
+ * every lesson, on the trusted runner. The report names ids and checks, never code or tests. Authors only.
+ */
+export async function checkPublishedContent(
+  actor: Pick<AdminActor, "role">,
+  runner?: ContentCheckRunner,
+  curriculum?: Curriculum,
+): Promise<ContentCheckReport & { release: number }> {
+  if (!roleCan(actor.role, { itemBank: ["author"] })) throw new NotAllowedError();
+  const published = await loadCurriculum({ curriculum });
+  const report = await checkContent(published, runner ?? trustedRunner());
+  return { ...report, release: published.release };
 }

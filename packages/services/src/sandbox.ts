@@ -1,9 +1,16 @@
-import { localSandboxInProduction, readSandboxEnv } from "@pylab/config";
+import { localSandboxInProduction, readSandboxEnv, readTrustedPythonEnv, trustedPythonUrl } from "@pylab/config";
 import type { Item } from "@pylab/curriculum";
 import type { RunRequest, SandboxRunner } from "@pylab/sandbox";
-import { createServerRunner, localProcessClient, vercelSandboxClient } from "@pylab/sandbox/server";
+import {
+  createServerRunner,
+  createTrustedRunner,
+  localProcessClient,
+  pythonFunctionClient,
+  type TrustedRunner,
+  vercelSandboxClient,
+} from "@pylab/sandbox/server";
 
-const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner };
+const g = globalThis as unknown as { __pylabServerRunner?: SandboxRunner; __pylabTrustedRunner?: TrustedRunner };
 
 /**
  * The server sandbox (PRD §Sandbox): Vercel Sandbox in Frankfurt with no network, or a local python3 in development
@@ -32,6 +39,35 @@ export function serverRunner(): SandboxRunner {
 /** For tests: replace (or forget, with undefined) the cached runner. */
 export function setServerRunner(runner: SandboxRunner | undefined) {
   g.__pylabServerRunner = runner;
+}
+
+/**
+ * The trusted runner (#7): runs the code PyLab writes itself (content checks), never a learner's. On Vercel it calls the
+ * deployment's own Python function (`api/trusted_python.py`, signed with a key derived from BETTER_AUTH_SECRET and
+ * bound to this deployment); elsewhere python3 on the machine. No sandbox is created, so it costs nothing and counts against no one's quota.
+ */
+export function trustedRunner(): TrustedRunner {
+  if (!g.__pylabTrustedRunner) {
+    const env = readTrustedPythonEnv();
+    const url = trustedPythonUrl(env);
+    const client =
+      url && env.BETTER_AUTH_SECRET && env.VERCEL_DEPLOYMENT_ID
+        ? pythonFunctionClient({
+            url,
+            secret: env.BETTER_AUTH_SECRET,
+            deployment: env.VERCEL_DEPLOYMENT_ID,
+            protectionBypass: env.VERCEL_AUTOMATION_BYPASS_SECRET,
+          })
+        : // Trusted code only: running python3 on the machine is fine under a production build (self-hosting, e2e).
+          localProcessClient({ allowInProduction: true });
+    g.__pylabTrustedRunner = createTrustedRunner({ client });
+  }
+  return g.__pylabTrustedRunner;
+}
+
+/** For tests: replace (or forget, with undefined) the cached trusted runner. */
+export function setTrustedRunner(runner: TrustedRunner | undefined) {
+  g.__pylabTrustedRunner = runner;
 }
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;

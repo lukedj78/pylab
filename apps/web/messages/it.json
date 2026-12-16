@@ -524,7 +524,7 @@
     },
     "console": {
       "eyebrow": "Console dei test · {id}",
-      "intro": "La soluzione di riferimento viene eseguita contro tutti i test, anche quelli nascosti, nella sandbox.",
+      "intro": "La soluzione di riferimento viene eseguita contro tutti i test, anche quelli nascosti, sul nostro server (senza sandbox: è codice nostro).",
       "run": "Esegui",
       "runAgain": "Esegui di nuovo",
       "running": "In esecuzione…",
@@ -542,6 +542,32 @@
         "timeout": "La soluzione ha esaurito il tempo",
         "memory": "La soluzione ha esaurito la memoria",
         "crashed": "La sandbox non ha risposto"
+      }
+    },
+    "check": {
+      "eyebrow": "Controllo dei contenuti",
+      "intro": "Esegue sulla release pubblicata le soluzioni di riferimento, il codice di partenza, gli output previsti e gli esempi delle lezioni, esami e test d'ingresso compresi, e controlla che il percorso resti lineare. Gira sul nostro server, senza sandbox, in circa un minuto.",
+      "run": "Controlla tutto",
+      "runAgain": "Controlla di nuovo",
+      "running": "Controllo in corso…",
+      "ok": "Tutto a posto nella release {release}",
+      "okDetail": "{runs} programmi eseguiti e {scanned} analizzati in {seconds} s.",
+      "problems": "{count, plural, one {# problema} other {# problemi}} nella release {release}",
+      "failed": "Il controllo non è finito. Riprova.",
+      "columns": {
+        "id": "Id",
+        "check": "Controllo",
+        "detail": "Dettaglio"
+      },
+      "checks": {
+        "reference_passes": "La soluzione di riferimento passa tutti i test",
+        "start_fails": "Il codice di partenza fallisce almeno un test",
+        "small_fix": "La correzione cambia da 1 a 4 righe",
+        "predicted_output": "La risposta è l'output vero, e solo quella",
+        "lesson_example": "L'esempio stampa quel che dice la lezione",
+        "linear_path": "Niente prima della lezione che lo introduce",
+        "requires_teeth": "Il codice di partenza non ha già i costrutti richiesti",
+        "file_requires": "Un esercizio d'esame con i file richiede open e with"
       }
     }
   },

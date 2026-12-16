@@ -10,6 +10,7 @@ import { Link } from "@/i18n/navigation";
 import { callerCan, requirePermission } from "@/lib/access";
 import { AdminTitle } from "../_components/admin-skeleton";
 import { RecordCard, RecordCards } from "../_components/record-cards";
+import { ContentCheck } from "./_components/content-check";
 import { TestConsole } from "./_components/test-console";
 
 type Props = {
@@ -23,15 +24,18 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   return { title: t("title") };
 }
 
+// "Check everything" runs about a thousand programs on the trusted Python function: give the action room.
+export const maxDuration = 300;
+
 /** Rows shown at once: the console stays near the list; a search narrows it. */
 const PAGE = 25;
 const REPO = "https://github.com/lukedj78/pylab";
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "").trim().slice(0, 100);
 
 /**
- * I3, Items: the practice item bank, read-only (items are written in the repository, a batch per pull request), and for
- * authors a console that runs the reference solution of the chosen item against its tests in the server sandbox.
- * Editors see the list; the console needs itemBank:author.
+ * I3, Items: the practice item bank, read-only, and for authors a console that runs the reference solution of the
+ * chosen item against its tests, and "Check everything", the content checks on the published release (#7). Both run on
+ * the trusted runner, not in the sandbox. Editors see the list; the console and the check need itemBank:author.
  */
 export default async function AdminItemsPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -58,6 +62,7 @@ export default async function AdminItemsPage({ params, searchParams }: Props) {
         {t("titleCount", { count: total })}
       </AdminTitle>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">{t("note")}</p>
+      {canRun && <ContentCheck />}
 
       {rows.length === 0 ? (
         <Card className="border-dashed" data-testid="items-empty">

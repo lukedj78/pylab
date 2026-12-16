@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { ContentError } from "@pylab/curriculum";
 import { fakeContent } from "@pylab/curriculum/testing";
 import { type Db, lessonProgressRepository, profileRepository, schema } from "@pylab/db";
-import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
+import { createServerRunner, createTrustedRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
@@ -78,6 +78,33 @@ describe("the import of a content file (#207, #210)", () => {
     expect(await importContent(db, edited, { dryRun: true })).toMatchObject({ action: "dry_run", changed: [first.id] });
     expect((await compareWithDatabase(db, data)).equal).toBe(true);
   });
+
+  it("refuses, writing nothing, a publish whose content fails a check (#7)", async () => {
+    const { db } = await emptyDatabase();
+    const check = createTrustedRunner({ client: localProcessClient() });
+    const data = fakeContent();
+    const exercise = data.items.find((item) => item.kind === "code_exercise");
+    if (!exercise) throw new Error("no code exercise");
+    const broken = {
+      ...data,
+      items: data.items.map((item) => (item.id === exercise.id ? { ...item, solution: "print('wrong')\n" } : item)),
+    };
+    // Release 1: everything is checked.
+    const refused = await importContent(db, broken, { check });
+    expect(refused).toMatchObject({ action: "refused", release: null });
+    expect(refused.action === "refused" && refused.problems).toContainEqual(
+      expect.objectContaining({ id: exercise.id, check: "reference_passes" }),
+    );
+    expect(await exportFromDatabase(db)).toBeNull();
+    // The good content passes the checks and is published; the broken change to it is refused, even with the flag.
+    expect(await importContent(db, data, { check })).toMatchObject({ action: "imported", release: 1 });
+    expect(await importContent(db, broken, { check, republish: true })).toMatchObject({
+      action: "refused",
+      release: 1,
+    });
+    expect(await importContent(db, broken, { check, dryRun: true })).toMatchObject({ action: "refused" });
+    expect((await compareWithDatabase(db, data)).equal).toBe(true);
+  }, 120_000);
 
   it("republishes only what changed as a new version of a new release", async () => {
     const { db } = await emptyDatabase();
