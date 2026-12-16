@@ -988,8 +988,7 @@
       "moduleCurrent": "in progress, lesson {position} of {of}",
       "examOpen": "open",
       "examPassed": "passed"
-    },
-    "levelTitle": "The modules of {band}"
+    }
   },
   "Lesson": {
     "finish": "Finish the lesson",
