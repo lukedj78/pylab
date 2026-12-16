@@ -77,9 +77,9 @@ export async function createInvite(
 }
 
 /** The latest invites, newest first, with their state (active, used, expired, revoked). */
-export async function listInvites(actor: AdminActor, db: Db = getDb()): Promise<InviteRow[]> {
+export async function listInvites(actor: AdminActor, db: Db = getDb(), now = new Date()): Promise<InviteRow[]> {
   assertCan(actor, { invite: ["manage"] });
-  return signupRepository.invites(db);
+  return signupRepository.invites(db, now);
 }
 
 /** Stops an invite nobody used yet; false when there was nothing to stop. */

@@ -72,7 +72,8 @@ export async function adminOverview(
     adminMetrics(actor, { db, budget: deps.budget, adminEmails: deps.adminEmails, now }),
     aiSpendDashboard(actor, { db, budget: deps.budget, now }),
     aiUsageRepository.weeklyTotals(db, { weeks: WEEKS[range], at: now }),
-    listInvites({ userId: actor.userId, role: actor.role }, db),
+    // Expired or not at the overview's own time (the page's `now`), like every other number on it.
+    listInvites({ userId: actor.userId, role: actor.role }, db, now),
     adminUsersRepository.suspendedBefore(db, new Date(now.getTime() - OVERVIEW_SUSPENDED_DAYS * DAY_MS), now),
     loadCurriculum({ curriculum: deps.curriculum }),
     contentCheckRepository.latestFull(db),
