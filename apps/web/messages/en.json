@@ -501,7 +501,7 @@
     "title": "Exercises",
     "titleCount": "Exercises · {count}",
     "search": "Search an exercise…",
-    "note": "Exercises are written in the repository, one batch per pull request. Here they are only checked.",
+    "note": "Write a draft here or with an author key, check it in the sandbox, then publish it: no deploy. Practice content is published by authors, exam and placement items only by an admin.",
     "columns": {
       "id": "Id",
       "title": "Title",
@@ -543,7 +543,8 @@
         "timeout": "The solution ran out of time",
         "memory": "The solution ran out of memory",
         "crashed": "The sandbox did not answer"
-      }
+      },
+      "newVersion": "New version"
     },
     "check": {
       "eyebrow": "Content check",
@@ -568,8 +569,93 @@
         "lesson_example": "The example prints what the lesson says",
         "linear_path": "Nothing before the lesson that introduces it",
         "requires_teeth": "The starting code does not already use what is required",
-        "file_requires": "An exam file exercise requires open and with"
+        "file_requires": "An exam file exercise requires open and with",
+        "valid_content": "The entry fits its schema and finds what it refers to"
       }
+    },
+    "newDraft": "New draft",
+    "drafts": {
+      "eyebrow": "Drafts · {count}",
+      "none": "No open drafts.",
+      "saved": "Draft {id} saved. Check it below, then publish it.",
+      "byKey": "{name} (key)",
+      "columns": {
+        "id": "Id",
+        "title": "Title",
+        "type": "Type",
+        "author": "Author",
+        "state": "Check",
+        "actions": "Actions"
+      },
+      "states": {
+        "unchecked": "not checked",
+        "ok": "all green",
+        "problems": "problems",
+        "changed": "changed since the check",
+        "stale": "check again: a release came out"
+      },
+      "types": {
+        "item": "Practice item",
+        "exam_item": "Exam item",
+        "placement_item": "Placement item",
+        "exam_form": "Exam form",
+        "lesson": "Lesson",
+        "module": "Module",
+        "objective": "Objective",
+        "mistake": "Beginner mistake"
+      },
+      "check": "Check",
+      "checking": "Checking…",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "delete": "Delete",
+      "errors": {
+        "not_ready": "Check it again first: it changed, or a release came out since.",
+        "not_found": "This draft is gone.",
+        "generic": "That did not work. Try again."
+      },
+      "problemsOf": "Problems · {id}",
+      "you": "You"
+    },
+    "editor": {
+      "title": "Draft",
+      "intro": "An entry in two parts, in JSON: what a learner may see, and the secret part (solution, hidden tests, right option and why). Saving makes the next version as a draft, or updates your open one; nothing is published until its check is green and someone publishes it.",
+      "open": "Open",
+      "openPlaceholder": "An id, e.g. ex-p1-07",
+      "back": "Back to the exercises",
+      "new": "{id} does not exist yet: this will be its first version.",
+      "fromDraft": "Your open draft, version {version}.",
+      "fields": {
+        "id": "Id",
+        "type": "Type",
+        "band": "Level",
+        "position": "Position",
+        "public": "Public part",
+        "secret": "Secret part"
+      },
+      "noBand": "None",
+      "publicHelp": "Titles, prompt, starting code, visible tests, options: what the page shows.",
+      "secretHelp": "Exercises only: never sent to the browser. Leave empty for a lesson or a module.",
+      "badJson": "The {part, select, secret {secret part} other {public part}} is not valid JSON.",
+      "invalid": "{count, plural, one {# problem} other {# problems}}: nothing was saved.",
+      "failed": "The draft was not saved. Try again.",
+      "save": "Save draft"
+    },
+    "keys": {
+      "eyebrow": "Author keys",
+      "intro": "A key lets Claude or a script write drafts and run their checks through the author API, and nothing else: no code, no deploy, no learner data. A practice item it writes goes out by itself when every check is green; exam and placement items wait for an admin. Everything it does goes to the admin record.",
+      "name": "Name",
+      "placeholder": "e.g. Claude, content thread",
+      "create": "Create key",
+      "nameMissing": "Give the key a name.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "once": "The key for {name}: copy it now, it is not shown again.",
+      "failed": "The key was not made. Try again.",
+      "made": "made {date}",
+      "used": "last used {date}",
+      "revoked": "Revoked",
+      "revoke": "Revoke"
     }
   },
   "AdminSpend": {

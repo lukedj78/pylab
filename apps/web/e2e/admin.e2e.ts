@@ -197,6 +197,90 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByTestId("items-empty")).toBeVisible();
   });
 
+  test("an author opens a draft of a published item, checks it in the sandbox and publishes it (#8)", async ({
+    browser,
+  }) => {
+    const page = await makeStaff(browser, "author");
+    await page.goto("/en/app/admin/items");
+    await page.getByTestId("new-draft").click();
+    await expect(page.getByRole("heading", { name: "Draft", level: 1 })).toBeVisible();
+    await page.getByPlaceholder("An id, e.g. ex-p1-07").fill("ex-p1-02");
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    const editor = page.getByTestId("draft-editor");
+    await expect(editor.getByLabel("Id", { exact: true })).toHaveValue("ex-p1-02");
+    // Started from the published version: its secret part (the solution) is there to change. Saved as it is, so other
+    // tests running on the same release see no difference.
+    await expect(editor.getByLabel("Secret part")).toHaveValue(/"solution"/);
+    await axe(page);
+    await editor.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByTestId("draft-saved")).toContainText(/Draft ex-p1-02 v\d+ saved/);
+    const row = page.getByTestId("draft-row").filter({ hasText: "ex-p1-02" });
+    await expect(row.getByTestId("draft-state")).toHaveText("not checked");
+    await expect(row.getByTestId("draft-publish")).toHaveCount(0);
+    await row.getByRole("button", { name: /^Check: ex-p1-02/ }).click();
+    await expect(row.getByTestId("draft-state")).toHaveText("all green", { timeout: 60_000 });
+    await axe(page);
+    await row.getByTestId("draft-publish").click();
+    await expect(page.getByTestId("draft-row").filter({ hasText: "ex-p1-02" })).toHaveCount(0, { timeout: 30_000 });
+
+    // A JSON part that does not parse, and a draft that breaks the schema, are refused with the reason.
+    await page.goto("/en/app/admin/items/draft?id=ex-p1-02");
+    await page.getByTestId("draft-editor").getByLabel("Public part").fill("{ nope");
+    await page.getByTestId("draft-editor").getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByTestId("editor-problems")).toContainText("The public part is not valid JSON.");
+    await page.getByTestId("draft-editor").getByLabel("Public part").fill('{ "id": "ex-p1-02" }');
+    await page.getByTestId("draft-editor").getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByTestId("editor-problems")).toContainText("nothing was saved");
+  });
+
+  test("an admin makes an author key; the API writes and checks drafts with it, never reads an exam, and stops when it is revoked (#8)", async ({
+    page,
+    request,
+  }) => {
+    await signInWithCode(page, ADMIN_EMAIL);
+    await page.goto("/en/app/admin/items");
+    const keys = page.getByTestId("author-keys");
+    await keys.getByLabel("Name").fill("Claude e2e");
+    await keys.getByRole("button", { name: "Create key" }).click();
+    const token = (await keys.getByTestId("author-key-token").locator("code").textContent()) ?? "";
+    expect(token).toMatch(/^pylab_ak_/);
+    const auth = { Authorization: `Bearer ${token}` };
+
+    // The published practice item, with its secret part; a published exam item stays out of reach.
+    const entry = await request.get("/api/author/entries/ex-p1-01", { headers: auth });
+    expect(entry.status()).toBe(200);
+    const { published } = await entry.json();
+    expect(published.secret).toHaveProperty("solution");
+    const exam = await request.get("/api/author/entries/ex-p1-201", { headers: auth });
+    expect(exam.status()).toBe(404);
+
+    const bad = await request.post("/api/author/drafts", {
+      headers: auth,
+      data: { ...published, public: { id: "x" } },
+    });
+    expect(bad.status()).toBe(422);
+    expect((await bad.json()).problems.length).toBeGreaterThan(0);
+    const saved = await request.post("/api/author/drafts", { headers: auth, data: published });
+    expect(saved.status()).toBe(201);
+    const draft = await saved.json();
+    expect(draft).toMatchObject({ id: "ex-p1-01" });
+    // A practice item whose checks are all green goes out at once.
+    const checked = await request.post("/api/author/drafts/check", {
+      headers: auth,
+      data: { entries: [draft] },
+      timeout: 90_000,
+    });
+    expect(checked.status()).toBe(200);
+    expect(await checked.json()).toMatchObject({ ok: true, problems: [], published: expect.any(Number) });
+
+    await page.reload();
+    const key = page.getByTestId("author-key").filter({ hasText: "Claude e2e" });
+    await key.getByRole("button", { name: "Revoke: Claude e2e" }).click();
+    await expect(key.getByText("Revoked")).toBeVisible();
+    expect((await request.get("/api/author/drafts", { headers: auth })).status()).toBe(401);
+    expect((await request.get("/api/author/drafts")).status()).toBe(401);
+  });
+
   test("an editor reads the list but cannot run anything, and sees no other admin page", async ({ browser }) => {
     const page = await makeStaff(browser, "editor");
     await page.goto("/en/app/admin/items");
@@ -204,6 +288,13 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByTestId("admin-items").getByRole("link")).toHaveCount(0);
     await expect(page.getByTestId("test-console")).toHaveCount(0);
     await expect(page.getByTestId("content-check")).toHaveCount(0);
+    // #8: the drafts are listed for an editor, with no way to write, check or publish one, and no author keys.
+    await expect(page.getByTestId("drafts")).toBeVisible();
+    await expect(page.getByTestId("new-draft")).toHaveCount(0);
+    await expect(page.getByTestId("author-keys")).toHaveCount(0);
+    await page.goto("/en/app/admin/items/draft");
+    await expect(page.getByRole("heading", { name: "Draft", level: 1 })).toHaveCount(0);
+    await page.goto("/en/app/admin/items");
     await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
     await page.goto("/en/app/admin/spend");
     await expect(page.getByRole("heading", { name: "AI spend" })).toHaveCount(0);
