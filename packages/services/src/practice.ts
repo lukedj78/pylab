@@ -1,6 +1,13 @@
 import { type AiRecording, aiModuleIdSchema, type LearningPath, type Track } from "@pylab/contracts";
-import type { Curriculum, Item, Localized, RunnableExample } from "@pylab/curriculum";
-import { visibleTests } from "@pylab/curriculum";
+import {
+  type Curriculum,
+  DOC_REFS,
+  type DocRef,
+  type Item,
+  type Localized,
+  type RunnableExample,
+  visibleTests,
+} from "@pylab/curriculum";
 import {
   codeSubmissionRepository,
   type Db,
@@ -263,6 +270,8 @@ export interface LessonView {
   /** The concept: its text and runnable example; a project's brief has no example. */
   readonly concept: { readonly text: Localized; readonly example: RunnableExample | null };
   readonly remember: Localized;
+  /** Official documentation for what the lesson introduces; the page picks the learner's language (`docUrl`). */
+  readonly docRefs: readonly DocRef[];
   readonly pages: readonly ClientPage[];
   readonly progress: {
     readonly step: number;
@@ -369,6 +378,7 @@ export async function getLessonView(
       ? { text: step.brief, example: null }
       : { text: step.discover.text, example: step.discover.example },
     remember: step.remember,
+    docRefs: isProject(step) ? [] : step.introduces.flatMap((construct) => DOC_REFS[construct] ?? []),
     pages: pages.map((page) =>
       page.kind === "concept"
         ? page
