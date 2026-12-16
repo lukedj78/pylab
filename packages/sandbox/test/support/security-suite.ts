@@ -333,6 +333,25 @@ export function securitySuite(name: string, getRunner: () => SandboxRunner, opti
       expect(["PermissionError", "OSError"]).toContain(result.error?.type);
     });
 
+    it("refuses _posixsubprocess.fork_exec, which raises no audit event, however it is reached", async () => {
+      const args =
+        "[b'/bin/echo', b'escaped'], [b'/bin/echo'], True, (), None, None, -1, -1, -1, -1, -1, -1, -1, -1, True, False, 0, None, None, None, -1, None, True";
+      for (const code of [
+        `import _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
+        `import subprocess\nsubprocess._fork_exec(${args})`,
+        `import importlib.util\nm = importlib.util.module_from_spec(importlib.util.find_spec('_posixsubprocess'))\nm.fork_exec(${args})`,
+        `import sys\nsys.modules.pop('_posixsubprocess', None)\nimport _posixsubprocess\n_posixsubprocess.fork_exec(${args})`,
+      ]) {
+        const result = await run(code);
+        expect(result.status, code).toBe("error");
+        // Pyodide has no _posixsubprocess at all (ImportError, or AttributeError on a stub).
+        expect(["PermissionError", "ImportError", "ModuleNotFoundError", "AttributeError", "OSError"], code).toContain(
+          result.error?.type,
+        );
+        expect(result.stdout).not.toContain("escaped");
+      }
+    });
+
     it("refuses os.fork and os.exec*", async () => {
       const result = await run("import os\nos.execv('/bin/sh', ['sh'])");
       expect(result.status).toBe("error");

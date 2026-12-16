@@ -85,7 +85,12 @@ _BLOCKED_EVENTS = frozenset(
     }
 )
 _BLOCKED_PREFIXES = ("ctypes.",)
-_BLOCKED_MODULES = frozenset({"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http"})
+_BLOCKED_MODULES = frozenset(
+    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess"}
+)
+# Modules a program may not load a fresh copy of (importlib.util.module_from_spec raises no audit event): the one
+# that starts processes, and the one that loads built-in modules.
+_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp"})
 _BLOCKED_PATHS = ("/proc", "/sys", "/dev/")
 _ALLOWED_PATHS = frozenset({"/dev/null"})
 
@@ -107,6 +112,57 @@ def _audit_hook(event, args):
             path = path.decode("utf-8", "replace")
         if isinstance(path, str) and path not in _ALLOWED_PATHS and path.startswith(_BLOCKED_PATHS):
             raise PermissionError(f"access to {path} is not allowed in the PyLab sandbox")
+
+
+def _refuse_process(*args, **kwargs):
+    raise PermissionError("starting a process is not allowed in the PyLab sandbox")
+
+
+def _seal_process_spawning():
+    """Close the one way to start a process that raises no audit event.
+
+    ``_posixsubprocess.fork_exec`` is what ``subprocess`` calls underneath ``Popen``; called directly it forks and
+    executes a program without the ``subprocess.Popen`` event the hook refuses. So, before any program runs:
+    ``subprocess`` is loaded (and with it ``_posixsubprocess``, so a later ``import`` raises no event and changes
+    nothing), ``fork_exec`` and ``subprocess._fork_exec`` are replaced with a function that refuses, importing
+    ``_posixsubprocess`` again is refused by the hook, and ``_imp`` refuses to build a fresh copy of it (or of itself).
+    Pyodide has no processes: whatever is missing there is skipped.
+    """
+    try:
+        import subprocess  # noqa: F401 - loads _posixsubprocess before the hook, see above
+        import _posixsubprocess
+    except ImportError:
+        _posixsubprocess = None
+    if _posixsubprocess is not None:
+        _posixsubprocess.fork_exec = _refuse_process
+        sub = sys.modules.get("subprocess")
+        if sub is not None and hasattr(sub, "_fork_exec"):
+            sub._fork_exec = _refuse_process
+    try:
+        import _imp
+    except ImportError:
+        return
+    for name in ("create_builtin", "create_dynamic"):
+        real = getattr(_imp, name, None)
+        if real is None:
+            continue
+
+        def create(spec, *rest, _real=real):
+            if getattr(spec, "name", None) in _SEALED_MODULES:
+                raise ImportError(f"module {spec.name!r} is not available in the PyLab sandbox")
+            return _real(spec, *rest)
+
+        setattr(_imp, name, create)
+
+
+def _install_guards():
+    """Seal process creation and install the audit hook, once per interpreter: before any program runs."""
+    global _hook_installed
+    if _hook_installed:
+        return
+    _seal_process_spawning()
+    sys.addaudithook(_audit_hook)
+    _hook_installed = True
 
 
 class _CappedStream(io.TextIOBase):
@@ -663,9 +719,7 @@ def run_request(config_json):
     real_input = builtins.input
     builtins.input = _quiet_input
     cancel_timer = _set_limits(cfg) if enforce else (lambda: None)
-    if not _hook_installed:
-        sys.addaudithook(_audit_hook)
-        _hook_installed = True
+    _install_guards()
 
     namespace = {"__name__": "solution" if tests else "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__}
     try:
