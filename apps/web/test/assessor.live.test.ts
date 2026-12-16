@@ -125,7 +125,9 @@ function examProjects() {
   if (!file) return [];
   const data = JSON.parse(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), "utf8")) as ContentData;
   const curriculum = createCurriculum(buildContent(1, contentRowsOf(data)));
-  return curriculum.examForms.flatMap((form) => {
+  // LIVE_TRACK=ai runs only the AI exam's projects (#24), without paying again for the Python ladder's.
+  const forms = curriculum.examForms.filter((form) => process.env.LIVE_TRACK !== "ai" || form.track === "ai");
+  return forms.flatMap((form) => {
     const item = form.project ? curriculum.getExamItem(form.project) : undefined;
     return item?.kind === "code_exercise" ? [item] : [];
   });

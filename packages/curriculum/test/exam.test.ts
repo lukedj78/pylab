@@ -34,9 +34,9 @@ import { constructsOf, runPython } from "./python.ts";
  * output is the real one).
  */
 
-function failures(source: string, tests: readonly ItemTest[]): string[] {
+function failures(source: string, tests: readonly ItemTest[], ai?: readonly unknown[]): string[] {
   return tests.flatMap((test) => {
-    const result = runPython(source, test.stdin);
+    const result = runPython(source, test.stdin, ai);
     if (result.error !== null) return [`${test.name}: ${result.error}`];
     return result.stdout === test.stdout ? [] : [`${test.name}: printed ${JSON.stringify(result.stdout)}`];
   });
@@ -174,10 +174,9 @@ describe("the exam bank", () => {
 
 describe("exam reference solutions pass every test", () => {
   for (const item of codeItems) {
-    // An item that talks to the simulated model needs its recordings: `pnpm items:eval` runs it with them.
-    if (item.ai?.length) continue;
+    // An item that talks to the simulated model runs with its recorded answers, as in the sandbox.
     it(item.id, () => {
-      expect(failures(item.solution, item.tests)).toEqual([]);
+      expect(failures(item.solution, item.tests, item.ai)).toEqual([]);
     });
   }
 });
@@ -185,7 +184,11 @@ describe("exam reference solutions pass every test", () => {
 describe("exam starting code fails at least one test", () => {
   for (const item of codeItems) {
     it(item.id, () => {
-      expect(failures(item.kind === "fix_bug" ? item.code : item.starter, item.tests).length).toBeGreaterThan(0);
+      const start = item.kind === "fix_bug" ? item.code : item.starter;
+      const failed = failures(start, item.tests, item.ai);
+      expect(failed.length).toBeGreaterThan(0);
+      // A program that talks to the model runs with pylab_ai and its recordings: it fails on what it does, not on an import.
+      if (item.ai?.length) expect(failed.join("\n")).not.toContain("ModuleNotFoundError");
       // The endless countdown fails by hitting the runner's 5 s limit, test by test.
     }, 30_000);
   }
@@ -387,6 +390,9 @@ describe("the AI track's exam (#24)", () => {
   );
 
   it("has three versions with the same shape: 6 + 6 closed items, 3 programs, 2 bugs and a final project", () => {
+    // Written once A4's lessons are out (the exam opens after A4); the fake curriculum has none.
+    const a4 = required.find((module) => module.id === "a4");
+    if (REAL_CONTENT && a4 && a4.lessons.length === a4.plan.lessons.length) expect(AI_EXAM_FORMS).toHaveLength(3);
     if (AI_EXAM_FORMS.length === 0) return;
     expect(AI_EXAM_FORMS.map((form) => form.version)).toEqual([1, 2, 3]);
     for (const form of AI_EXAM_FORMS) {
@@ -444,13 +450,16 @@ describe("the AI track's exam (#24)", () => {
   });
 
   it("gives each version a project with 8 to 12 hidden tests that uses at least three of A1–A4", () => {
-    /** The AI modules a program draws on, from what it uses: data files, a schema, tools or passages, a budget or a log. */
+    /**
+     * The AI modules a program draws on, from what it uses: data files (A1), a schema (A2), tools or passages (A3), a
+     * step budget together with a log of the steps (A4).
+     */
     const modulesOf = (source: string) =>
       [
         /^import (csv|json)/m.test(source) && "A1",
         /schema=/.test(source) && "A2",
         /tools=|passages/.test(source) && "A3",
-        /MAX_(CALLS|STEPS)|\blog\b/.test(source) && "A4",
+        /MAX_(CALLS|STEPS)/.test(source) && /^\s*log(\.append\(| = )/m.test(source) && "A4",
       ].filter(Boolean);
     for (const form of AI_EXAM_FORMS) {
       const project = getExamItem(form.project ?? "");
