@@ -97,6 +97,14 @@ Both adapters ship `src/harness/pylab_ai.py` next to the harness, and the harnes
 await runner.run({ code, cases, ai: item.ai });
 ```
 
+### The real model, for the AI exam's final project (#20)
+
+Only the AI exam's final project calls a real model. The service passes `aiGateway: { url, token }` to the server runner: the VM's network policy then allows that one host (`{ allow: [host] }` instead of `deny-all`), the audit hook lets a socket reach only that host and port, and `pylab_ai.complete()` posts the request to PyLab's endpoint (`/api/ai-project/complete`) with the token. The token is signed for one attempt and one run, and lives five minutes; the endpoint refuses it once the project is handed in. The provider key stays on the server: the VM's environment holds none. Past the attempt's cap the endpoint answers 402 and `pylab_ai` raises `BudgetExceededError`; a provider that does not answer gives `ServiceUnavailableError`, and nothing is charged. A run with a gateway waits up to `AI_GATEWAY_WAIT_MS` more for the model (the CPU limit is unchanged). `gatewayHost()` accepts `https` only (plain `http` for `127.0.0.1` and `localhost`, local tests).
+
+```ts
+await runner.run({ code, stdin }, { aiGateway: { url: "https://pylab.example/api/ai-project/complete", token } });
+```
+
 ## Limits and what the harness blocks
 
 | Limit | Server | Browser |
@@ -104,7 +112,7 @@ await runner.run({ code, cases, ai: item.ai });
 | Time (code + all tests) | 5 s: harness timer, CPU rlimit, SIGKILL 2 s later | 5 s: the worker is terminated and recreated |
 | Memory | 128 MB address space (`RLIMIT_AS`, Python itself uses about 35 MB). Linux only: the local runner on macOS cannot cap memory, so those two tests run only on Linux and in the live suite | not capped (WebAssembly heap) |
 | Output | 64 KB stdout, 64 KB stderr | same |
-| Network | `deny-all` at the VM, plus the audit hook | audit hook, `js` and `pyodide.http` blocked |
+| Network | `deny-all` at the VM (the AI exam's project: PyLab's host only), plus the audit hook | audit hook, `js` and `pyodide.http` blocked |
 | Threads and `asyncio` | yes: 4 MB thread stacks and one malloc arena (`MALLOC_ARENA_MAX=1`) so threads fit in 128 MB; the run waits for non-daemon threads as Python does at exit, and a thread that never ends hits the 5 s limit | no: `asyncio.run` needs WebAssembly stack switching and threads never start, so items that use them declare `runner: "server"` (#163) |
 
 A Python audit hook (which learner code cannot remove) refuses: process creation (`os.system`, `subprocess`, `os.fork`, `os.exec*`, `os.kill`), sockets and DNS, `ctypes`/`cffi`, heap walking (`gc.get_objects` and friends), `sys.settrace`/`setprofile`, raising its own `rlimit`s, and opening anything under `/proc`, `/sys` or `/dev` (except `/dev/null`). The request file, with the hidden tests, is read and deleted before learner code runs, and the code runs in a separate `work/` directory.

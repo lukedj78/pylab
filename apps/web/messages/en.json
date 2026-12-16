@@ -889,7 +889,10 @@
       "last": "last time {when}",
       "continue": "Continue AI",
       "start": "Start with {module}",
-      "startFirst": "Start with data (A1)"
+      "startFirst": "Start with data (A1)",
+      "examEyebrow": "Python for AI · A1–A4 done",
+      "examTitle": "The AI exam, with a project that calls a real model",
+      "examOpen": "See the AI exam"
     }
   },
   "Path": {
@@ -982,7 +985,9 @@
       "examSoon": "in preparation",
       "bandLevel": "your level",
       "bandUpcoming": "ahead",
-      "moduleCurrent": "in progress, lesson {position} of {of}"
+      "moduleCurrent": "in progress, lesson {position} of {of}",
+      "examOpen": "open",
+      "examPassed": "passed"
     },
     "levelTitle": "The modules of {band}"
   },
@@ -1369,7 +1374,8 @@
     "problem": {
       "failed": "The answer was not saved. Try again.",
       "stale": "This item was already answered: here is the next one.",
-      "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow."
+      "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow.",
+      "unavailable": "The model service didn't answer during the hand-in: nothing was saved and nothing was charged. Hand in again."
     },
     "projectTitle": "The final project",
     "projectText": "Writing code passes with {required} exercises of {of} and the project. The tests decide whether the program is right; the review looks only at names, functions, repetition, handled errors and type hints, and asks for at least {rubric} of {criteria}.",
@@ -1718,7 +1724,8 @@
     "week": "{done} of {goal} days of practice this week",
     "nextLesson": "Next lesson",
     "startExam": "See the exam",
-    "enough": "That's enough for today"
+    "enough": "That's enough for today",
+    "examNextAi": "Next: the AI exam"
   },
   "AiOpening": {
     "title": "The AI branch opens",
@@ -1811,5 +1818,25 @@
       "body": "The figures appear once people sign up with an invite."
     },
     "note": "Counts and percentages only; admins are left out. Days are counted in {zone}."
+  },
+  "ExamAi": {
+    "eyebrow": "Python for AI exam",
+    "title": "Python for AI · the branch exam",
+    "projectTitle": "The final project, with a real model",
+    "projectCap": "Your program calls a real model through PyLab. One attempt can spend up to {cap} on it: your Runs use at most {runs}, the rest is kept for the hand-in. The tests check what your program does with the answers, never the model's exact words.",
+    "notReady": "The AI exam opens when you have finished modules A1–A4. A5 is optional.",
+    "noExamTitle": "The Python for AI exam is not ready yet",
+    "noExamText": "The exam of the AI branch is being written. Keep practising: it will open here.",
+    "passedTitle": "Python for AI completed",
+    "passedText": "You passed the AI branch's exam: the branch is complete. Your Python level stays as it was.",
+    "resultEyebrow": "Python for AI exam · result",
+    "resultLead": "You passed every part, the project with a real model included. Your Python level stays as it was.",
+    "seePath": "Go to Path",
+    "notPassedTitle": "Not passed this time: Python for AI exam",
+    "budget": "Model spend in this attempt: {spent} of {cap}",
+    "runOnServer": "Run tries your program on the example with the real model",
+    "capReached": "This attempt reached its spend cap: the model can't be called again in this attempt. Hand in the project as it is.",
+    "runCapReached": "Your Runs used their share of the cap ({runs}): the rest is kept for the hand-in's tests. Hand in when you're ready.",
+    "unavailable": "The model service didn't answer. Nothing was charged and no result was made up: try again."
   }
 }

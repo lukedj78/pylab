@@ -59,7 +59,7 @@ export type RubricPlan =
 
 /** The rubric of an attempt's rules; an attempt with a final project and no rubric is a mistake in the rules. */
 export function rubricOf(attempt: ExamAttemptRow): RubricRules {
-  const rubric = examRules(attempt.band, attempt.rulesVersion).rubric;
+  const rubric = examRules(attempt.band, attempt.rulesVersion, attempt.track).rubric;
   if (!rubric) throw new Error(`exam rules ${attempt.rulesVersion} have no rubric for ${attempt.band}`);
   return rubric;
 }

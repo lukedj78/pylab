@@ -146,8 +146,20 @@ export const publicRunResultSchema = z.object({
 });
 export type PublicRunResult = z.infer<typeof publicRunResultSchema>;
 
+/**
+ * The AI exam's final project (#20, PRD Decisions 2 and 8): `pylab_ai` calls the real model through PyLab's endpoint
+ * at `url`, with a token valid for this run of this attempt only. The server sandbox's network then lets that one host
+ * through, and nothing else; the provider's key stays on PyLab's side.
+ */
+export interface AiGateway {
+  readonly url: string;
+  readonly token: string;
+}
+
 export interface RunOptions {
   signal?: AbortSignal;
+  /** Server runner only: the run may call the real model through this endpoint (#20). */
+  aiGateway?: AiGateway;
 }
 
 /**

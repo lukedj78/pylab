@@ -1,9 +1,9 @@
 "use client";
 
 import type { ExamView } from "@pylab/services";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { answerExamAction, type ExamActionResult } from "@/app/[locale]/app/exam/actions";
+import { answerExamAction, type ExamActionResult, runAiProjectAction } from "@/app/[locale]/app/exam/actions";
 import { PylabMark } from "@/components/app/pylab-mark";
 import { type RunView, viewOf } from "@/components/lesson/run-code";
 import type { ClosedClientItem, CodeClientItem, Lang } from "@/components/lesson/types";
@@ -21,10 +21,11 @@ import { RunBar, RunBarActions, RunBarStatus } from "@/components/ui/run-bar";
 import { renameTracebackFile } from "@/components/ui/traceback-parse";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
+import { examBase } from "@/lib/exam-paths";
 import { useModKey } from "@/lib/use-mod-key";
 
 type ItemView = Extract<ExamView, { kind: "item" }>;
-type Problem = "failed" | "stale" | "limit" | "offline" | null;
+type Problem = "failed" | "stale" | "limit" | "offline" | "unavailable" | null;
 type Answer = { kind: "choice"; choice: number } | { kind: "code"; code: string };
 
 const eyebrowClass = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
@@ -58,8 +59,9 @@ export function ExamRun({ view, lang }: { view: ItemView; lang: Lang }) {
     if (result.ok) {
       if (answer.kind === "code") forgetDraft(view.attemptId, view.item.id);
       // The last answer of a P4–P5 exam may leave the project being assessed (#166): the run page shows it.
-      if (result.done && !result.assessing) router.replace("/app/exam/result");
-      else router.replace("/app/exam/run");
+      const base = examBase(view.track);
+      if (result.done && !result.assessing) router.replace(`${base}/result`);
+      else router.replace(`${base}/run`);
       router.refresh();
       return;
     }
@@ -257,6 +259,9 @@ function CodeQuestion({
   const [runFailed, setRunFailed] = useState(false);
   const [pasteRefused, setPasteRefused] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  // The AI exam's project (#20): Run goes to the server, with the real model, and says what the cap allows.
+  const [aiSpend, setAiSpend] = useState(view.aiProject);
+  const [aiNotice, setAiNotice] = useState<"capReached" | "runCapReached" | "unavailable" | "limit" | null>(null);
   const now = useNow(view.project ? 5_000 : null);
   const example = item.tests[0];
   const label = view.part === 3 ? "bug" : "exercise";
@@ -281,7 +286,30 @@ function CodeQuestion({
     }
   };
 
+  const runOnServer = async () => {
+    if (running || !view.aiProject) return;
+    setRunning(true);
+    setRunFailed(false);
+    setAiNotice(null);
+    try {
+      const result = await runAiProjectAction({ attemptId: view.attemptId, code });
+      if (result.ok) {
+        setOutput(viewOf(result.run));
+        setAiSpend({ ...view.aiProject, spentEur: result.run.spentEur, capEur: result.run.capEur });
+        if (result.run.unavailable) setAiNotice("unavailable");
+        else if (result.run.capReached) {
+          setAiNotice(result.run.spentEur >= result.run.capEur * 0.999 ? "capReached" : "runCapReached");
+        }
+      } else if (result.error === "unavailable" || result.error === "limit") setAiNotice(result.error);
+      else setRunFailed(true);
+    } catch {
+      setRunFailed(true);
+    }
+    setRunning(false);
+  };
+
   const run = async () => {
+    if (view.aiProject) return runOnServer();
     if (python.state !== "ready" || running) return;
     setRunning(true);
     setRunFailed(false);
@@ -329,7 +357,7 @@ function CodeQuestion({
                     </span>
                   ) : (
                     <Link
-                      href={{ pathname: "/app/exam/run", query: { item: entry.id } }}
+                      href={{ pathname: `${examBase(view.track)}/run`, query: { item: entry.id } }}
                       className={cn(className, "hover:text-foreground")}
                       data-testid="exam-tab"
                     >
@@ -392,7 +420,7 @@ function CodeQuestion({
             data-testid="exam-editor"
           >
             <RunBar>
-              {python.state === "loading" ? (
+              {python.state === "loading" && !view.aiProject ? (
                 <PythonWarmup />
               ) : (
                 <RunBarStatus data-testid="exam-paste-off" className={cn(pasteRefused && "text-foreground")}>
@@ -409,7 +437,7 @@ function CodeQuestion({
                 <Button
                   variant="secondary"
                   onClick={run}
-                  disabled={python.state !== "ready" || sending}
+                  disabled={(!view.aiProject && python.state !== "ready") || sending}
                   pending={running}
                   aria-keyshortcuts="Meta+Enter Control+Enter"
                   data-testid="exam-run"
@@ -433,7 +461,8 @@ function CodeQuestion({
             </RunBar>
           </CodeEditor>
           <ProblemLine problem={problem} />
-          {python.state === "failed" || runFailed ? (
+          {aiSpend ? <AiProjectBudget spend={aiSpend} notice={aiNotice} /> : null}
+          {(python.state === "failed" && !view.aiProject) || runFailed ? (
             <p className="m-0 text-sm text-muted-foreground">{tLesson("pythonFailedTitle")}</p>
           ) : null}
           {output ? (
@@ -448,6 +477,42 @@ function CodeQuestion({
         </section>
       </div>
     </main>
+  );
+}
+
+/**
+ * The AI project's model spend (#20): what this attempt has spent of its cap, and why a Run was stopped: the cap (or
+ * the Runs' share of it) is reached, or the model service did not answer (nothing charged, try again).
+ */
+function AiProjectBudget({
+  spend,
+  notice,
+}: {
+  spend: NonNullable<ItemView["aiProject"]>;
+  notice: "capReached" | "runCapReached" | "unavailable" | "limit" | null;
+}) {
+  const t = useTranslations("ExamAi");
+  const tExam = useTranslations("Exam");
+  const format = useFormatter();
+  const euros = (value: number) => format.number(value, { style: "currency", currency: "EUR" });
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="m-0 text-caption text-muted-foreground" data-testid="exam-ai-budget">
+        {t("budget", { spent: euros(spend.spentEur), cap: euros(spend.capEur) })} · {t("runOnServer")}
+      </p>
+      {notice ? (
+        <p
+          role="alert"
+          className={cn(
+            "m-0 rounded-(--radius-surface) p-3 text-sm",
+            notice === "unavailable" ? "bg-warning-soft" : "bg-selected",
+          )}
+          data-testid={`exam-ai-${notice}`}
+        >
+          {notice === "limit" ? tExam("problem.limit") : t(notice, { runs: euros(spend.capEur * spend.runShare) })}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

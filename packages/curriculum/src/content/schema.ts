@@ -300,13 +300,15 @@ export const examFormSchema = z.strictObject({
     debug: z.array(itemIdSchema),
     concepts: z.array(itemIdSchema),
   }),
-  /** P4–P5: the final project, a code exercise of the exam bank asked after the debugging (#166). */
+  /** P4–P5 and the AI exam: the final project, a code exercise of the exam bank asked after the debugging (#166). */
   project: itemIdSchema.optional(),
+  /** The AI track's exam (#20): its band is the one the track leaves from (P3), as for the AI modules. */
+  track: z.literal("ai").optional(),
 });
 
-/** The entry id of an exam form: `exam-p1-v2`. */
-export function examFormId(form: { band: string; version: number }): string {
-  return `exam-${form.band.toLowerCase()}-v${form.version}`;
+/** The entry id of an exam form: `exam-p1-v2`, and `exam-ai-v2` for the AI track's exam. */
+export function examFormId(form: { band: string; version: number; track?: string }): string {
+  return form.track === "ai" ? `exam-ai-v${form.version}` : `exam-${form.band.toLowerCase()}-v${form.version}`;
 }
 
 /** The public part's schema for each entry type. */

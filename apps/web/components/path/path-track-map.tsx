@@ -107,7 +107,16 @@ export async function PathTrackMap({
   const exam = {
     title: tLevels("a.E.name"),
     summary: tLevels("a.E.desc"),
-    tag: map?.examOpen || !lastRequired ? t("examSoon") : t("examAfter", { module: lastRequired.id.toUpperCase() }),
+    // Open after A4 (#20): a link to the exam's page; passed once the track is completed.
+    tag:
+      state.kind === "completed"
+        ? t("examPassed")
+        : map?.examOpen
+          ? t("examOpen")
+          : !lastRequired
+            ? t("examSoon")
+            : t("examAfter", { module: lastRequired.id.toUpperCase() }),
+    href: state.kind === "completed" || map?.examOpen ? "/app/ai/exam" : null,
   };
 
   const rich = {

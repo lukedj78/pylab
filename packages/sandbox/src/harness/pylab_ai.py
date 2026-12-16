@@ -18,6 +18,12 @@ is ``aiResponseSchema`` in packages/contracts/src/ai.ts).
 Only the standard library: the same file runs in Pyodide (the browser) and in the server sandbox, which has no
 network. The harness loads a fresh copy for every run and gives it the exercise's recordings with
 ``_use_recordings``.
+
+In the final project of the AI exam (#20) the model is real: the harness calls ``_use_gateway`` instead, and
+``complete`` sends the request to PyLab's endpoint, the only host the server sandbox may reach. The endpoint holds the
+provider's key (it never enters the sandbox), charges the call to the attempt and refuses it past the attempt's cap:
+``BudgetExceededError``. When the provider does not answer, ``ServiceUnavailableError``: nothing is charged and the
+answer is never made up.
 """
 
 import inspect
@@ -40,6 +46,10 @@ _JSON_TYPES = {
 
 _recordings = []
 _next_call = 1
+# The final project's endpoint and the attempt's token, or None: then the simulated model answers.
+_gateway = None
+# Seconds to wait for the endpoint's answer (the model's own time included).
+GATEWAY_TIMEOUT = 60
 
 
 class PylabAIError(Exception):
@@ -52,6 +62,14 @@ class NoRecordedResponse(PylabAIError):
 
 class SchemaMismatchError(PylabAIError):
     """The model's answer does not follow the schema of the request."""
+
+
+class BudgetExceededError(PylabAIError):
+    """The final project's spend cap for this attempt is reached: the model is not called again in this attempt."""
+
+
+class ServiceUnavailableError(PylabAIError):
+    """The model service did not answer. Nothing was charged and no answer was made up: try again."""
 
 
 class Usage:
@@ -156,6 +174,8 @@ def complete(messages, *, schema=None, tools=None):
     if schema is not None and not isinstance(schema, dict):
         raise TypeError("schema must be a dict (a JSON Schema), like {'type': 'object', 'properties': {...}}")
     specs = _tool_specs(tools)
+    if _gateway is not None:
+        return _complete_live(messages, schema, specs)
     recorded = _find(messages[-1], {spec["name"] for spec in specs})
     if recorded is None:
         raise NoRecordedResponse(_no_response_message(messages[-1], bool(specs)))
@@ -203,6 +223,70 @@ def _use_recordings(recordings):
     """Called by the harness before the learner's code runs: the exercise's recorded responses."""
     global _recordings
     _recordings = list(recordings or ())
+
+
+def _use_gateway(url, token):
+    """Called by the harness in the AI exam's final project: the real model, through PyLab's endpoint."""
+    global _gateway
+    _gateway = (url, token)
+
+
+def _complete_live(messages, schema, specs):
+    """One call to the real model through PyLab's endpoint, answered in the same shape as the simulated one."""
+    import urllib.error
+    import urllib.request
+
+    url, token = _gateway
+    body = _dumps({"messages": messages, "schema": schema, "tools": specs}).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={"content-type": "application/json", "authorization": f"Bearer {token}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=GATEWAY_TIMEOUT) as reply:
+            answer = json.loads(reply.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        raise _gateway_error(error) from None
+    except (urllib.error.URLError, OSError, ValueError):
+        raise ServiceUnavailableError(
+            "the model service did not answer: nothing was charged and no answer was made up. Try again"
+        ) from None
+    data = answer.get("data")
+    if schema is not None:
+        problem = _schema_problem(data, schema, "answer")
+        if problem:
+            raise SchemaMismatchError(f"the model's answer does not follow your schema: {problem}")
+    calls = [ToolCall(call["id"], call["name"], call["arguments"]) for call in answer.get("toolCalls") or ()]
+    usage = answer.get("usage") or {}
+    return Response(
+        answer.get("model") or "",
+        answer.get("text") or "",
+        data,
+        calls,
+        Usage(usage.get("inputTokens", 0), usage.get("outputTokens", 0), usage.get("costUsd", 0)),
+    )
+
+
+def _gateway_error(error):
+    """The endpoint's refusal as the error a learner can act on."""
+    code = None
+    try:
+        code = json.loads(error.read().decode("utf-8")).get("error")
+    except (ValueError, OSError, AttributeError):
+        pass
+    if error.code == 402 or code == "cap_reached":
+        return BudgetExceededError(
+            "the spend cap of this attempt is reached: the model cannot be called again in this attempt"
+        )
+    if error.code in (401, 403):
+        return PylabAIError("this attempt can no longer call the model: it was handed in or its time is over")
+    if error.code == 400:
+        return PylabAIError(f"the model service refused the request ({code or 'bad request'}): check what you send")
+    return ServiceUnavailableError(
+        "the model service did not answer: nothing was charged and no answer was made up. Try again"
+    )
 
 
 def _dumps(value):

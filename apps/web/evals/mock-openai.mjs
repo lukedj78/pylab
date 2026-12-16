@@ -5,7 +5,8 @@
 // A final project to review (a message with `<project>`, packages/exam rubricMessage) gets a rubric draft instead: every
 // criterion met, unless the project defines a function called `f` (a poor name), which leaves two of them not met. A
 // project with the comment `# mock: refuse twice` gets a draft the checks refuse (a line it does not have) the first
-// two times it is asked: its first run fails, and the attempt waits for an admin (#166).
+// two times it is asked: its first run fails, and the attempt waits for an admin (#166). A message with
+// `# mock: provider down` gets a 503: the AI exam's project sees the service down (#20).
 import { createServer } from "node:http";
 
 export const MOCK_REPLY = "Hi! I'm the PyLab tutor.";
@@ -60,6 +61,11 @@ export function startMockOpenAI(port) {
 
     const messages = body.messages ?? [];
     const last = messages.at(-1);
+    // The provider down (#20): a message asking for it gets a 503, as a provider out of service would answer.
+    if (messages.some((message) => textOf(message.content).includes("# mock: provider down"))) {
+      res.writeHead(503, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ error: { message: "service unavailable", type: "server_error" } }));
+    }
     // Ask for a tool call only on the user's message, never again after a tool result.
     const match = last?.role === "user" ? CALL.exec(textOf(last.content)) : null;
     const toolCall = match

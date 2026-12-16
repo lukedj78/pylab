@@ -316,7 +316,8 @@ function placementItems(): Item[] {
   });
 }
 
-// ── The "Python for AI" track: A1 with two lessons and its project, A2–A5 planned only (in preparation) ──────────────
+// ── The "Python for AI" track: A1 with two lessons and its project, A2–A4 one lesson each (so the AI exam can open),
+// A5 planned only (in preparation) ────────────────────────────────────────────────────────────────────────────────
 
 const AI_OBJECTIVE_IDS = ["A1.DAT.1", "A1.DAT.2", "A2.LLM.1", "A3.TLS.1", "A4.AGT.1", "A5.TRN.1"] as const;
 
@@ -353,6 +354,22 @@ const aiItems: Item[] = [
   aiItem((band, id, objective) => choice(band, id, objective), "a1", 1, "A1.DAT.1", 0),
   aiItem(bug, "a1", 1, "A1.DAT.2", 6),
   aiItem((band, id, objective, n) => exercise(band, id, objective, n, { hidden: true }), "a1", 2, "A1.DAT.2", 102),
+  ...(
+    [
+      ["a2", "A2.LLM.1"],
+      ["a3", "A3.TLS.1"],
+      ["a4", "A4.AGT.1"],
+    ] as const
+  ).flatMap(([module, objective], index) => [
+    aiItem(predict, module, 1, objective, 110 + index),
+    aiItem(
+      (band, id, objective, n) => exercise(band, id, objective, n, { hidden: true }),
+      module,
+      1,
+      objective,
+      120 + index,
+    ),
+  ]),
 ];
 
 const planned = (title: string, objectives: string[]) => ({ title: text(title, `${title} (it)`), objectives });
@@ -387,9 +404,18 @@ const aiModules: AiModule[] = [
     ],
     project: project("a1-project", ["A1.DAT.1", "A1.DAT.2"], "ex-a1-02"),
   }),
-  aiModule("a2", ["A2.LLM.1"]),
-  aiModule("a3", ["A3.TLS.1"]),
-  aiModule("a4", ["A4.AGT.1"]),
+  aiModule("a2", ["A2.LLM.1"], {
+    lessons: [lesson("a2-l1", ["A2.LLM.1"], ["out-a2-01"], ["ex-a2-01"])],
+    project: project("a2-project", ["A2.LLM.1"], "ex-a2-01"),
+  }),
+  aiModule("a3", ["A3.TLS.1"], {
+    lessons: [lesson("a3-l1", ["A3.TLS.1"], ["out-a3-01"], ["ex-a3-01"])],
+    project: project("a3-project", ["A3.TLS.1"], "ex-a3-01"),
+  }),
+  aiModule("a4", ["A4.AGT.1"], {
+    lessons: [lesson("a4-l1", ["A4.AGT.1"], ["out-a4-01"], ["ex-a4-01"])],
+    project: project("a4-project", ["A4.AGT.1"], "ex-a4-01"),
+  }),
   aiModule("a5", ["A5.TRN.1"], { optional: true }),
 ];
 

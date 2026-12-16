@@ -4,8 +4,14 @@ import { aiModuleSteps, aiPlaceOf, aiTrackMap, pathOfStep } from "@pylab/paths";
 import { describe, expect, it } from "vitest";
 import { aiNextStep, aiTrackState, canOpenAiTrack, type LessonRecord, nextStep } from "../src/index.ts";
 
-// The fake curriculum: A1 has two lessons and a project (all its plan), A2–A5 are planned only, A5 is optional.
+// The fake curriculum: A1 has two lessons and a project (all its plan), A2–A4 one lesson and a project each, A5 is
+// planned only and optional. `waiting` keeps A1 only, the rest in preparation.
 const curriculum = fakeCurriculum();
+const inPreparation = (module: AiModule): AiModule => ({ ...module, lessons: [], project: null });
+const waiting = {
+  ...curriculum,
+  aiModules: curriculum.aiModules.map((module) => (module.id === "a1" ? module : inPreparation(module))),
+};
 
 const done = (lessonId: string): LessonRecord => ({ lessonId, step: 9, completedAt: new Date("2026-12-01T10:00:00Z") });
 const open = (lessonId: string, step: number): LessonRecord => ({ lessonId, step, completedAt: null });
@@ -64,8 +70,8 @@ describe("the next step on the AI track", () => {
 
   it("waits when the next module is in preparation: nothing after it is current", () => {
     const a1 = aiModuleSteps(curriculum.aiModules[0] as AiModule).map((step) => done(step.id));
-    expect(aiNextStep(curriculum, a1)).toEqual({ kind: "waiting" });
-    const map = aiTrackMap(curriculum, new Set(a1.map((record) => record.lessonId)));
+    expect(aiNextStep(waiting, a1)).toEqual({ kind: "waiting" });
+    const map = aiTrackMap(waiting, new Set(a1.map((record) => record.lessonId)));
     expect(map.modules.map((entry) => entry.status)).toEqual([
       "done",
       "preparing",

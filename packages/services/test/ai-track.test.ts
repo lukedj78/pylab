@@ -24,8 +24,8 @@ import {
 } from "../src/index.ts";
 import { seedFakeContent } from "./support.ts";
 
-// The "Python for AI" track for a learner (#13), on the fake curriculum: A1 has two lessons and a project, A2–A5 are
-// planned only. P3's single module is p3-m1; the P3 exam earns P4.
+// The "Python for AI" track for a learner (#13), on the fake curriculum: A1 has two lessons and a project, A2–A4 one
+// lesson and a project each, A5 planned only. P3's single module is p3-m1; the P3 exam earns P4.
 
 const anna = { userId: "user-a" };
 const bruno = { userId: "user-b" };

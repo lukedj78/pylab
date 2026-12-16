@@ -35,7 +35,13 @@ export type TrackModule = {
   readonly href: string | null;
 };
 
-export type TrackExam = { readonly title: string; readonly summary: string; readonly tag: string };
+/** The AI exam's card: a link to its page (E1) once it opens, after A4. */
+export type TrackExam = {
+  readonly title: string;
+  readonly summary: string;
+  readonly tag: string;
+  readonly href?: string | null;
+};
 
 export type TrackMapLabels = {
   readonly list: string;
@@ -226,12 +232,8 @@ function ModuleCard({ module }: { module: TrackModule }) {
 }
 
 function ExamCard({ exam, code, open }: { exam: TrackExam; code: string; open: boolean }) {
-  return (
-    <article
-      aria-label={`${exam.title}, ${exam.tag}`}
-      data-testid="track-exam"
-      className={cn(CARD, "border-dashed border-halo bg-card")}
-    >
+  const body = (
+    <>
       <span className="w-[26px] flex-none font-mono text-caption font-bold text-muted-foreground">{code}</span>
       <div className="min-w-0 flex-1">
         <h3
@@ -244,6 +246,28 @@ function ExamCard({ exam, code, open }: { exam: TrackExam; code: string; open: b
       <span className={TAGS}>
         <Tag tone="muted">{exam.tag}</Tag>
       </span>
+    </>
+  );
+  const label = `${exam.title}, ${exam.tag}`;
+  if (exam.href) {
+    return (
+      <Link
+        href={exam.href}
+        aria-label={label}
+        data-testid="track-exam"
+        data-open="true"
+        className={cn(
+          CARD,
+          "border-dashed border-violet bg-card no-underline hover:bg-violet-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        )}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <article aria-label={label} data-testid="track-exam" className={cn(CARD, "border-dashed border-halo bg-card")}>
+      {body}
     </article>
   );
 }

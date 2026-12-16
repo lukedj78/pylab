@@ -1,6 +1,7 @@
 import { getDb, lessonProgressRepository, profileRepository, trackProgressRepository } from "@pylab/db";
 import { type AiTrackState, aiTrackState } from "@pylab/progress-policy";
 import { loadCurriculum } from "./content.ts";
+import { aiExamPassed } from "./exam.ts";
 import type { Learner } from "./learner.ts";
 import type { PracticeOptions } from "./practice.ts";
 
@@ -24,10 +25,11 @@ export interface AiTrackOverview {
 export async function getAiTrack(learner: Learner, options: PracticeOptions = {}): Promise<AiTrackOverview> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const [profile, rows, moments] = await Promise.all([
+  const [profile, rows, moments, passed] = await Promise.all([
     profileRepository.get(db, learner.userId),
     lessonProgressRepository.list(db, learner.userId),
     trackProgressRepository.get(db, learner.userId, "ai"),
+    aiExamPassed(learner, { ...options, db }),
   ]);
   const records = rows.map((row) => ({ lessonId: row.lessonId, step: row.step, completedAt: row.completedAt }));
   const aiRows = rows.filter((row) => curriculum.aiModuleOf(row.lessonId));
@@ -36,8 +38,8 @@ export async function getAiTrack(learner: Learner, options: PracticeOptions = {}
     null,
   );
   return {
-    // The AI exam arrives with #20: until then the track is never completed.
-    state: aiTrackState(curriculum, profile?.earnedBand ?? null, records, false),
+    // Completed once the AI exam (#20) is passed, with A1–A4 done.
+    state: aiTrackState(curriculum, profile?.earnedBand ?? null, records, passed),
     introSeen: Boolean(moments?.introSeenAt),
     opened: Boolean(moments?.openedAt),
     lastActivityAt: last,

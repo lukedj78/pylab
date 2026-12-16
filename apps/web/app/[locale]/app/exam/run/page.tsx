@@ -1,10 +1,6 @@
-import { getExamOutcome, getExamView } from "@pylab/services";
 import type { Metadata } from "next";
-import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
-import { ExamAssessing } from "@/components/exam/exam-assessing";
-import { ExamRun } from "@/components/exam/exam-run";
-import { redirect } from "@/i18n/navigation";
-import { requireLearner } from "@/lib/session";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { renderExamRun } from "@/components/exam/exam-run-page";
 
 // Handing in code runs it in the server sandbox (a microVM start, the run, the stop): give the action room. After the
 // final project's hand-in, the assessor's runs are asked after the response (`after`, #166), within this same limit:
@@ -26,15 +22,6 @@ type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ item
 export default async function ExamRunPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const learner = await requireLearner("/app/exam/run");
   const { item } = await searchParams;
-  const view = await getExamView(learner, { locale, itemId: typeof item === "string" ? item : undefined });
-  if (view.kind === "assessing") return <ExamAssessing assessment={view.assessment} />;
-  if (view.kind === "none") {
-    // Just finished (the last answer came from another tab): the result; otherwise E1.
-    const outcome = await getExamOutcome(learner, { locale });
-    const fresh = outcome && Date.now() - outcome.finishedAt.getTime() < 10 * 60_000;
-    return redirect({ href: fresh ? "/app/exam/result" : "/app/exam", locale: await getLocale() });
-  }
-  return <ExamRun key={view.item.id} view={view} lang={locale === "it" ? "it" : "en"} />;
+  return renderExamRun(locale, "python", typeof item === "string" ? item : undefined);
 }

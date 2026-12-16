@@ -203,9 +203,9 @@ describe("loading AI modules from the database", () => {
   });
 
   it("accepts a module in preparation: planned, with no lesson and no project yet", () => {
-    const a2 = rows.find((row) => row.id === "a2");
-    expect(a2?.public).toMatchObject({ lessons: [], project: null });
-    expect(createCurriculum(buildContent(1, rows)).aiModules[1]?.lessons).toEqual([]);
+    const a5 = rows.find((row) => row.id === "a5");
+    expect(a5?.public).toMatchObject({ lessons: [], project: null });
+    expect(createCurriculum(buildContent(1, rows)).aiModules[4]?.lessons).toEqual([]);
   });
 
   it("refuses a band other than the one the track branches from", () => {

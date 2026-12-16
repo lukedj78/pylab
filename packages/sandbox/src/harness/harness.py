@@ -18,7 +18,10 @@ browser it is the Web Worker. On top of that the harness:
 
 Before the learner's code runs it also installs ``pylab_ai`` (pylab_ai.py, next
 to this file), the simulated model client of the "Python for AI" track, with
-the request's recorded responses.
+the request's recorded responses. In the AI exam's final project (server only,
+#20) it talks instead to PyLab's model endpoint, the one host the sandbox's
+network policy lets through: the audit hook then lets the program resolve that
+host and connect to its port, and nothing else.
 
 Known limit: tests run in the same interpreter as the learner's code, so a
 determined learner can tamper with the interpreter (for example by walking
@@ -113,8 +116,12 @@ class SandboxTimeout(BaseException):
     """Raised by the wall-clock timer. BaseException so `except Exception` cannot swallow it."""
 
 
-def _make_audit_hook(guards):
+def _make_audit_hook(guards, network=None):
     """The audit hook, with its rules and the names it uses bound in its closure.
+
+    ``network``, the AI final project's endpoint as ``(host, port)``: resolving that host and connecting to that port
+    are let through, every other address stays refused. The sandbox's network policy, which lets only that host out,
+    is the boundary; this keeps the rest of the harness's rule.
 
     A program can reach the harness's module globals (any harness function's ``__globals__``) and rebind builtins, so
     the hook reads neither: changing ``_BLOCKED_EVENTS`` or ``builtins.isinstance`` after this changes nothing. The hook
@@ -130,9 +137,30 @@ def _make_audit_hook(guards):
     guarded_access = frozenset({"object.__getattr__", "object.__setattr__", "object.__delattr__"})
     kind, str_type, bytes_type, decode = type, str, bytes, bytes.decode
     refused, unavailable = PermissionError, ImportError
+    allowed_host, allowed_port = network if network else (None, None)
+    tuple_type, int_type = tuple, int
+
+    def reachable(event, args):
+        """Whether a network event goes to the AI endpoint (only with ``network``)."""
+        if allowed_host is None or not args:
+            return False
+        if event == "socket.getaddrinfo":
+            host = args[0]
+            if kind(host) is bytes_type:
+                host = decode(host, "ascii", "replace")
+            port = args[1] if len(args) > 1 else None
+            if kind(port) is str_type and port.isdigit():
+                port = int_type(port)
+            return kind(host) is str_type and host.lower() == allowed_host and port in (allowed_port, None)
+        if event == "socket.connect" and len(args) > 1:
+            address = args[1]
+            return kind(address) is tuple_type and len(address) >= 2 and address[1] == allowed_port
+        return False
 
     def hook(event, args):
         if event in blocked_events or event.startswith(blocked_prefixes):
+            if reachable(event, args):
+                return
             raise refused(f"{event} is not allowed in the PyLab sandbox")
         # Reading an import guard's __kwdefaults__ would hand out the real `_imp` function it keeps there, and replacing
         # its __code__ would run a program's code with it. Compared by identity: nothing a program defines runs here.
@@ -233,12 +261,12 @@ def _seal_process_spawning():
     return guards
 
 
-def _install_guards():
+def _install_guards(network=None):
     """Seal process creation and install the audit hook, once per interpreter: before any program runs."""
     global _hook_installed
     if _hook_installed:
         return
-    sys.addaudithook(_make_audit_hook(_seal_process_spawning()))
+    sys.addaudithook(_make_audit_hook(_seal_process_spawning(), network))
     _hook_installed = True
 
 
@@ -356,6 +384,8 @@ def _describe_error(exc):
 def _set_limits(cfg):
     """Cap CPU time, wall time and memory where the platform supports it."""
     timeout_s = cfg["timeoutMs"] / 1000
+    # The AI final project waits for the model: its wall time grows by that wait, its CPU time does not.
+    wall_s = timeout_s + max(0, int((cfg.get("aiGateway") or {}).get("waitMs") or 0)) / 1000
     try:
         import resource
 
@@ -381,7 +411,7 @@ def _set_limits(cfg):
             raise SandboxTimeout()
 
         signal.signal(signal.SIGALRM, _on_alarm)
-        signal.setitimer(signal.ITIMER_REAL, timeout_s)
+        signal.setitimer(signal.ITIMER_REAL, wall_s)
         return lambda: signal.setitimer(signal.ITIMER_REAL, 0)
     except (ImportError, AttributeError, ValueError, OSError):
         return lambda: None
@@ -395,11 +425,12 @@ def _quiet_input(prompt=""):
     return line[:-1] if line.endswith("\n") else line
 
 
-def _ai_installer(recordings_json):
+def _ai_installer(recordings_json, gateway=None):
     """A function that installs a fresh ``pylab_ai`` module with the request's recorded responses.
 
     The module is loaded from the file next to the harness before the learner's code runs, once per run (and per
-    output case), so nothing a program does to it, or to its recordings, carries over to the next run.
+    output case), so nothing a program does to it, or to its recordings, carries over to the next run. With
+    ``gateway`` (the AI final project, #20) it calls the real model through PyLab's endpoint instead.
     """
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), AI_MODULE + ".py")
     try:
@@ -412,7 +443,10 @@ def _ai_installer(recordings_json):
         module = type(sys)(AI_MODULE)
         module.__file__ = path
         exec(compiled, module.__dict__)
-        module._use_recordings(json.loads(recordings_json))
+        if gateway:
+            module._use_gateway(gateway["url"], gateway["token"])
+        else:
+            module._use_recordings(json.loads(recordings_json))
         sys.modules[AI_MODULE] = module
 
     return install
@@ -765,6 +799,19 @@ def _encode(value):
     return json.JSONEncoder(ensure_ascii=False, allow_nan=False).encode(value)
 
 
+def _gateway_of(raw):
+    """The AI final project's endpoint (#20) from the request: url, token and ``(host, port)``; None without one."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("url"), str) or not isinstance(raw.get("token"), str):
+        return None
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(raw["url"])
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return {"url": raw["url"], "token": raw["token"], "network": (parts.hostname.lower(), port)}
+
+
 def run_request(config_json):
     """Run one request and return the result line (nonce followed by JSON)."""
     global _hook_installed
@@ -777,7 +824,8 @@ def run_request(config_json):
     limit = int(cfg.get("maxOutputBytes", 64 * 1024))
     enforce = bool(cfg.get("enforceLimits", True))
     encode = _encode
-    install_ai = _ai_installer(json.dumps(cfg.get("ai") or []))
+    gateway = _gateway_of(cfg.get("aiGateway"))
+    install_ai = _ai_installer(json.dumps(cfg.get("ai") or []), gateway)
 
     linecache.cache[STUDENT_FILE] = (len(code), None, code.splitlines(True), STUDENT_FILE)
     stdout = _CappedStream(limit)
@@ -796,7 +844,7 @@ def run_request(config_json):
     real_input = builtins.input
     builtins.input = _quiet_input
     cancel_timer = _set_limits(cfg) if enforce else (lambda: None)
-    _install_guards()
+    _install_guards(gateway["network"] if gateway else None)
 
     namespace = {"__name__": "solution" if tests else "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__}
     try:

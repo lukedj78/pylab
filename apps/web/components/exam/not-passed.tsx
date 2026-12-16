@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { StatusRing } from "@/components/path/path-modules";
 import { LinkButton } from "@/components/pylab/link-button";
 import { Card } from "@/components/ui/card";
+import { examBase } from "@/lib/exam-paths";
 import { ProjectReview, ResultPartRow } from "./project-review";
 
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
@@ -15,6 +16,9 @@ const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-mut
 export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; lang: "en" | "it" }) {
   const t = await getTranslations("ExamResult");
   const tExam = await getTranslations("Exam");
+  const tAi = await getTranslations("ExamAi");
+  // The AI track's exam (#20): its own names, and no level in them.
+  const ai = outcome.track === "ai";
   const format = await getFormatter();
   const passed = outcome.parts.filter((part) => part.passed);
   const missing = outcome.parts.filter((part) => !part.passed);
@@ -34,9 +38,13 @@ export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; l
 
   return (
     <main className="mx-auto flex w-full max-w-[600px] flex-col gap-5 px-(--page-gutter) py-12 max-md:py-8">
-      <p className={eyebrow}>{t("notPromotedEyebrow", { band: outcome.band })}</p>
+      <p className={eyebrow}>{ai ? tAi("resultEyebrow") : t("notPromotedEyebrow", { band: outcome.band })}</p>
       <h1 className="m-0 font-heading text-heading-lg" data-testid="exam-result-title">
-        {passed.length > 0 ? t("almostTitle") : t("notPromotedTitle", { band: outcome.band })}
+        {passed.length > 0
+          ? t("almostTitle")
+          : ai
+            ? tAi("notPassedTitle")
+            : t("notPromotedTitle", { band: outcome.band })}
       </h1>
       <p className="m-0 text-body text-muted-foreground" data-testid="exam-result-lead">
         {passed.length > 0
@@ -73,7 +81,9 @@ export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; l
               </li>
             ))}
           </ul>
-          <p className="m-0 text-sm text-muted-foreground">{t("trainAdded", { count: training.sessions.length })}</p>
+          {training.sessions.length > 0 ? (
+            <p className="m-0 text-sm text-muted-foreground">{t("trainAdded", { count: training.sessions.length })}</p>
+          ) : null}
         </Card>
       ) : null}
 
@@ -83,7 +93,7 @@ export async function ExamNotPassed({ outcome, lang }: { outcome: ExamOutcome; l
             {next.number === 1 ? t("firstSession") : t("nextSession")}
           </LinkButton>
         ) : training && !training.retry ? (
-          <LinkButton href="/app/exam" variant="brand" data-testid="exam-result-continue">
+          <LinkButton href={examBase(outcome.track)} variant="brand" data-testid="exam-result-continue">
             {t("goExam")}
           </LinkButton>
         ) : (
