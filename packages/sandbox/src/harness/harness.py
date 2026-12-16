@@ -94,13 +94,15 @@ _BLOCKED_PREFIXES = ("ctypes.",)
 # A subinterpreter has none of this interpreter's guards (an audit hook added in Python covers only its own
 # interpreter), so the modules that make one are refused like ctypes.
 _SUBINTERPRETERS = ("_interpreters", "_interpqueues", "_interpchannels", "_xxsubinterpreters", "_xxinterpchannels")
+# CPython's own test modules, where installed, reach the C API directly.
+_TEST_CAPI = ("_testcapi", "_testinternalcapi", "_testlimitedcapi", "_testmultiphase", "_testsinglephase")
 _BLOCKED_MODULES = frozenset(
-    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess", *_SUBINTERPRETERS}
+    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess", *_SUBINTERPRETERS, *_TEST_CAPI}
 )
 # Built-in modules nobody may load (a fresh copy of): the one that starts processes, the one that loads built-in
 # modules, and the subinterpreters. `importlib.import_module` and `importlib.util.module_from_spec` raise no `import`
 # event, so these are refused where every import of a built-in or extension module ends: `_imp`.
-_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp", *_SUBINTERPRETERS})
+_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp", *_SUBINTERPRETERS, *_TEST_CAPI})
 _BLOCKED_PATHS = ("/proc", "/sys", "/dev/")
 _ALLOWED_PATHS = frozenset({"/dev/null"})
 
@@ -121,11 +123,12 @@ def _make_audit_hook(guards):
     blocked_events = _BLOCKED_EVENTS
     blocked_prefixes = _BLOCKED_PREFIXES
     blocked_modules = _BLOCKED_MODULES
+    sealed_modules = _SEALED_MODULES
     blocked_paths = _BLOCKED_PATHS
     allowed_paths = _ALLOWED_PATHS
     guards = tuple(guards)
     guarded_access = frozenset({"object.__getattr__", "object.__setattr__", "object.__delattr__"})
-    str_type, bytes_type, decode = str, bytes, bytes.decode
+    kind, str_type, bytes_type, decode = type, str, bytes, bytes.decode
     refused, unavailable = PermissionError, ImportError
 
     def hook(event, args):
@@ -138,13 +141,15 @@ def _make_audit_hook(guards):
             for guard in guards:
                 if target is guard:
                     raise refused("the PyLab sandbox's import guard cannot be inspected")
-        if event == "import" and args and args[0] in blocked_modules:
-            raise unavailable(f"module {args[0]!r} is not available in the PyLab sandbox")
+        if event == "import" and args and kind(args[0]) is str_type:
+            name = args[0]
+            if name in blocked_modules or name.rpartition(".")[2] in sealed_modules:
+                raise unavailable(f"module {name!r} is not available in the PyLab sandbox")
         if event == "open" and args:
             path = args[0]
-            if type(path) is bytes_type:
+            if kind(path) is bytes_type:
                 path = decode(path, "utf-8", "replace")
-            if type(path) is str_type and path not in allowed_paths and path.startswith(blocked_paths):
+            if kind(path) is str_type and path not in allowed_paths and path.startswith(blocked_paths):
                 raise refused(f"access to {path} is not allowed in the PyLab sandbox")
 
     return hook
@@ -198,18 +203,26 @@ def _seal_process_spawning():
         # which a program can rebind; a caller who passes its own `_cfg` replaces the real loader with it too. The hook
         # refuses reading or replacing the guard's attributes (__kwdefaults__, __code__), and the locals holding the
         # real loader are cleared on the way out, so a caught exception's traceback hands out nothing.
-        def create(spec, *rest, _cfg=(real, ModuleSpec, raw, read_dict, SimpleNamespace, _SEALED_MODULES, type, str,
+        def create(spec, *rest, _cfg=(real, ModuleSpec, raw, dict.items, SimpleNamespace, _SEALED_MODULES, type, str,
                                       ImportError)):
-            real_loader, spec_type, raw_get, dict_get, fresh, sealed, type_of, text, error = _cfg
+            real_loader, spec_type, raw_get, items_of, fresh, sealed, type_of, text, error = _cfg
             try:
                 if type_of(spec) is not spec_type:
                     raise error("only a module spec can load a built-in module in the PyLab sandbox")
-                fields = raw_get(spec, "__dict__")
-                module = dict_get(fields, "name")
-                origin = dict_get(fields, "origin")
+                # Walked, not looked up: a lookup would call a str subclass key's __eq__, which is program code.
+                module = origin = None
+                for key, value in items_of(raw_get(spec, "__dict__")):
+                    if type_of(key) is not text:
+                        raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                    if key == "name":
+                        module = value
+                    elif key == "origin":
+                        origin = value
                 if type_of(module) is not text or (origin is not None and type_of(origin) is not text):
                     raise error("only a module spec can load a built-in module in the PyLab sandbox")
-                if module in sealed:
+                # An extension module's init function is named after the last part of the name: `x._interpreters`
+                # loads `_interpreters`.
+                if module in sealed or module.rpartition(".")[2] in sealed:
                     raise error(f"module {module!r} is not available in the PyLab sandbox")
                 return real_loader(fresh(name=module, origin=origin), *rest)
             finally:
