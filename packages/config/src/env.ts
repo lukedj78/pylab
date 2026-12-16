@@ -210,3 +210,36 @@ export function examFixturesOn(env: Record<string, string | undefined> = process
 export function readSandboxEnv(source: Record<string, string | undefined> = process.env): SandboxEnv {
   return sandboxEnvSchema.parse(source);
 }
+
+/**
+ * Where the trusted runner (#7) finds Python: the deployment's own Python function on Vercel (`api/trusted_python.py`,
+ * signed with CRON_SECRET), python3 on the machine elsewhere. Read on the first content check.
+ */
+export const trustedPythonEnvSchema = envSchema
+  .extend({
+    VERCEL: z.string().optional(),
+    CRON_SECRET: z.string().optional(),
+    /** The app's public URL: the function is called on the production domain, which Deployment Protection leaves open. */
+    BETTER_AUTH_URL: z.url().optional(),
+    /** Set by Vercel: the project's production domain, used when BETTER_AUTH_URL is not set. */
+    VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.VERCEL !== "1") return;
+    if (!env.CRON_SECRET) ctx.addIssue({ code: "custom", path: ["CRON_SECRET"], message: "required on Vercel" });
+    if (!env.BETTER_AUTH_URL && !env.VERCEL_PROJECT_PRODUCTION_URL)
+      ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_URL"], message: "needed to reach the Python function" });
+  });
+
+export type TrustedPythonEnv = z.infer<typeof trustedPythonEnvSchema>;
+
+export function readTrustedPythonEnv(source: Record<string, string | undefined> = process.env): TrustedPythonEnv {
+  return trustedPythonEnvSchema.parse(source);
+}
+
+/** The URL of the deployment's trusted Python function, or null off Vercel (python3 on the machine). */
+export function trustedPythonUrl(env: TrustedPythonEnv): string | null {
+  if (env.VERCEL !== "1") return null;
+  const origin = env.BETTER_AUTH_URL ?? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return new URL("/api/trusted_python", origin).toString();
+}

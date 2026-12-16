@@ -1,7 +1,7 @@
 import type { RunResult, SandboxRunner } from "@pylab/sandbox";
-import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
+import { createServerRunner, createTrustedRunner, localProcessClient } from "@pylab/sandbox/server";
 import { describe, expect, it } from "vitest";
-import { listItemBank, NotAllowedError, runItemReference } from "../src/index.ts";
+import { checkPublishedContent, listItemBank, NotAllowedError, runItemReference } from "../src/index.ts";
 import { fake } from "./support.ts";
 
 const ITEMS = fake.items;
@@ -78,5 +78,20 @@ describe("the test console", () => {
     await expect(runItemReference({ role: null }, item.id, python, fake)).rejects.toBeInstanceOf(NotAllowedError);
     expect(await runItemReference({ role: "admin" }, choice.id, python, fake)).toBeNull();
     expect(await runItemReference(author, "no-such-item", python, fake)).toBeNull();
+  });
+});
+
+describe("check everything (#7)", () => {
+  const trusted = createTrustedRunner({ client: localProcessClient() });
+
+  it("checks the published release, every bank and every lesson, on the trusted runner", async () => {
+    const report = await checkPublishedContent(author, trusted, fake);
+    expect(report).toMatchObject({ ok: true, problems: [], release: fake.release });
+    expect(report.runs).toBeGreaterThan(fake.items.length);
+  });
+
+  it("is for authors and admins only", async () => {
+    await expect(checkPublishedContent(editor, trusted, fake)).rejects.toBeInstanceOf(NotAllowedError);
+    await expect(checkPublishedContent({ role: null }, trusted, fake)).rejects.toBeInstanceOf(NotAllowedError);
   });
 });

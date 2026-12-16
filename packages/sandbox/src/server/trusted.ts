@@ -82,12 +82,11 @@ error = None
 try:
     try:
         exec(compile(cfg["code"], "main.py", "exec"), {"__name__": "__main__", "__file__": "main.py"})
-    except SystemExit:
-        pass
     finally:
         harness._wait_for_threads()
 except BaseException as exc:
-    error = traceback.format_exception(exc)[-1].rstrip("\\n")
+    # The last line Python prints, as a reader of the traceback sees it (sys.exit() included).
+    error = "".join(traceback.format_exception(exc)).strip().split("\\n")[-1]
 sys.stdout = real
 real.write("\\n" + json.dumps({"stdout": out.getvalue(), "error": error}) + "\\n")
 real.flush()

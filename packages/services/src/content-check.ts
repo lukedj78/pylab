@@ -10,6 +10,7 @@ import {
 } from "@pylab/curriculum";
 import type { RunRequest, RunResult } from "@pylab/sandbox";
 import type { ExampleInput, ExampleResult } from "@pylab/sandbox/server";
+import { CONTENT_CHECKS, type ContentCheckName } from "./content-checks.ts";
 import { gradingRequest } from "./sandbox.ts";
 
 /**
@@ -30,28 +31,7 @@ export interface ContentCheckRunner {
   example(input: ExampleInput): Promise<ExampleResult>;
 }
 
-export const CONTENT_CHECKS = [
-  /** The reference solution passes every test, hidden ones included, with its `requires` and recorded responses. */
-  "reference_passes",
-  /** The starting code (starter, buggy program, template left blank) fails at least one test. */
-  "start_fails",
-  /** A fix_bug item changes one to four lines. */
-  "small_fix",
-  /** The key of a predict_output item is what the program prints, and no other option is. */
-  "predicted_output",
-  /** A lesson's example prints what the lesson says, and fails with the error it says. */
-  "lesson_example",
-  /**
-   * Nothing is used before the lesson that introduces it (exams: before the end of their band), and no construct is
-   * introduced twice.
-   */
-  "linear_path",
-  /** The starter of an exercise with `requires` does not already use every required construct. */
-  "requires_teeth",
-  /** An exam exercise whose solution opens a file requires `open` and `with`. */
-  "file_requires",
-] as const;
-export type ContentCheckName = (typeof CONTENT_CHECKS)[number];
+export { CONTENT_CHECKS, type ContentCheckName } from "./content-checks.ts";
 
 export interface ContentProblem {
   /** The item, lesson or program the problem is about: `ex-p1-03`, `p1-m1-l2 example`, `ex-p2-14 starter`. */

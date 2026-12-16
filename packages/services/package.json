@@ -5,7 +5,8 @@
   "type": "module",
   "description": "application service facade: the only domain door for pages, jobs and agents, with ownership checks",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./content-checks": "./src/content-checks.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

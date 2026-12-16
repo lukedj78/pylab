@@ -39,6 +39,9 @@ describe("trusted runner with a local python3", () => {
     const failed = await runner.example({ code: "import json\nprint('a')\njson.loads('{')\n" });
     expect(failed.stdout).toBe("a\n");
     expect(failed.error).toMatch(/^json\.decoder\.JSONDecodeError: /);
+    // As a reader of the traceback sees it: sys.exit is an error, and a message on two lines ends with its second.
+    expect((await runner.example({ code: "import sys\nsys.exit(1)\n" })).error).toBe("SystemExit: 1");
+    expect((await runner.example({ code: "raise ValueError('one\\ntwo')\n" })).error).toBe("two");
   });
 
   it("stops an example at the time limit", async () => {

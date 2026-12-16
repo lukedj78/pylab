@@ -524,7 +524,7 @@
     },
     "console": {
       "eyebrow": "Test console · {id}",
-      "intro": "The reference solution runs against all the tests, the hidden ones too, in the sandbox.",
+      "intro": "The reference solution runs against every test, hidden ones included, on our own server (no sandbox: it is our code).",
       "run": "Run",
       "runAgain": "Run again",
       "running": "Running…",
@@ -542,6 +542,32 @@
         "timeout": "The solution ran out of time",
         "memory": "The solution ran out of memory",
         "crashed": "The sandbox did not answer"
+      }
+    },
+    "check": {
+      "eyebrow": "Content check",
+      "intro": "Runs the published release's reference solutions, starting code, predicted outputs and lesson examples, exams and placement included, and checks that the path stays linear. It runs on our own server, without the sandbox, in about a minute.",
+      "run": "Check everything",
+      "runAgain": "Check again",
+      "running": "Checking…",
+      "ok": "All good in release {release}",
+      "okDetail": "{runs} programs run and {scanned} scanned in {seconds} s.",
+      "problems": "{count, plural, one {# problem} other {# problems}} in release {release}",
+      "failed": "The check did not finish. Try again.",
+      "columns": {
+        "id": "Id",
+        "check": "Check",
+        "detail": "Detail"
+      },
+      "checks": {
+        "reference_passes": "The reference solution passes every test",
+        "start_fails": "The starting code fails at least one test",
+        "small_fix": "The fix changes 1 to 4 lines",
+        "predicted_output": "The key is the real output, and only it",
+        "lesson_example": "The example prints what the lesson says",
+        "linear_path": "Nothing before the lesson that introduces it",
+        "requires_teeth": "The starting code does not already use what is required",
+        "file_requires": "An exam file exercise requires open and with"
       }
     }
   },

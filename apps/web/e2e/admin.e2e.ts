@@ -188,6 +188,11 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByText("All tests passed")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
 
+    // #7: the content checks on the published release, on our own server.
+    await page.getByRole("button", { name: "Check everything" }).click();
+    await expect(page.getByTestId("content-check-ok")).toContainText(/All good in release \d+/, { timeout: 45_000 });
+    await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
+
     await page.goto("/en/app/admin/items?q=zzz-no-such-item");
     await expect(page.getByTestId("items-empty")).toBeVisible();
   });
@@ -198,6 +203,7 @@ test.describe("the item bank and the test console", () => {
     await expect(page.getByTestId("admin-item-row").first()).toBeVisible();
     await expect(page.getByTestId("admin-items").getByRole("link")).toHaveCount(0);
     await expect(page.getByTestId("test-console")).toHaveCount(0);
+    await expect(page.getByTestId("content-check")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
     await page.goto("/en/app/admin/spend");
     await expect(page.getByRole("heading", { name: "AI spend" })).toHaveCount(0);

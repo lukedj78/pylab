@@ -33,7 +33,10 @@ pnpm --filter @pylab/services content:compare /percorso/contenuti.json          
 ```
 
 - `import` valida tutto con gli stessi controlli dell'app (schemi e riferimenti) **prima** di scrivere, anche sull'insieme
-  che risulterebbe da una `--republish`; i controlli in sandbox sono di #208.
+  che risulterebbe da una `--republish`. Poi lancia i **controlli dei contenuti** (#7, `checkContent`) sulla release che
+  scriverebbe: soluzioni di riferimento contro i test, codice di partenza che fallisce, output previsti, esempi delle
+  lezioni, percorso lineare. Girano con il `python3` della macchina, senza sandbox (è codice nostro). Un solo problema e
+  l'import si ferma (`refused`, exit 1) senza scrivere niente, con id e controllo di ogni problema.
 - Su un database vuoto `import` scrive la release 1, tutto o niente, in una sola transazione.
 - Ripetuto con lo stesso contenuto non fa niente (`up_to_date`). Con contenuto diverso si ferma (`differs`, exit 1):
   si procede solo con `--republish`, che pubblica una release nuova con la versione successiva di ciò che è cambiato.
@@ -44,11 +47,20 @@ pnpm --filter @pylab/services content:compare /percorso/contenuti.json          
 
 1. `content:export` della produzione in un file fuori dal repository.
 2. Modifica del file (un id riscritto prende un id nuovo; una versione pubblicata non cambia mai).
-3. I controlli sui contenuti veri, sul file:
+3. I controlli sui contenuti veri, sul file (quelli sui programmi li rifà anche `import`, al passo 4):
    `PYLAB_CONTENT_FILE=/percorso/contenuti.json pnpm --filter @pylab/curriculum test` e
    `PYLAB_CONTENT_FILE=/percorso/contenuti.json pnpm items:eval` (soluzioni contro i test su entrambi i runner, percorso
    lineare, forma di esami e test d'ingresso). Senza la variabile girano sul curriculum finto, come in CI.
 4. `content:import … --dry-run`, poi `--republish`, poi `content:compare`.
+
+## Controllare la release pubblicata
+
+Nell'admin, **Esercizi → Controlla tutto** (autori e admin) lancia gli stessi controlli sulla release pubblicata, esami e
+test d'ingresso compresi, e mostra ogni problema per id e controllo. Su Vercel le esecuzioni vanno alla funzione Python
+del deploy (`apps/web/api/trusted_python.py`): l'app Node non ha Python. La funzione accetta solo richieste firmate con una
+chiave derivata da `CRON_SECRET`, scrive i file in una cartella temporanea ed esegue `python -I` con l'ambiente vuoto
+(niente `DATABASE_URL` né chiavi). Nessuna sandbox, nessun costo, nessuna quota di chi studia toccata. Il codice di chi
+studia va sempre nella sandbox.
 
 ## Il binario «Python per l'AI»
 
