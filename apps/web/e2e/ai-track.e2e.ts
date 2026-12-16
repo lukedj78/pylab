@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./coverage";
 import { fake } from "./curriculum.ts";
 import { asLearner, axe, sql, userIdOf } from "./exam-steps";
-import { freshEmail, type Lang, say, signUpWithInvite } from "./invitee";
+import { freshEmail, type Lang, say, signUpWithInvite, typeCode } from "./invitee";
 
 /**
  * Percorso's two-track map (#14, boards N1 and N2), on a computer and on a phone: a learner on P2 sees the Python line
@@ -182,4 +182,46 @@ test("a learner with the branch closed is sent from the opening screen to Percor
   await learnerOn(page, "ai-opening-closed", { path: "P2_P3", earned: null, overall: "P2" });
   await page.goto("/en/app/ai");
   await page.waitForURL(/\/en\/app\/path$/);
+});
+
+test("a learner past P3 does the first AI lesson and Percorso moves on to the next", async ({ page }) => {
+  test.setTimeout(180_000);
+  if (!a1) throw new Error("no AI module in the fake curriculum");
+  const [first, second] = a1.lessons;
+  if (!first || !second) throw new Error("A1 needs two lessons");
+  await learnerOn(page, "ai-lesson", { path: "P3_P4", earned: "P4", overall: "P4" });
+  await page.goto(`/en/app/lesson/${first.id}`);
+
+  // The concept: its example runs in the browser, like a Python lesson.
+  const run = page.getByRole("button", { name: new RegExp(`^${say(lang, "Lesson.run")}`) });
+  await expect(run).toBeEnabled({ timeout: 45_000 });
+  await run.click();
+  await expect(page.getByTestId("output")).toContainText(first.discover.example.stdout);
+  await page.getByTestId("next-step").click();
+  for (const id of [...first.practice, ...first.check]) {
+    const item = fake.getItem(id);
+    if (!item) throw new Error(`no item ${id}`);
+    if ("answer" in item) {
+      await page.getByRole("radio").nth(item.answer).click();
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("closed-feedback")).toBeVisible();
+    } else if ("solution" in item) {
+      await expect(page.getByTestId("check")).toBeEnabled({ timeout: 45_000 });
+      await typeCode(page, lang, item.solution);
+      await page.getByTestId("check").click();
+      await expect(page.getByTestId("next-step")).toBeVisible({ timeout: 10_000 });
+    }
+    await page.getByTestId("next-step").click();
+  }
+
+  // The end of the lesson, then Percorso: A1 in progress on its second lesson, which opens from the map.
+  await expect(page).toHaveURL(new RegExp(`/app/lesson/${first.id}/done`));
+  await expect(page.getByTestId("lesson-done-title")).toContainText(first.title.en);
+  await page.goto("/en/app/path");
+  const of = a1.plan.lessons.length + 1;
+  const current = page
+    .getByTestId("track-map-wide")
+    .getByRole("link", { name: `A1 ${a1.title.en}, in progress, lesson 2 of ${of}` });
+  await expect(current).toBeVisible();
+  await expect(current).toHaveAttribute("href", new RegExp(`/app/lesson/${second.id}$`));
 });
