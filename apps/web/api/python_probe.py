@@ -1,7 +1,8 @@
 """Probe: can this deployment run Python next to the Next.js app (issue #7)?
 
 A Vercel Function on the Python runtime. GET runs a few fixed programs in a child Python process, the way the trusted
-runner of #7 will run content checks: `python -I`, an environment holding only PATH and MALLOC_ARENA_MAX, a 128 MB
+runner of #7 will run content checks: `python -I`, an environment holding only PATH, MALLOC_ARENA_MAX (and the
+loader path LD_LIBRARY_PATH where the platform sets it), a 128 MB
 address-space cap and a 5 s timeout. The answer names checks, versions and timings only. It takes no input, so it can
 run nothing but these programs; it goes away when the trusted runner lands.
 """
@@ -15,6 +16,9 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 CHILD_ENV = {"PATH": "/usr/bin:/bin", "MALLOC_ARENA_MAX": "1"}
+# On Vercel (Lambda) the interpreter may find libpython only through LD_LIBRARY_PATH: system paths, not a secret.
+if os.environ.get("LD_LIBRARY_PATH"):
+    CHILD_ENV["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
 
 PROGRAMS = {
     "hello": "print(6 * 7)",
@@ -71,12 +75,15 @@ def run(name, source, workdir):
             timeout=5,
         )
         out = done.stdout.strip()
+        result = {"ms": round((time.monotonic() - started) * 1000), "exit": done.returncode}
         if name == "environment":
-            ok = done.returncode == 0 and set(json.loads(out)) <= ALLOWED_ENV
-        else:
-            ok = done.returncode == 0 and out == EXPECTED[name]
-        result = {"ok": ok, "ms": round((time.monotonic() - started) * 1000), "exit": done.returncode}
-        if not ok:
+            # A count, never the names: this check exists to catch a leak, and must not publish one.
+            unexpected = len(set(json.loads(out)) - ALLOWED_ENV) if done.returncode == 0 else None
+            result["ok"] = unexpected == 0
+            result["unexpected"] = unexpected
+            return result
+        result["ok"] = done.returncode == 0 and out == EXPECTED[name]
+        if not result["ok"]:
             result["stdout"] = out[-300:]
             result["stderr"] = done.stderr.strip()[-300:]
         return result
@@ -104,7 +111,8 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 - the name the Vercel Pytho
         body = json.dumps(report).encode("utf-8")
         self.send_response(200 if report["ok"] else 503)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
+        # Cached at the edge for 5 minutes: repeated hits cost no function time.
+        self.send_header("Cache-Control", "public, s-maxage=300")
         self.end_headers()
         self.wfile.write(body)
 
