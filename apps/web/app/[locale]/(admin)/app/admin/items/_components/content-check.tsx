@@ -1,18 +1,16 @@
 "use client";
 
-import { CONTENT_CHECKS, type ContentCheckName } from "@pylab/services/content-checks";
 import { useLocale, useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type CheckAllState, checkAllAction } from "../actions";
+import { ProblemsTable } from "./problems-table";
 
 const idle: CheckAllState = { status: "idle" };
 const eyebrow = "m-0 font-mono text-caption uppercase tracking-[0.18em] text-muted-foreground";
-const known = new Set<string>(CONTENT_CHECKS);
 
 /**
  * I3, "Check everything" (#7): runs the content checks on the published release (every bank, every lesson) on our own
@@ -47,28 +45,7 @@ export function ContentCheck() {
           <Alert variant="warning" appearance="soft" live data-testid="content-check-problems">
             <AlertTitle>{t("problems", { count: report.problems.length, release: report.release })}</AlertTitle>
           </Alert>
-          <div className="overflow-x-auto">
-            <Table appearance="plain">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("columns.id")}</TableHead>
-                  <TableHead>{t("columns.check")}</TableHead>
-                  <TableHead>{t("columns.detail")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {report.problems.map((problem) => (
-                  <TableRow key={`${problem.id} ${problem.check}`} data-testid="content-check-problem">
-                    <TableCell className="font-mono text-foreground">{problem.id}</TableCell>
-                    <TableCell>
-                      {known.has(problem.check) ? t(`checks.${problem.check as ContentCheckName}`) : problem.check}
-                    </TableCell>
-                    <TableCell className="font-mono text-muted-foreground">{problem.detail}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ProblemsTable problems={report.problems} />
         </>
       )}
 

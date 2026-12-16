@@ -69,6 +69,18 @@ export async function withContentAuthor<T>(database: Db, author: string, fn: (tx
   });
 }
 
+/**
+ * Publishing (#8, migration 0018): a transaction as content_publisher, which may turn drafts into a release, store a
+ * check's report on a draft and delete a draft, and nothing else. Inside a transaction already open (the import's), it
+ * switches that one.
+ */
+export async function withContentPublisher<T>(database: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return database.transaction(async (tx) => {
+    await tx.execute(sql`set local role content_publisher`);
+    return fn(tx);
+  });
+}
+
 /** A `select 1` as the application role: the health check (`/api/health`). Throws when the database does not answer. */
 export async function pingDatabase(database: Db): Promise<void> {
   await database.execute(sql`select 1`);

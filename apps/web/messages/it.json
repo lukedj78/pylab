@@ -500,7 +500,7 @@
     "title": "Esercizi",
     "titleCount": "Esercizi · {count}",
     "search": "Cerca un esercizio…",
-    "note": "Gli esercizi si scrivono nel repository, un lotto per PR. Qui si controllano soltanto.",
+    "note": "Scrivi una bozza qui o con una chiave autore, verificala nella sandbox, poi pubblicala: niente deploy. I contenuti di pratica li pubblicano gli autori, gli item d'esame e del test d'ingresso solo un admin.",
     "columns": {
       "id": "Id",
       "title": "Titolo",
@@ -542,7 +542,8 @@
         "timeout": "La soluzione ha esaurito il tempo",
         "memory": "La soluzione ha esaurito la memoria",
         "crashed": "La sandbox non ha risposto"
-      }
+      },
+      "newVersion": "Nuova versione"
     },
     "check": {
       "eyebrow": "Controllo dei contenuti",
@@ -567,8 +568,93 @@
         "lesson_example": "L'esempio stampa quel che dice la lezione",
         "linear_path": "Niente prima della lezione che lo introduce",
         "requires_teeth": "Il codice di partenza non ha già i costrutti richiesti",
-        "file_requires": "Un esercizio d'esame con i file richiede open e with"
+        "file_requires": "Un esercizio d'esame con i file richiede open e with",
+        "valid_content": "La voce rispetta il suo schema e trova ciò a cui rimanda"
       }
+    },
+    "newDraft": "Nuova bozza",
+    "drafts": {
+      "eyebrow": "Bozze · {count}",
+      "none": "Nessuna bozza aperta.",
+      "saved": "Bozza {id} salvata. Verificala qui sotto, poi pubblicala.",
+      "byKey": "{name} (chiave)",
+      "columns": {
+        "id": "Id",
+        "title": "Titolo",
+        "type": "Tipo",
+        "author": "Autore",
+        "state": "Verifica",
+        "actions": "Azioni"
+      },
+      "states": {
+        "unchecked": "da verificare",
+        "ok": "tutto verde",
+        "problems": "problemi",
+        "changed": "cambiata dopo la verifica",
+        "stale": "da rifare: è uscita una release"
+      },
+      "types": {
+        "item": "Esercizio di pratica",
+        "exam_item": "Item d'esame",
+        "placement_item": "Item del test d'ingresso",
+        "exam_form": "Versione d'esame",
+        "lesson": "Lezione",
+        "module": "Modulo",
+        "objective": "Obiettivo",
+        "mistake": "Errore tipico"
+      },
+      "check": "Verifica",
+      "checking": "Verifico…",
+      "publish": "Pubblica",
+      "publishing": "Pubblico…",
+      "delete": "Elimina",
+      "errors": {
+        "not_ready": "Prima verificala di nuovo: è cambiata, o nel frattempo è uscita una release.",
+        "not_found": "Questa bozza non c'è più.",
+        "generic": "Non ha funzionato. Riprova."
+      },
+      "problemsOf": "Problemi · {id}",
+      "you": "Tu"
+    },
+    "editor": {
+      "title": "Bozza",
+      "intro": "Una voce in due parti, in JSON: quello che lo studente può vedere e la parte segreta (soluzione, test nascosti, risposta giusta e perché). Salvando nasce la versione successiva come bozza, o si aggiorna la tua bozza aperta; non si pubblica nulla finché la verifica non è verde e qualcuno la pubblica.",
+      "open": "Apri",
+      "openPlaceholder": "Un id, es. ex-p1-07",
+      "back": "Torna agli esercizi",
+      "new": "{id} non esiste ancora: questa sarà la sua prima versione.",
+      "fromDraft": "La tua bozza aperta, versione {version}.",
+      "fields": {
+        "id": "Id",
+        "type": "Tipo",
+        "band": "Livello",
+        "position": "Posizione",
+        "public": "Parte pubblica",
+        "secret": "Parte segreta"
+      },
+      "noBand": "Nessuno",
+      "publicHelp": "Titoli, consegna, codice di partenza, test visibili, opzioni: quello che mostra la pagina.",
+      "secretHelp": "Solo per gli esercizi: non arriva mai al browser. Lasciala vuota per una lezione o un modulo.",
+      "badJson": "La {part, select, secret {parte segreta} other {parte pubblica}} non è JSON valido.",
+      "invalid": "{count, plural, one {# problema} other {# problemi}}: non è stato salvato nulla.",
+      "failed": "La bozza non è stata salvata. Riprova.",
+      "save": "Salva la bozza"
+    },
+    "keys": {
+      "eyebrow": "Chiavi autore",
+      "intro": "Una chiave permette a Claude o a uno script di scrivere bozze e farle verificare tramite l'API autore, nient'altro: niente codice, niente deploy, nessun dato degli studenti. Un esercizio di pratica scritto così esce da solo quando ogni verifica è verde; gli item d'esame e del test d'ingresso aspettano un admin. Ogni sua azione finisce nel registro admin.",
+      "name": "Nome",
+      "placeholder": "es. Claude, thread dei contenuti",
+      "create": "Crea la chiave",
+      "nameMissing": "Dai un nome alla chiave.",
+      "copy": "Copia",
+      "copied": "Copiata",
+      "once": "La chiave per {name}: copiala adesso, non verrà più mostrata.",
+      "failed": "La chiave non è stata creata. Riprova.",
+      "made": "creata il {date}",
+      "used": "usata il {date}",
+      "revoked": "Revocata",
+      "revoke": "Revoca"
     }
   },
   "AdminSpend": {

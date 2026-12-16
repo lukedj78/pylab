@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, max, or, sql } from "drizzle-orm";
-import { type Db, type Tx, withContentAuthor, withContentKeys } from "../client.ts";
+import { type Db, type Tx, withContentAuthor, withContentKeys, withContentPublisher } from "../client.ts";
 import { user } from "../schema/auth.ts";
 import { type ContentType, contentEntries, contentKeys, contentReleases } from "../schema/content.ts";
 import type { BANDS } from "../schema/enums.ts";
@@ -92,8 +92,9 @@ async function writeDraft(tx: Tx, draft: NewContentDraft): Promise<void> {
 
 /**
  * The curriculum in the database (migration 0012). Reading what is published needs the secret part too, so it runs
- * as content_reader (withContentKeys); writing drafts and publishing run on the owner connection (the author console
- * and the import script), never inside withUser, whose role may only read the public part.
+ * as content_reader (withContentKeys). Drafts are written as content_author (withContentAuthor: the author console and
+ * the author API, #8) or by the owner (the import script); publishing, a check's report and an admin's delete run as
+ * content_publisher (withContentPublisher). Never inside withUser, whose role may only read the public part.
  */
 export const contentRepository = {
   /** The newest release number, or null before the first publish: the one cheap query the loader repeats. */
@@ -226,7 +227,7 @@ export const contentRepository = {
     if (input.entries.length === 0) throw new ContentPublishError("nothing to publish");
     const ids = input.entries.map((entry) => entry.id);
     if (new Set(ids).size !== ids.length) throw new ContentPublishError("an id is named twice in one release");
-    return db.transaction(async (tx) => {
+    return withContentPublisher(db, async (tx) => {
       // One publish at a time: release numbers then commit in order, so a loader that saw release n never misses
       // n - 1 committing after it. Readers are not blocked (EXCLUSIVE allows SELECT).
       await tx.execute(sql`lock table ${contentReleases} in exclusive mode`);
@@ -340,13 +341,15 @@ export const contentRepository = {
     });
   },
 
-  /** Deletes any draft (an admin clearing someone else's), on the owner connection. */
+  /** Deletes any draft (an admin clearing someone else's), as content_publisher. */
   async deleteDraft(db: Db, id: string, version: number): Promise<boolean> {
-    const gone = await db
-      .delete(contentEntries)
-      .where(and(eq(contentEntries.id, id), eq(contentEntries.version, version), eq(contentEntries.status, "draft")))
-      .returning({ id: contentEntries.id });
-    return gone.length > 0;
+    return withContentPublisher(db, async (tx) => {
+      const gone = await tx
+        .delete(contentEntries)
+        .where(and(eq(contentEntries.id, id), eq(contentEntries.version, version), eq(contentEntries.status, "draft")))
+        .returning({ id: contentEntries.id });
+      return gone.length > 0;
+    });
   },
 
   /** The highest version of an id in any status and its type, or null for a new id: the next draft takes the one after. */
@@ -422,21 +425,23 @@ export const contentRepository = {
     );
   },
 
-  /** Stores the report of a draft's checks, on the owner connection: content_author may not write it. */
+  /** Stores the report of a draft's checks, as content_publisher: content_author may not write it. */
   async setVerification(
     db: Db,
     entry: { id: string; version: number },
     verification: Record<string, unknown>,
   ): Promise<void> {
-    await db
-      .update(contentEntries)
-      .set({ verification })
-      .where(
-        and(
-          eq(contentEntries.id, entry.id),
-          eq(contentEntries.version, entry.version),
-          eq(contentEntries.status, "draft"),
+    await withContentPublisher(db, (tx) =>
+      tx
+        .update(contentEntries)
+        .set({ verification })
+        .where(
+          and(
+            eq(contentEntries.id, entry.id),
+            eq(contentEntries.version, entry.version),
+            eq(contentEntries.status, "draft"),
+          ),
         ),
-      );
+    );
   },
 };

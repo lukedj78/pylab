@@ -6,6 +6,7 @@ import {
   type NewContentDraft,
   withContentAuthor,
   withContentKeys,
+  withContentPublisher,
 } from "../src/index.ts";
 import { testDatabase, USER_A } from "./db.ts";
 
@@ -152,6 +153,26 @@ describe("content_author (#8)", () => {
     }
     // And the release numbers it may read do not move.
     expect(await contentRepository.latestRelease(db)).toBe(1);
+  });
+
+  it("content_publisher changes only what a publish and a check write, and no other table", async () => {
+    const { db } = await published();
+    const as = (query: ReturnType<typeof sql>) => withContentPublisher(db, (tx) => tx.execute(query));
+    for (const query of [
+      sql`select * from "user"`,
+      sql`select * from author_keys`,
+      sql`insert into admin_audit (action) values ('content-publish')`,
+      sql`update content_entries set public = '{}' where id = 'ex-p1-01'`,
+      sql`update content_keys set secret = '{}'`,
+      sql`insert into content_entries (id, version, type, public, created_by) values ('x', 1, 'item', '{}', 'p')`,
+    ]) {
+      await refusedWith(as(query), /permission denied/);
+    }
+    // The triggers of 0012 hold too: a published version cannot go back to a draft.
+    await refusedWith(
+      as(sql`update content_entries set status = 'draft', release = null where id = 'ex-p1-01'`),
+      /publish a new version/,
+    );
   });
 
   it("a revoked key is found no more", async () => {

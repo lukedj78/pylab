@@ -55,6 +55,38 @@ BEGIN
   END IF;
 END $$;
 --> statement-breakpoint
+-- The role that publishes (#8): a transaction switches to it (withContentPublisher) to turn drafts into a release,
+-- store a check's report on a draft, or delete a draft. Least privilege for the one write the admin makes to the
+-- curriculum, and it works on any connection that may switch to it (the owner on Vercel; PGlite's one session in the
+-- end-to-end tests, which runs as app_rls otherwise). It changes only the columns a publish and a check write; the
+-- triggers of 0012 still refuse any change to a published or retired version. LOCK ... IN EXCLUSIVE MODE (one publish at a
+-- time) needs UPDATE on content_releases.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'content_publisher') THEN
+    CREATE ROLE content_publisher NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  END IF;
+END $$;
+--> statement-breakpoint
+GRANT USAGE ON SCHEMA public TO content_publisher;
+--> statement-breakpoint
+GRANT SELECT, DELETE, UPDATE ("status", "release", "verification", "updated_at") ON "content_entries" TO content_publisher;
+--> statement-breakpoint
+GRANT SELECT ON "content_keys" TO content_publisher;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON "content_releases" TO content_publisher;
+--> statement-breakpoint
+GRANT USAGE ON SEQUENCE "content_releases_number_seq" TO content_publisher;
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF current_setting('server_version_num')::int >= 160000 THEN
+    EXECUTE 'GRANT content_publisher TO CURRENT_USER WITH INHERIT FALSE, SET TRUE';
+  ELSIF NOT pg_has_role(current_user, 'content_publisher', 'MEMBER') THEN
+    EXECUTE 'GRANT content_publisher TO CURRENT_USER';
+  END IF;
+END $$;
+--> statement-breakpoint
 -- Row-level security on the curriculum, not forced: the owner (the import, the publish, the checks) is not bound by it.
 -- The readers that were there before keep reading everything; content_author sees and writes only what is said below.
 ALTER TABLE "content_entries" ENABLE ROW LEVEL SECURITY;
@@ -63,7 +95,9 @@ ALTER TABLE "content_keys" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY readers ON "content_entries" FOR SELECT TO app_rls, content_reader USING (true);
 --> statement-breakpoint
-CREATE POLICY readers ON "content_keys" FOR SELECT TO content_reader USING (true);
+CREATE POLICY readers ON "content_keys" FOR SELECT TO content_reader, content_publisher USING (true);
+--> statement-breakpoint
+CREATE POLICY publisher ON "content_entries" FOR ALL TO content_publisher USING (true) WITH CHECK (true);
 --> statement-breakpoint
 -- Whether content_author may see an entry: everything but the exam and placement banks, and of those only its own drafts.
 CREATE FUNCTION content_author_sees(entry_type text, entry_status text, entry_created_by text) RETURNS boolean

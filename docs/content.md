@@ -43,7 +43,43 @@ pnpm --filter @pylab/services content:compare /percorso/contenuti.json          
 - `compare` stampa i conteggi per tipo e ogni differenza; esce con 1 se il database non è identico al file.
 - Il confronto riordina i test di un esercizio (visibili prima, poi nascosti), come fa il database.
 
-## Cambiare un contenuto (finché non c'è la console degli autori)
+## Bozze dall'admin e dalla chiave autore (#8)
+
+Un contenuto nuovo o cambiato nasce come **bozza** (la versione successiva dell'id), si verifica e poi si pubblica, senza
+deploy.
+
+- **Admin → Esercizi → Nuova bozza** (ruolo `author` o `admin`): l'id, il tipo, il livello, la posizione e le due parti in
+  JSON (`public`, quello che la pagina mostra; `secret`, soluzione, test nascosti, risposta giusta). Aperto con un id
+  parte dalla propria bozza aperta o dalla versione pubblicata (item d'esame e del test d'ingresso: solo un admin la
+  legge). Il salvataggio valida la bozza con gli stessi schemi e riferimenti del caricamento, come parte della release che
+  la sua pubblicazione creerebbe; un id non cambia tipo.
+- **Verifica**: i controlli di `checkContent` (#7) sulla release che la pubblicazione creerebbe, **nella sandbox**: una
+  bozza è codice che nessuno ha ancora rivisto. Il risultato resta sulla bozza con l'impronta di ciò che è stato
+  verificato e la release di partenza: se la bozza cambia, o nel frattempo esce un'altra release, va verificata di nuovo.
+- **Pubblica**: solo con la verifica verde di quella bozza su quella release. Pratica, lezioni e moduli: `author` e
+  `admin`; item d'esame, versioni d'esame e item del test d'ingresso: solo `admin`. Una versione pubblicata non cambia mai.
+- **Chiavi autore** (solo `admin`, in fondo alla pagina): il token si vede una volta sola, nel database c'è solo il suo
+  hash; la revoca vale dalla richiesta successiva. Una chiave scrive bozze e le fa verificare, nient'altro: un esercizio
+  di pratica (`item`) con tutti i controlli verdi esce da solo, tutto il resto aspetta un clic.
+- Ogni azione (chiavi, bozze, verifiche, pubblicazioni) va nel registro admin (`admin_audit`), con la chiave che l'ha
+  fatta.
+
+Nel database (migrazione 0018) le bozze si scrivono come `content_author` (`withContentAuthor`): vede il curriculum tranne
+gli item d'esame e del test d'ingresso pubblicati, e scrive solo le **proprie** bozze, senza stato, release o esito della
+verifica. Pubblicazione, esito della verifica e cancellazione da admin passano da `content_publisher`
+(`withContentPublisher`). Nessuno dei due ruoli tocca altre tabelle (`packages/db/test/author.test.ts`).
+
+API della chiave (`Authorization: Bearer pylab_ak_…`):
+
+| Richiesta | Cosa fa |
+| --- | --- |
+| `GET /api/author/entries/:id` | La versione pubblicata (con la parte segreta, se è pratica) e la propria bozza aperta |
+| `GET /api/author/drafts` | Le proprie bozze aperte, con lo stato della verifica |
+| `POST /api/author/drafts` | `{ id, type, band, position?, public, secret? }`: salva la bozza (201 `{ id, version }`, 422 con i problemi) |
+| `POST /api/author/drafts/check` | `{ entries: [{ id, version }] }`: verifica nella sandbox; `published` è la release se è uscita |
+| `DELETE /api/author/drafts/:id/:version` | Elimina una propria bozza |
+
+## Cambiare molti contenuti insieme (dal file)
 
 1. `content:export` della produzione in un file fuori dal repository.
 2. Modifica del file (un id riscritto prende un id nuovo; una versione pubblicata non cambia mai).
