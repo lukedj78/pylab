@@ -326,7 +326,21 @@
       "metrics": "Measures"
     },
     "backToApp": "Back to the app",
-    "devTools": "Dev tools"
+    "devTools": "Dev tools",
+    "groups": {
+      "people": "People",
+      "content": "Content",
+      "costs": "Costs and measures"
+    },
+    "expiring": "{count, plural, one {# invite expires within 3 days} other {# invites expire within 3 days}}",
+    "menu": "Open the admin menu",
+    "menuTitle": "Admin",
+    "menuDescription": "The admin sections",
+    "close": "Close",
+    "collapse": "Collapse the sidebar",
+    "expand": "Expand the sidebar",
+    "breadcrumb": "You are here",
+    "root": "Admin"
   },
   "AdminUsers": {
     "title": "Users",
