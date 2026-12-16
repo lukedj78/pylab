@@ -40,6 +40,12 @@ const result = await runner.run({ code, tests: item.practiceTests });
 
 Development without Vercel credentials: `localProcessClient()` runs the harness with a local `python3`. It has no VM and no network isolation, and it throws if `NODE_ENV=production`.
 
+## Trusted runner (content checks)
+
+`createTrustedRunner({ client })` (`@pylab/sandbox/server`) runs code PyLab writes itself, never a learner's: reference solutions, starting code, buggy programs and lesson examples, when content is checked before and after it is published (#7, `checkContent` in `@pylab/services`). Same harness, same limits and same results as the server sandbox, but no microVM: the client is a plain Python process with an empty environment (`localProcessClient` in development and CI). It also scans programs for their constructs with the harness's own `ast` rules (`constructs(sources)`, `null` for a program that does not parse), without running them.
+
+Learner code always goes to the sandbox above. The trusted runner relies on the code being ours: the harness's audit hook and limits still apply, but nothing isolates the process from the machine.
+
 ## Writing tests (authors)
 
 Two kinds of tests, as in `@pylab/curriculum`.
