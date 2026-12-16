@@ -1,6 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
+  "functions": {
+    "api/*.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{.next/**,node_modules/**,public/**,app/**,components/**,lib/**,agent/**,e2e/**,test/**,evals/**,messages/**,i18n/**,scripts/**,.eve/**,.vercel/**}"
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/daily",
