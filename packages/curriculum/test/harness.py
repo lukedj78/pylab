@@ -19,7 +19,20 @@ import time
 import traceback
 
 
+def use_recordings() -> None:
+    """With PYLAB_AI_RECORDINGS (a JSON list), `pylab_ai` answers from those recordings, as in the sandbox."""
+    recordings = os.environ.get("PYLAB_AI_RECORDINGS")
+    if recordings is None:
+        return
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, "..", "..", "sandbox", "src", "harness"))
+    import pylab_ai  # noqa: PLC0415 - only for programs that talk to the simulated model
+
+    pylab_ai._use_recordings(json.loads(recordings))
+
+
 def run(source: str) -> int:
+    use_recordings()
     real_input = builtins.input
     builtins.input = lambda prompt="": real_input()
     # Programs may write files (band P2): do it in a throwaway directory, as the sandbox does.

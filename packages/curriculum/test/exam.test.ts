@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_EXAM_FORMS,
+  AI_MODULES,
   EXAM_FORMS,
   EXAM_ITEMS,
   examForm,
@@ -32,9 +34,9 @@ import { constructsOf, runPython } from "./python.ts";
  * output is the real one).
  */
 
-function failures(source: string, tests: readonly ItemTest[]): string[] {
+function failures(source: string, tests: readonly ItemTest[], ai?: readonly unknown[]): string[] {
   return tests.flatMap((test) => {
-    const result = runPython(source, test.stdin);
+    const result = runPython(source, test.stdin, ai);
     if (result.error !== null) return [`${test.name}: ${result.error}`];
     return result.stdout === test.stdout ? [] : [`${test.name}: printed ${JSON.stringify(result.stdout)}`];
   });
@@ -54,7 +56,11 @@ describe("the exam bank", () => {
       expect(itemIdSchema.safeParse(item.id).success, item.id).toBe(true);
       expect(others.has(item.id), item.id).toBe(false);
       expect(Number(item.id.split("-")[2]), item.id).toBeGreaterThanOrEqual(201);
-      expect(item.id.split("-")[1], item.id).toBe(item.band.toLowerCase());
+      // The AI exam's items (#24) carry the module of their objective (out-a2-201), the others their band.
+      const segment = item.objective.startsWith("A")
+        ? item.objective.split(".")[0]?.toLowerCase()
+        : item.band.toLowerCase();
+      expect(item.id.split("-")[1], item.id).toBe(segment);
       expect(getObjective(item.objective)?.band, item.id).toBe(item.band);
       expect(getExamItem(item.id)).toBe(item);
     }
@@ -95,7 +101,10 @@ describe("the exam bank", () => {
           }
         }
       }
-      if (REAL_CONTENT) expect(seen.size).toBe(EXAM_ITEMS.filter((item) => item.band === band).length);
+      if (REAL_CONTENT) {
+        const ofBand = EXAM_ITEMS.filter((item) => item.band === band && !item.objective.startsWith("A"));
+        expect(seen.size).toBe(ofBand.length);
+      }
     }
   });
 
@@ -165,8 +174,9 @@ describe("the exam bank", () => {
 
 describe("exam reference solutions pass every test", () => {
   for (const item of codeItems) {
+    // An item that talks to the simulated model runs with its recorded answers, as in the sandbox.
     it(item.id, () => {
-      expect(failures(item.solution, item.tests)).toEqual([]);
+      expect(failures(item.solution, item.tests, item.ai)).toEqual([]);
     });
   }
 });
@@ -174,7 +184,11 @@ describe("exam reference solutions pass every test", () => {
 describe("exam starting code fails at least one test", () => {
   for (const item of codeItems) {
     it(item.id, () => {
-      expect(failures(item.kind === "fix_bug" ? item.code : item.starter, item.tests).length).toBeGreaterThan(0);
+      const start = item.kind === "fix_bug" ? item.code : item.starter;
+      const failed = failures(start, item.tests, item.ai);
+      expect(failed.length).toBeGreaterThan(0);
+      // A program that talks to the model runs with pylab_ai and its recordings: it fails on what it does, not on an import.
+      if (item.ai?.length) expect(failed.join("\n")).not.toContain("ModuleNotFoundError");
       // The endless countdown fails by hitting the runner's 5 s limit, test by test.
     }, 30_000);
   }
@@ -297,9 +311,8 @@ describe("the stand-in P4 and P5 exams of the e2e tests (#166, #3)", () => {
   });
 });
 
-describe("the final projects of the P4–P5 exams (#2)", () => {
-  const projects = Object.values(EXAM_FORMS)
-    .flatMap((forms) => forms ?? [])
+describe("the final projects of the P4–P5 exams (#2) and of the AI exam (#24)", () => {
+  const projects = [...Object.values(EXAM_FORMS).flatMap((forms) => forms ?? []), ...AI_EXAM_FORMS]
     .flatMap((form) => (form.project ? [{ form, item: getExamItem(form.project) }] : []))
     .map(({ form, item }) => {
       if (item?.kind !== "code_exercise") throw new Error(`${form.band} v${form.version}: no project`);
@@ -364,5 +377,99 @@ describe("the final projects of the P4–P5 exams (#2)", () => {
     p4.forEach(({ item }, index) => {
       expect(areasOf(item.solution, scans[index] ?? []).length, item.id).toBeGreaterThanOrEqual(3);
     });
+  });
+});
+
+describe("the AI track's exam (#24)", () => {
+  /** The module of an AI objective (A2.LLM.3 is a2) and its area (LLM). */
+  const moduleOf = (id: string) => getExamItem(id)?.objective.split(".")[0]?.toLowerCase();
+  const areaOf = (id: string) => getExamItem(id)?.objective.split(".")[1];
+  const required = AI_MODULES.filter((module) => !module.optional);
+  const lessonItems = new Set(
+    required.flatMap((module) => module.lessons.flatMap((lesson) => [...lesson.practice, ...lesson.check])),
+  );
+
+  it("has three versions with the same shape: 6 + 6 closed items, 3 programs, 2 bugs and a final project", () => {
+    // Written once A4's lessons are out (the exam opens after A4); the fake curriculum has none.
+    const a4 = required.find((module) => module.id === "a4");
+    if (REAL_CONTENT && a4 && a4.lessons.length === a4.plan.lessons.length) expect(AI_EXAM_FORMS).toHaveLength(3);
+    if (AI_EXAM_FORMS.length === 0) return;
+    expect(AI_EXAM_FORMS.map((form) => form.version)).toEqual([1, 2, 3]);
+    for (const form of AI_EXAM_FORMS) {
+      const where = `AI v${form.version}`;
+      expect(form.band, where).toBe("P3");
+      expect(form.items.read_code, where).toHaveLength(6);
+      expect(form.items.concepts, where).toHaveLength(6);
+      expect(form.items.write_code, where).toHaveLength(3);
+      expect(form.items.debug, where).toHaveLength(2);
+      expect(form.project, where).toBeDefined();
+      for (const skill of skillSchema.options) {
+        for (const id of form.items[skill]) {
+          const item = getExamItem(id);
+          expect(item && ITEM_KIND_SKILL[item.kind], id).toBe(skill);
+          // A1–A4 only: A5 is optional and never asked.
+          expect(["a1", "a2", "a3", "a4"], id).toContain(moduleOf(id));
+        }
+      }
+    }
+  });
+
+  it("repeats no item between versions, and none from the AI lessons", () => {
+    const seen = new Set<string>();
+    for (const form of AI_EXAM_FORMS) {
+      for (const id of [...Object.values(form.items).flat(), form.project ?? ""]) {
+        expect(seen.has(id), id).toBe(false);
+        expect(lessonItems.has(id), id).toBe(false);
+        seen.add(id);
+      }
+    }
+    // Nor the same program under another id.
+    const lessonCode = new Set(
+      ITEMS.filter((item) => lessonItems.has(item.id)).flatMap((item) =>
+        "solution" in item ? [item.solution] : "code" in item && item.code ? [item.code] : [],
+      ),
+    );
+    for (const id of seen) {
+      const item = getExamItem(id);
+      const code = item && "solution" in item ? item.solution : item && "code" in item ? item.code : undefined;
+      if (code) expect(lessonCode.has(code), id).toBe(false);
+    }
+  });
+
+  it("asks the same areas in the same places in every version, and every area of A1–A4 in each", () => {
+    const [first, ...others] = AI_EXAM_FORMS;
+    if (!first) return;
+    for (const skill of skillSchema.options) {
+      const shape = first.items[skill].map(areaOf);
+      for (const form of others) expect(form.items[skill].map(areaOf), `AI v${form.version} ${skill}`).toEqual(shape);
+    }
+    const areas = new Set(required.flatMap((module) => module.objectives.map((id) => id.split(".")[1])));
+    for (const form of AI_EXAM_FORMS) {
+      expect(new Set(Object.values(form.items).flat().map(areaOf)), `AI v${form.version}`).toEqual(areas);
+    }
+  });
+
+  it("gives each version a project with 8 to 12 hidden tests that uses at least three of A1–A4", () => {
+    /**
+     * The AI modules a program draws on, from what it uses: data files (A1), a schema (A2), tools or passages (A3), a
+     * step budget together with a log of the steps (A4).
+     */
+    const modulesOf = (source: string) =>
+      [
+        /^import (csv|json)/m.test(source) && "A1",
+        /schema=/.test(source) && "A2",
+        /tools=|passages/.test(source) && "A3",
+        /MAX_(CALLS|STEPS)/.test(source) && /^\s*log(\.append\(| = )/m.test(source) && "A4",
+      ].filter(Boolean);
+    for (const form of AI_EXAM_FORMS) {
+      const project = getExamItem(form.project ?? "");
+      if (project?.kind !== "code_exercise") throw new Error(`AI v${form.version}: no project`);
+      const hidden = project.tests.filter((test) => test.hidden).length;
+      expect(hidden, project.id).toBeGreaterThanOrEqual(8);
+      expect(hidden, project.id).toBeLessThanOrEqual(12);
+      expect(modulesOf(project.solution).length, project.id).toBeGreaterThanOrEqual(3);
+      // The real model answers in the exam: the offline eval runs the project on recorded answers.
+      expect(project.ai?.length, project.id).toBeGreaterThan(0);
+    }
   });
 });

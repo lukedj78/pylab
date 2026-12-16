@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AI_EXAM_FORMS,
   CONTENT_DATA,
   EXAM_FORMS,
   EXAM_ITEMS,
@@ -115,7 +116,7 @@ describe("buildContent", () => {
     expect(content.items).toEqual(ITEMS.map(normalized));
     expect(content.examItems).toEqual(EXAM_ITEMS.map(normalized));
     expect(content.placementItems).toEqual(PLACEMENT_ITEMS.map(normalized));
-    expect(content.examForms).toEqual(Object.values(EXAM_FORMS).flat());
+    expect(content.examForms).toEqual([...Object.values(EXAM_FORMS).flat(), ...AI_EXAM_FORMS]);
     expect(content.versions.get(ITEMS[0]?.id ?? "")).toBe(1);
   });
 

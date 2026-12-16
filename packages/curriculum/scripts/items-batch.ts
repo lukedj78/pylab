@@ -5,7 +5,15 @@
 // Usage: node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/run-batch.ts
 // It runs on the fake curriculum, or on the real one with PYLAB_CONTENT_FILE=<export.json> (scripts/content-under-test.ts).
 import { fillTemplate, type Item } from "../src/index.ts";
-import { AI_MODULES, EXAM_FORMS, EXAM_ITEMS, ITEMS, MODULES, PLACEMENT_ITEMS } from "./content-under-test.ts";
+import {
+  AI_EXAM_FORMS,
+  AI_MODULES,
+  EXAM_FORMS,
+  EXAM_ITEMS,
+  ITEMS,
+  MODULES,
+  PLACEMENT_ITEMS,
+} from "./content-under-test.ts";
 
 type CodeItem = Exclude<Item, { kind: "multiple_choice" | "predict_output" }>;
 
@@ -67,6 +75,11 @@ for (const [band, forms] of Object.entries(EXAM_FORMS)) {
     // P4–P5: the final project, checked with the version it belongs to (#167).
     if (form.project) examGroup.set(form.project, `exam ${band} v${form.version}`);
   }
+}
+// The AI track's exam (#24): its items and project, with their recorded model answers.
+for (const form of AI_EXAM_FORMS) {
+  for (const id of [...Object.values(form.items).flat(), ...(form.project ? [form.project] : [])])
+    examGroup.set(id, `exam AI v${form.version}`);
 }
 const exam = EXAM_ITEMS.filter(isCodeItem).map((item) => ({
   id: item.id,

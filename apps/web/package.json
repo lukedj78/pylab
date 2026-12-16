@@ -12,6 +12,7 @@
     "eval": "node evals/run.mjs",
     "eval:tutor-live": "TUTOR_LIVE=1 vitest run test/tutor-leak.live.test.ts",
     "test:live": "RUBRIC_LIVE=1 vitest run test/assessor.live.test.ts --silent=false",
+    "test:live:ai-project": "AI_PROJECT_LIVE=1 vitest run test/ai-project.live.test.ts --silent=false",
     "e2e": "playwright test",
     "e2e:coverage": "node scripts/e2e-coverage.mjs"
   },

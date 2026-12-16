@@ -13,10 +13,14 @@ export interface RunResult {
   readonly timedOut: boolean;
 }
 
-/** Runs a program the way the sandbox does: 5 s, 1 MB of output, input() prompts not printed. */
-export function runPython(source: string, stdin = ""): RunResult {
+/**
+ * Runs a program the way the sandbox does: 5 s, 1 MB of output, input() prompts not printed. With `ai`, `pylab_ai`
+ * answers from those recorded responses (the item's), as in the sandbox.
+ */
+export function runPython(source: string, stdin = "", ai?: readonly unknown[]): RunResult {
   const result = spawnSync("python3", ["-I", HARNESS, "run", source], {
     input: stdin,
+    ...(ai?.length ? { env: { ...process.env, PYLAB_AI_RECORDINGS: JSON.stringify(ai) } } : {}),
     encoding: "utf8",
     timeout: 5000,
     maxBuffer: 1024 * 1024,
