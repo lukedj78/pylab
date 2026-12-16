@@ -2,7 +2,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Wordmark } from "@/components/pylab/wordmark";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon-names";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -106,18 +105,42 @@ function NavGroups({
   );
 }
 
-function Footer({ labels, collapsed }: { labels: ShellLabels; collapsed: boolean }) {
+function FooterLink({
+  href,
+  icon,
+  label,
+  collapsed,
+}: {
+  href: string;
+  icon: IconName;
+  label: string;
+  collapsed: boolean;
+}) {
   const cls = cn(linkClass, "text-muted-foreground hover:text-foreground", collapsed && "justify-center px-0");
+  if (!collapsed) {
+    return (
+      <Link href={href} className={cls}>
+        <Icon name={icon} />
+        {label}
+      </Link>
+    );
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Link href={href} className={cls} />}>
+        <Icon name={icon} />
+        <span className="sr-only">{label}</span>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Footer({ labels, collapsed }: { labels: ShellLabels; collapsed: boolean }) {
   return (
     <div className="mt-auto flex flex-col gap-1 border-t border-border-muted pt-3">
-      <Link href="/dev" className={cls}>
-        <Icon name="layout-dashboard" />
-        {collapsed ? <span className="sr-only">{labels.devTools}</span> : labels.devTools}
-      </Link>
-      <Link href="/app" className={cls}>
-        <Icon name="arrow-left" />
-        {collapsed ? <span className="sr-only">{labels.backToApp}</span> : labels.backToApp}
-      </Link>
+      <FooterLink href="/dev" icon="layout-dashboard" label={labels.devTools} collapsed={collapsed} />
+      <FooterLink href="/app" icon="arrow-left" label={labels.backToApp} collapsed={collapsed} />
     </div>
   );
 }
@@ -156,7 +179,7 @@ export function AdminShell({
         data-testid="admin-sidebar"
         data-collapsed={collapsed ? "true" : "false"}
         className={cn(
-          "sticky top-0 hidden h-dvh flex-none flex-col gap-4 border-e border-border-muted bg-background p-3 md:flex",
+          "sticky top-0 hidden h-dvh flex-none flex-col gap-4 overflow-y-auto border-e border-border-muted bg-background p-3 md:flex",
           collapsed ? "w-[72px]" : "w-[248px]",
         )}
       >
@@ -169,16 +192,18 @@ export function AdminShell({
               </Badge>
             </span>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={toggle}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? labels.expand : labels.collapse}
-            data-testid="admin-sidebar-toggle"
-          >
-            <Icon name="panel-left" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              variant="ghost"
+              size="icon"
+              onClick={toggle}
+              aria-label={collapsed ? labels.expand : labels.collapse}
+              data-testid="admin-sidebar-toggle"
+            >
+              <Icon name="panel-left" />
+            </TooltipTrigger>
+            <TooltipContent side="right">{collapsed ? labels.expand : labels.collapse}</TooltipContent>
+          </Tooltip>
         </div>
         <NavGroups groups={groups} collapsed={collapsed} pathname={pathname} label={labels.nav} />
         <Footer labels={labels} collapsed={collapsed} />
@@ -220,8 +245,17 @@ export function AdminShell({
               {current && (
                 <>
                   <li aria-hidden="true">/</li>
-                  <li aria-current="page" className="font-medium text-foreground">
-                    {current.label}
+                  <li
+                    className="font-medium text-foreground"
+                    aria-current={pathname === current.href ? "page" : undefined}
+                  >
+                    {pathname === current.href ? (
+                      current.label
+                    ) : (
+                      <Link href={current.href} className="text-foreground no-underline hover:underline">
+                        {current.label}
+                      </Link>
+                    )}
                   </li>
                 </>
               )}
