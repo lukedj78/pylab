@@ -438,7 +438,8 @@
       "email": "Email",
       "created": "Creato",
       "status": "Stato",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "expires": "Scade"
     },
     "status": {
       "active": "in attesa",
@@ -450,7 +451,8 @@
     "empty": {
       "title": "Nessun invito ancora",
       "body": "Inserisci l'email di un collega: gli mandiamo il link di invito. Ogni link vale per una registrazione e scade dopo 14 giorni."
-    }
+    },
+    "copyLink": "Copia link"
   },
   "AdminItems": {
     "title": "Esercizi",
