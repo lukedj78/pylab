@@ -241,7 +241,7 @@ export async function completeAiProjectCall(
   const claims = readAiProjectToken(token, now, options.env);
   if (!claims) throw new AiProjectError("unauthorized", 401, "the token is not valid");
   // The attempt must be the AI exam's, still open, at its project, and the project not handed in yet.
-  if (!(await aiProjectOpen({ userId: claims.userId }, claims.attemptId, { db }))) {
+  if (!(await aiProjectOpen({ userId: claims.userId }, claims.attemptId, { db, phase: claims.phase, now }))) {
     throw new AiProjectError("unauthorized", 401, "the attempt's project is not open");
   }
 
@@ -266,13 +266,14 @@ export async function completeAiProjectCall(
   try {
     reply = await model.call(request, claims.userId, AbortSignal.timeout(AI_PROJECT_CALL_TIMEOUT_MS));
   } catch (error) {
-    await aiProjectCallRepository.fail(db, claims.userId, hold.callId);
-    // The provider refused the request itself (a schema it cannot follow): nothing charged, and the learner is told.
-    if (APICallError.isInstance(error) && error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
-      if (error.statusCode !== 408 && error.statusCode !== 429) {
-        throw new AiProjectError("refused_by_model", 400, "the model service refused this request");
-      }
+    // The provider refused the request itself (a schema it cannot follow): the program's own mistake, so it is no
+    // outage: nothing charged, the learner's program gets the error, and the hand-in is graded as it ran.
+    const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+    if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      await aiProjectCallRepository.fail(db, claims.userId, hold.callId, "rejected");
+      throw new AiProjectError("refused_by_model", 400, "the model service refused this request");
     }
+    await aiProjectCallRepository.fail(db, claims.userId, hold.callId);
     log.error(`[ai-project] the model did not answer (${error instanceof Error ? error.name : "error"})`);
     throw new AiProjectError("unavailable", 503, "the model service did not answer");
   }

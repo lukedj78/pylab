@@ -364,6 +364,21 @@ export const aiProjectCallRepository = {
         .where(and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.attemptId, input.attemptId)));
       const spentUsd = Number(held?.usd ?? 0);
       const over = spentUsd + input.reservedUsd > input.capUsd + 1e-12;
+      // One refused row per run is enough to tell the page: a program looping past the cap writes no more.
+      if (over) {
+        const [already] = await tx
+          .select({ id: aiProjectCalls.id })
+          .from(aiProjectCalls)
+          .where(
+            and(
+              eq(aiProjectCalls.userId, userId),
+              eq(aiProjectCalls.runId, input.runId),
+              eq(aiProjectCalls.status, "refused"),
+            ),
+          )
+          .limit(1);
+        if (already) return { kind: "refused", spentUsd };
+      }
       const [row] = await tx
         .insert(aiProjectCalls)
         .values({
@@ -395,12 +410,15 @@ export const aiProjectCallRepository = {
         );
     }),
 
-  /** The provider did not answer: the hold is freed, the call costs nothing against the cap. */
-  fail: (db: Db, userId: string, callId: string) =>
+  /**
+   * The provider did not answer (`failed`), or refused the request itself (`rejected`): the hold is freed, the call
+   * costs nothing against the cap.
+   */
+  fail: (db: Db, userId: string, callId: string, status: "failed" | "rejected" = "failed") =>
     withUser(db, userId, async (tx) => {
       await tx
         .update(aiProjectCalls)
-        .set(settle("failed"))
+        .set(settle(status))
         .where(
           and(eq(aiProjectCalls.userId, userId), eq(aiProjectCalls.id, callId), eq(aiProjectCalls.status, "reserved")),
         );

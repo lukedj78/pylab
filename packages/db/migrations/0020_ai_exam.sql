@@ -10,7 +10,7 @@ CREATE TABLE "ai_project_calls" (
 	"output_tokens" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"settled_at" timestamp with time zone,
-	CONSTRAINT "ai_project_calls_status_check" CHECK ("ai_project_calls"."status" in ('reserved', 'settled', 'failed', 'refused')),
+	CONSTRAINT "ai_project_calls_status_check" CHECK ("ai_project_calls"."status" in ('reserved', 'settled', 'failed', 'refused', 'rejected')),
 	CONSTRAINT "ai_project_calls_reserved_check" CHECK ("ai_project_calls"."reserved_usd" >= 0),
 	CONSTRAINT "ai_project_calls_cost_check" CHECK ("ai_project_calls"."cost_usd" is null or "ai_project_calls"."cost_usd" >= 0)
 );

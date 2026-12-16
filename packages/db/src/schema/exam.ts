@@ -171,8 +171,11 @@ export const examRubricRuns = pgTable(
   ],
 );
 
-/** Where a call of the AI final project stands: its cost held, settled, failed at the provider, or refused at the cap. */
-export const AI_PROJECT_CALL_STATUSES = ["reserved", "settled", "failed", "refused"] as const;
+/**
+ * Where a call of the AI final project stands: its cost held, settled, failed at the provider (down: try again), refused
+ * at the cap, or rejected by the provider as a request it will not take (the program's own mistake, nothing charged).
+ */
+export const AI_PROJECT_CALL_STATUSES = ["reserved", "settled", "failed", "refused", "rejected"] as const;
 export type AiProjectCallStatus = (typeof AI_PROJECT_CALL_STATUSES)[number];
 
 /**

@@ -1068,13 +1068,20 @@ async function aiProjectEvents(
  * Whether an attempt is the AI exam's, still open and at its final project, not handed in yet: the only time its
  * program may call the real model (PyLab's endpoint asks before every call, #20).
  */
-export async function aiProjectOpen(learner: Learner, attemptId: string, options: PracticeOptions = {}) {
+export async function aiProjectOpen(
+  learner: Learner,
+  attemptId: string,
+  options: PracticeOptions & { phase?: "run" | "hand_in"; now?: Date } = {},
+) {
   const db = options.db ?? getDb();
   const attempt = await examRepository.get(db, learner.userId, attemptId);
   if (attempt?.track !== "ai" || attempt.finishedAt) return false;
   const curriculum = await loadCurriculum({ ...options, db });
   const state = stateOf(curriculum, attempt, await examRepository.responses(db, learner.userId, attempt.id));
-  return state.current?.project === true && !state.answered.has(state.form.project ?? "");
+  if (state.current?.project !== true || state.answered.has(state.form.project ?? "")) return false;
+  // Runs stop with the project's time; the hand-in (sent when time runs out too) keeps its own token until recorded.
+  if (options.phase !== "hand_in" && (options.now ?? new Date()) > state.current.endsAt) return false;
+  return true;
 }
 
 /** What a Run of the AI project shows (E2): the program's output on the example, and what its calls met. */
@@ -1106,7 +1113,7 @@ export async function runAiProject(
   if (typeof input.code !== "string" || input.code.length > 100_000) {
     throw new PracticeError("bad_request", "code too long");
   }
-  if (!(await aiProjectOpen(learner, input.attemptId, { ...options, db }))) {
+  if (!(await aiProjectOpen(learner, input.attemptId, { ...options, db, phase: "run" }))) {
     throw new PracticeError("conflict", "the project is not open");
   }
   const attempt = await examRepository.get(db, learner.userId, input.attemptId);

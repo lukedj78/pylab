@@ -23,8 +23,8 @@ export async function POST(request: Request) {
   if (length > MAX_BODY_BYTES) return refuse(400, "bad_request");
   let body: unknown;
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) return refuse(400, "bad_request");
+    const text = await readLimited(request, MAX_BODY_BYTES);
+    if (text === null) return refuse(400, "bad_request");
     body = JSON.parse(text);
   } catch {
     return refuse(400, "bad_request");
@@ -40,4 +40,23 @@ export async function POST(request: Request) {
 
 function refuse(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: { "cache-control": "no-store" } });
+}
+
+/** The body as text, read no further than `limit` bytes (a chunked body has no length to check first); null past it. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }

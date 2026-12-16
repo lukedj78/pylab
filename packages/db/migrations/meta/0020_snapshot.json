@@ -1617,7 +1617,7 @@
       "checkConstraints": {
         "ai_project_calls_status_check": {
           "name": "ai_project_calls_status_check",
-          "value": "\"ai_project_calls\".\"status\" in ('reserved', 'settled', 'failed', 'refused')"
+          "value": "\"ai_project_calls\".\"status\" in ('reserved', 'settled', 'failed', 'refused', 'rejected')"
         },
         "ai_project_calls_reserved_check": {
           "name": "ai_project_calls_reserved_check",

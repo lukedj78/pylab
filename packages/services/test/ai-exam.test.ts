@@ -15,6 +15,7 @@ import {
 import { EXAM_RULES_VERSION, RUBRIC_CRITERIA } from "@pylab/exam";
 import { aiModuleSteps } from "@pylab/paths";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
+import { APICallError } from "ai";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -83,7 +84,7 @@ async function learner(db: Db, done: readonly string[] = ["a1", "a2", "a3", "a4"
 
 const REF = { provider: "anthropic" as const, modelId: "claude-haiku-4-5" };
 const MAX_OUTPUT = 2000;
-type Provider = { calls: AiProjectRequest[]; down: boolean; costUsd: number; delayMs: number };
+type Provider = { calls: AiProjectRequest[]; down: boolean; reject: boolean; costUsd: number; delayMs: number };
 let provider: Provider;
 const model: AiProjectModel = {
   ref: REF,
@@ -92,6 +93,14 @@ const model: AiProjectModel = {
     provider.calls.push(request);
     if (provider.delayMs) await new Promise((resolve) => setTimeout(resolve, provider.delayMs));
     if (provider.down) throw new Error("provider down");
+    if (provider.reject) {
+      throw new APICallError({
+        message: "bad schema",
+        url: "https://provider.test",
+        requestBodyValues: {},
+        statusCode: 400,
+      });
+    }
     const reply: AiProjectModelReply = {
       model: REF.modelId,
       text: "A short answer.",
@@ -145,7 +154,7 @@ const runner = createServerRunner({ client: localProcessClient() });
 let analytics: ReturnType<typeof memoryAnalytics>;
 
 beforeEach(async () => {
-  provider = { calls: [], down: false, costUsd: 0.002, delayMs: 0 };
+  provider = { calls: [], down: false, reject: false, costUsd: 0.002, delayMs: 0 };
   analytics = memoryAnalytics();
   setAnalyticsAdapter(analytics);
   db = await database();
@@ -315,6 +324,44 @@ describe("the final project calls the real model through PyLab (#20)", () => {
       done: true,
     });
   }, 120_000);
+
+  it("grades a hand-in whose request the provider rejects: the program's mistake, not an outage", async () => {
+    await learner(db);
+    const attemptId = await toProject();
+    provider.reject = true;
+    const run = await runAiProject(anna, { attemptId, code: PROJECT.solution }, { db, runner });
+    expect(run).toMatchObject({ unavailable: false, capReached: false, spentEur: 0 });
+    const handIn = await answerExam(anna, answerTo(attemptId, PROJECT.id), { db, runner, log: quiet, ...ai });
+    expect(handIn).toMatchObject({ done: true });
+    const statuses = (await aiProjectCallRepository.ofAttempt(db, anna.userId, attemptId)).map((call) => call.status);
+    expect(statuses.every((status) => status === "rejected")).toBe(true);
+  }, 120_000);
+
+  it("stops the Runs when the project's time is over, and keeps one refused row per run past the cap", async () => {
+    await learner(db);
+    const attemptId = await toProject();
+    const request = { messages: [{ role: "user" as const, content: "hi" }] };
+    const late = new Date(Date.now() + 3 * 60 * 60_000);
+    const run = newAiProjectRun({ attemptId, userId: anna.userId, phase: "run" }, late);
+    await expect(completeAiProjectCall(run.token, request, { db, model, log: quiet, now: late })).rejects.toMatchObject(
+      { status: 401 },
+    );
+    // The hand-in, sent when time runs out, still calls the model until it is recorded.
+    const handIn = newAiProjectRun({ attemptId, userId: anna.userId, phase: "hand_in" }, late);
+    await expect(
+      completeAiProjectCall(handIn.token, request, { db, model, log: quiet, now: late }),
+    ).resolves.toBeTruthy();
+
+    await setAiProjectCap(ADMIN, "0.10", db);
+    provider.costUsd = 1;
+    const { token } = newAiProjectRun({ attemptId, userId: anna.userId, phase: "run" });
+    for (let i = 0; i < 5; i++)
+      await completeAiProjectCall(token, request, { db, model, log: quiet }).catch(() => null);
+    const refused = (await aiProjectCallRepository.ofAttempt(db, anna.userId, attemptId)).filter(
+      (call) => call.status === "refused",
+    );
+    expect(refused).toHaveLength(1);
+  }, 60_000);
 
   it("takes only its own attempt's token, while it is fresh", async () => {
     await learner(db);
