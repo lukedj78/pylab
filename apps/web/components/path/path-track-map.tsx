@@ -1,8 +1,9 @@
 import { type Band, bandSchema, type LearningPath, pathBands } from "@pylab/contracts";
 import { aiModuleSteps, pathMap as buildPathMap, isProject, type PathMap, pathForBand } from "@pylab/paths";
 import type { AiTrackOverview, loadCurriculum } from "@pylab/services";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { type ExamCardOpen, examSummary } from "./exam-card";
 import { type TrackBand, type TrackBandModule, TrackMap, type TrackModule } from "./track-map";
 
 const rank = (band: Band | null | undefined) => (band ? bandSchema.options.indexOf(band) : -1);
@@ -19,6 +20,7 @@ export async function PathTrackMap({
   curriculum,
   ai,
   completed,
+  examCard,
 }: {
   lang: "en" | "it";
   path: LearningPath;
@@ -27,7 +29,9 @@ export async function PathTrackMap({
   curriculum: Awaited<ReturnType<typeof loadCurriculum>>;
   ai: AiTrackOverview;
   completed: ReadonlySet<string>;
+  examCard: ExamCardOpen | null;
 }) {
+  const format = await getFormatter();
   const t = await getTranslations("Path.track");
   const tPath = await getTranslations("Path");
   const tBands = await getTranslations("PlacementResult.bands");
@@ -69,6 +73,18 @@ export async function PathTrackMap({
     });
   };
 
+  const bandExam = (): TrackBand["exam"] => {
+    if (!examCard) return undefined;
+    const { detail } = examSummary(examCard, tPath, format);
+    const open = examCard.kind === "ready" || examCard.kind === "in_progress";
+    return {
+      title: tPath("exam", { band: examCard.band }),
+      detail,
+      state: examCard.kind === "passed" ? "passed" : open ? "open" : "locked",
+      href: open ? "/app/exam" : null,
+    };
+  };
+
   const bands: TrackBand[] = bandSchema.options.map((band) => {
     const name = tBands(band);
     if (rank(band) < earned)
@@ -92,6 +108,7 @@ export async function PathTrackMap({
           : t("bandExam", { band }),
         tag: t("bandCurrent"),
         modules: modulesOf(band, "current"),
+        exam: bandExam(),
       };
     }
     // The band earned by exam, when the path has not moved up to it yet (its lessons may not be out): the level now.

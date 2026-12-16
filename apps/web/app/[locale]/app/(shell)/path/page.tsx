@@ -104,6 +104,7 @@ export default async function PathPage({ params }: Props) {
           curriculum={curriculum}
           ai={ai}
           completed={new Set(overview.completed)}
+          examCard={exam.kind === "none" ? null : exam}
         />
       ) : null}
       <section className="mt-6 flex w-full max-w-[752px] flex-col gap-4">
