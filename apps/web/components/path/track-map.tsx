@@ -28,6 +28,14 @@ export type TrackBandModule = {
   readonly steps: readonly TrackStep[];
 };
 
+/** The level's exam as a row of its card: a link once it is open or under way. */
+export type TrackBandExam = {
+  readonly title: string;
+  readonly detail: string;
+  readonly state: "locked" | "open" | "passed";
+  readonly href: string | null;
+};
+
 /** A band of the Python line as Percorso draws it: done (exam passed or placed above it), the one in progress, or ahead. */
 export type TrackBand = {
   readonly band: Band;
@@ -41,6 +49,8 @@ export type TrackBand = {
   readonly spoken?: string;
   /** The band's modules, listed inside its card; empty when its lessons are not written yet. */
   readonly modules: readonly TrackBandModule[];
+  /** The band's exam, the last stop of its card (only the band in progress has one). */
+  readonly exam?: TrackBandExam;
 };
 
 /** A module of the AI branch (A1–A5) as Percorso draws it. */
@@ -213,6 +223,37 @@ function ModuleRow({ module, today }: { module: TrackBandModule; today: string }
   );
 }
 
+function ExamRow({ exam }: { exam: TrackBandExam }) {
+  const body = (
+    <>
+      <StatusRing
+        status={exam.state === "passed" ? "done" : exam.state === "open" ? "current" : "upcoming"}
+        square={exam.state !== "passed"}
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn("font-heading text-base", exam.state === "locked" && "text-muted-foreground")}>
+          {exam.title}
+        </span>
+        <span className="text-sm text-muted-foreground">{exam.detail}</span>
+      </span>
+    </>
+  );
+  return (
+    <li data-testid="track-band-exam" data-state={exam.state}>
+      {exam.href ? (
+        <Link
+          href={exam.href}
+          className="flex items-center gap-3 py-1 text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className="flex items-center gap-3 py-1">{body}</div>
+      )}
+    </li>
+  );
+}
+
 function BandCard({ band, forkTag, labels }: { band: TrackBand; forkTag: string; labels: TrackMapLabels }) {
   const fork = band.band === FORK;
   const expandable = band.modules.length > 0;
@@ -281,6 +322,7 @@ function BandCard({ band, forkTag, labels }: { band: TrackBand; forkTag: string;
         {band.modules.map((module) => (
           <ModuleRow key={module.id} module={module} today={labels.todayTag} />
         ))}
+        {band.exam ? <ExamRow exam={band.exam} /> : null}
       </ol>
     </details>
   );

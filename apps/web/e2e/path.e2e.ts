@@ -104,6 +104,11 @@ test("the Path page shows the level, and changing path asks first and keeps the 
     .locator("[data-testid=path-step][aria-current=step]");
   await expect(current).toContainText(say(lang, "Path.todayTag"));
   await expect(page.getByTestId("path-exam")).toHaveAttribute("data-state", "locked");
+  // The exam is the last stop of the level's card, locked until the modules are done.
+  await expect(page.getByTestId("track-map-wide").getByTestId("track-band-exam")).toHaveAttribute(
+    "data-state",
+    "locked",
+  );
   await expect(page.getByTestId("path-exam-detail")).toHaveText(
     `Opens when you have finished the ${p1.length} modules`,
   );

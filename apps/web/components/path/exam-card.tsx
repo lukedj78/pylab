@@ -6,14 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 
-/**
- * The exam at the end of the path (board D1, US-13): locked or open with how ready the learner is (the objectives
- * backed by server-verified results, PRD Decisions 6), open once every module is finished, under way, or the date a new
- * attempt opens after a miss. The rule is @pylab/progress-policy's `examReadiness`; the retry date is @pylab/exam's.
- */
-export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "none" }> }) {
-  const t = await getTranslations("Path");
-  const format = await getFormatter();
+type Translate = Awaited<ReturnType<typeof getTranslations<"Path">>>;
+type Format = Awaited<ReturnType<typeof getFormatter>>;
+export type ExamCardOpen = Exclude<ExamCard, { kind: "none" }>;
+
+/** The exam card's ring and its line in words, shared by the card under the map and the exam row inside the level's card. */
+export function examSummary(card: ExamCardOpen, t: Translate, format: Format) {
   const objectives =
     card.kind === "locked" ? card.readiness.objectives : card.kind === "ready" ? card.objectives : null;
   const ring =
@@ -33,6 +31,18 @@ export async function PathExamCard({ card }: { card: Exclude<ExamCard, { kind: "
             : card.kind === "passed"
               ? t(card.completed ? "examCompleted" : "examPassed", { band: card.earned })
               : t("examSoon", { band: card.band });
+  return { objectives, ring, detail } as const;
+}
+
+/**
+ * The exam at the end of the path (board D1, US-13): locked or open with how ready the learner is (the objectives
+ * backed by server-verified results, PRD Decisions 6), open once every module is finished, under way, or the date a new
+ * attempt opens after a miss. The rule is @pylab/progress-policy's `examReadiness`; the retry date is @pylab/exam's.
+ */
+export async function PathExamCard({ card }: { card: ExamCardOpen }) {
+  const t = await getTranslations("Path");
+  const format = await getFormatter();
+  const { objectives, ring, detail } = examSummary(card, t, format);
   return (
     <Card size="sm" data-testid="path-exam" data-state={card.kind}>
       <div className="flex flex-wrap items-center gap-4">
