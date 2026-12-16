@@ -438,7 +438,8 @@
       "email": "Email",
       "created": "Created",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "expires": "Expires"
     },
     "status": {
       "active": "pending",
@@ -450,7 +451,8 @@
     "empty": {
       "title": "No invites yet",
       "body": "Enter a colleague's email: we send them the invite link. Each link works for one sign-up and expires after 14 days."
-    }
+    },
+    "copyLink": "Copy link"
   },
   "AdminItems": {
     "title": "Exercises",

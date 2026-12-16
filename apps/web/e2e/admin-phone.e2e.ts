@@ -29,3 +29,18 @@ test("the AI spend page lists the functions as cards on a phone", async ({ page 
     await expect(card).toContainText(/(Haiku|Sonnet|Opus|Fable)/);
   }
 });
+
+test("the invites list is cards with Copy link and Revoke on a phone", async ({ page }) => {
+  await signInWithCode(page, ADMIN_EMAIL);
+  await page.goto("/en/app/admin/invites");
+  await expect(page.getByTestId("invites")).toBeHidden();
+  await page.getByLabel("Email").fill(`phone-${Date.now()}@e2e.test`);
+  await page.getByRole("button", { name: "Create invite" }).click();
+  await expect(page.getByTestId("invite-link")).toBeVisible();
+  await page.reload();
+  const card = page.getByTestId("invite-card").first();
+  await expect(card).toContainText("pending");
+  await expect(card.getByTestId("invite-copy")).toBeVisible();
+  await card.getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByTestId("invite-card").first()).toContainText("revoked");
+});

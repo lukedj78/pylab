@@ -65,8 +65,14 @@ test.describe
       await page.reload();
       const row = page.getByTestId("invite-row").filter({ hasText: invited });
       await expect(row).toContainText("pending");
+      // Copy link on a pending invite hands the admin the same link the invitee gets.
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await row.getByTestId("invite-copy").click();
+      await expect(row.getByTestId("invite-copy")).toHaveText("Copied");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/en\/invite\/[A-Za-z0-9-]+$/);
       await row.getByRole("button", { name: "Revoke" }).click();
       await expect(row).toContainText("revoked");
+      await expect(row.getByTestId("invite-copy")).toHaveCount(0);
     });
   });
 
