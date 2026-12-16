@@ -1,4 +1,4 @@
-import type { ProductEventName, ProductEvents } from "@pylab/contracts";
+import { aiTrackEventSchemas, type ProductEventName, type ProductEvents } from "@pylab/contracts";
 
 /**
  * Product analytics behind one port. Services fire events with `trackProductEvent`; where they go is the
@@ -74,6 +74,14 @@ export function setAnalyticsAdapter(adapter: AnalyticsAdapter | undefined): Anal
  */
 export const trackProductEvent: TrackProductEvent = async (event, userId, properties) => {
   const adapter = analyticsAdapter();
+  // The AI track's events have strict contracts (#21): a property nobody planned is dropped with the event, by name.
+  const schema = (
+    aiTrackEventSchemas as Partial<Record<ProductEventName, { safeParse(value: unknown): { success: boolean } }>>
+  )[event];
+  if (schema && !schema.safeParse(properties).success) {
+    console.warn(`[analytics] ${event} has properties outside its contract: not recorded`);
+    return;
+  }
   try {
     await adapter.capture({ event, distinctId: userId, properties: { ...properties }, at: new Date() });
   } catch (error) {
