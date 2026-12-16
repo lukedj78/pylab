@@ -21,6 +21,8 @@ export interface PythonFunctionOptions {
   secret: string;
   /** The deployment the function belongs to (VERCEL_DEPLOYMENT_ID): another deployment's function refuses the call. */
   deployment: string;
+  /** Vercel's "Protection Bypass for Automation" secret, for a preview calling its own protected URL. */
+  protectionBypass?: string;
   /** For tests. */
   fetch?: typeof fetch;
   /** For tests: the clock the signature is stamped with, in seconds. */
@@ -81,6 +83,7 @@ export function pythonFunctionClient(options: PythonFunctionOptions): SandboxCli
             headers: {
               "Content-Type": "application/json",
               "X-PyLab-Signature": signPythonFunctionRequest(options.secret, options.deployment, body, now()),
+              ...(options.protectionBypass ? { "x-vercel-protection-bypass": options.protectionBypass } : {}),
             },
             body,
             signal,

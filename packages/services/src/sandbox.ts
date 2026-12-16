@@ -52,7 +52,12 @@ export function trustedRunner(): TrustedRunner {
     const url = trustedPythonUrl(env);
     const client =
       url && env.BETTER_AUTH_SECRET && env.VERCEL_DEPLOYMENT_ID
-        ? pythonFunctionClient({ url, secret: env.BETTER_AUTH_SECRET, deployment: env.VERCEL_DEPLOYMENT_ID })
+        ? pythonFunctionClient({
+            url,
+            secret: env.BETTER_AUTH_SECRET,
+            deployment: env.VERCEL_DEPLOYMENT_ID,
+            protectionBypass: env.VERCEL_AUTOMATION_BYPASS_SECRET,
+          })
         : // Trusted code only: running python3 on the machine is fine under a production build (self-hosting, e2e).
           localProcessClient({ allowInProduction: true });
     g.__pylabTrustedRunner = createTrustedRunner({ client });

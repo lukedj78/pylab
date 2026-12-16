@@ -155,7 +155,14 @@ def run(files, args, env, timeout_ms):
             code = child.returncode
         except subprocess.TimeoutExpired:
             os.killpg(child.pid, signal.SIGKILL)
-            out, err = child.communicate()
+            try:
+                out, err = child.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                # Something left the group and still holds the pipes: stop waiting for it.
+                child.stdout.close()
+                child.stderr.close()
+                child.wait()
+                out, err = b"", b""
             code = 137
         # A negative code is a signal: report it as the shell would (SIGXCPU 152, SIGKILL 137), as the local client does.
         if code < 0:
@@ -183,7 +190,9 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 - the name the Vercel Pytho
                 return self._answer(413, {"error": "body size"})
             body = self.rfile.read(length)
             secret = os.environ.get("BETTER_AUTH_SECRET")
-            deployment = os.environ.get("VERCEL_DEPLOYMENT_ID", "local")
+            deployment = os.environ.get("VERCEL_DEPLOYMENT_ID") or ("" if os.environ.get("VERCEL") == "1" else "local")
+            if not deployment:
+                return self._answer(401, {"error": "unauthorized"})
             if not _verify(self.headers.get("X-PyLab-Signature"), body, secret, deployment, time.time()):
                 return self._answer(401, {"error": "unauthorized"})
             try:

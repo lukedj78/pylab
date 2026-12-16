@@ -222,10 +222,15 @@ export const trustedPythonEnvSchema = envSchema
     BETTER_AUTH_SECRET: z.string().optional(),
     /** Set by Vercel at runtime: the function of another deployment (a preview, an older one) refuses the call. */
     VERCEL_DEPLOYMENT_ID: z.string().optional(),
-    /** The app's public URL: the function is called on the production domain, which Deployment Protection leaves open. */
+    /** The app's public URL: production calls the function on its own domain, which Deployment Protection leaves open. */
     BETTER_AUTH_URL: z.url().optional(),
     /** Set by Vercel: the project's production domain, used when BETTER_AUTH_URL is not set. */
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
+    VERCEL_ENV: z.string().optional(),
+    /** Set by Vercel: this deployment's own URL, which a preview calls its function on. */
+    VERCEL_URL: z.string().optional(),
+    /** Set by Vercel when "Protection Bypass for Automation" is on: lets a preview reach its own protected URL. */
+    VERCEL_AUTOMATION_BYPASS_SECRET: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.VERCEL !== "1") return;
@@ -243,9 +248,16 @@ export function readTrustedPythonEnv(source: Record<string, string | undefined> 
   return trustedPythonEnvSchema.parse(source);
 }
 
-/** The URL of the deployment's trusted Python function, or null off Vercel (python3 on the machine). */
+/**
+ * The URL of this deployment's trusted Python function, or null off Vercel (python3 on the machine). Production calls
+ * it on its domain; a preview on its own deployment URL (behind Deployment Protection: it needs the automation bypass),
+ * never on production's, whose function would refuse a preview's signature anyway.
+ */
 export function trustedPythonUrl(env: TrustedPythonEnv): string | null {
   if (env.VERCEL !== "1") return null;
-  const origin = env.BETTER_AUTH_URL ?? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  const origin =
+    env.VERCEL_ENV !== "production" && env.VERCEL_URL
+      ? `https://${env.VERCEL_URL}`
+      : (env.BETTER_AUTH_URL ?? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`);
   return new URL("/api/trusted_python", origin).toString();
 }

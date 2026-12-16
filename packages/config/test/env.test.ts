@@ -9,6 +9,8 @@ import {
   readPaymentsProvider,
   readSandboxEnv,
   readServerEnv,
+  readTrustedPythonEnv,
+  trustedPythonUrl,
 } from "../src/index.ts";
 
 const secret = "x".repeat(32);
@@ -108,5 +110,34 @@ describe("examFixturesOn", () => {
     expect(examFixturesOn({ EXAM_FIXTURES_E2E: "0" })).toBe(false);
     expect(examFixturesOn({ EXAM_FIXTURES_E2E: "1" })).toBe(true);
     expect(examFixturesOn({ EXAM_FIXTURES_E2E: "1", VERCEL: "1" })).toBe(false);
+  });
+});
+
+describe("the trusted Python function (#7)", () => {
+  const vercel = { VERCEL: "1", BETTER_AUTH_SECRET: "s".repeat(32), VERCEL_DEPLOYMENT_ID: "dpl_1" };
+
+  it("is python3 on the machine off Vercel", () => {
+    expect(trustedPythonUrl(readTrustedPythonEnv({}))).toBeNull();
+  });
+
+  it("is called on the production domain in production, and on its own URL in a preview", () => {
+    const production = { ...vercel, VERCEL_ENV: "production", VERCEL_URL: "pylab-abc.vercel.app" };
+    expect(trustedPythonUrl(readTrustedPythonEnv({ ...production, BETTER_AUTH_URL: "https://pylab.example" }))).toBe(
+      "https://pylab.example/api/trusted_python",
+    );
+    expect(
+      trustedPythonUrl(readTrustedPythonEnv({ ...production, VERCEL_PROJECT_PRODUCTION_URL: "pylab.example" })),
+    ).toBe("https://pylab.example/api/trusted_python");
+    const preview = {
+      ...vercel,
+      VERCEL_ENV: "preview",
+      VERCEL_URL: "pylab-git-x.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "pylab.example",
+    };
+    expect(trustedPythonUrl(readTrustedPythonEnv(preview))).toBe("https://pylab-git-x.vercel.app/api/trusted_python");
+  });
+
+  it("needs the signing secret and the deployment id on Vercel", () => {
+    expect(() => readTrustedPythonEnv({ VERCEL: "1", VERCEL_URL: "x.vercel.app" })).toThrow();
   });
 });

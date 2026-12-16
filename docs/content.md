@@ -61,7 +61,9 @@ del deploy (`apps/web/api/trusted_python.py`): l'app Node non ha Python. La funz
 server dello stesso deploy (chiave derivata da `BETTER_AUTH_SECRET`, che non esce mai dal server, e legata a
 `VERCEL_DEPLOYMENT_ID`: una preview o un deploy vecchio non possono firmare). Esegue soltanto gli script del runner
 fidato (`harness.py`, `scan.py`, `example.py`) in una cartella temporanea, con l'ambiente svuotato e l'audit hook
-dell'harness. Senza microVM a proteggere il deploy è la firma, non la cartella: per questo ci passa solo codice scritto
+dell'harness. Una preview chiama la funzione sul proprio URL (serve il «Protection Bypass for Automation» di Vercel, se
+la Deployment Protection è attiva); durante il passaggio a un deploy nuovo un controllo lungo può fallire: si rilancia.
+Senza microVM a proteggere il deploy è la firma, non la cartella: per questo ci passa solo codice scritto
 da noi. Nessuna sandbox, nessun costo, nessuna quota di chi studia toccata. Il codice di chi studia va sempre nella
 sandbox.
 
