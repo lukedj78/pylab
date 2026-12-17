@@ -7,13 +7,6 @@
     "back": "Torna alla home"
   },
   "Dev": {
-    "title": "Design system",
-    "intro": "Tutte le primitive che PyLab usa, in tutti gli stati, con il tema di PyLab. Solo in sviluppo.",
-    "colors": "Colori",
-    "colorsHint": "Una sola azione piena per schermata. Verde e rosso solo per gli esiti dei test.",
-    "type": "Tipografia",
-    "typeSample": "Impara Python un passo alla volta",
-    "codeSample": "for n in numeri: if n % 2 == 0:",
     "buttons": "Pulsanti",
     "run": "Esegui",
     "check": "Controlla",
@@ -330,67 +323,123 @@
       "invites": "Inviti",
       "spend": "Spesa AI",
       "items": "Esercizi",
-      "metrics": "Misure"
+      "metrics": "Misure",
+      "overview": "Panoramica"
     },
-    "backToApp": "Torna all'app"
+    "backToApp": "Torna all'app",
+    "devTools": "Strumenti dev",
+    "groups": {
+      "people": "Persone",
+      "content": "Contenuti",
+      "costs": "Costi e misure"
+    },
+    "expiring": "{count, plural, one {# invito scade entro 3 giorni} other {# inviti scadono entro 3 giorni}}",
+    "menu": "Apri il menu admin",
+    "menuTitle": "Admin",
+    "menuDescription": "Le sezioni dell'admin",
+    "close": "Chiudi",
+    "collapse": "Comprimi la barra laterale",
+    "expand": "Espandi la barra laterale",
+    "breadcrumb": "Sei qui",
+    "root": "Admin"
   },
   "AdminUsers": {
     "title": "Utenti",
     "titleCount": "Utenti · {count}",
-    "search": "Cerca per email…",
+    "search": "Cerca per nome o email…",
+    "invite": "Invita un utente",
     "never": "mai",
+    "filters": {
+      "label": "Mostra",
+      "all": "Tutti",
+      "admin": "Admin",
+      "author": "Autori",
+      "suspended": "Sospesi"
+    },
     "columns": {
-      "email": "Email",
+      "user": "Utente",
       "role": "Ruolo",
       "where": "Dove è",
       "lastSeen": "Ultimo accesso",
       "status": "Stato",
-      "actions": "Azioni"
+      "open": "Apri"
     },
     "status": {
       "active": "attivo",
       "suspended": "sospeso"
     },
+    "open": "Apri la scheda di {name}",
+    "rowHint": "Tocca una riga per aprire la scheda dell'utente.",
+    "place": {
+      "lesson": "{band} · {module}",
+      "exam": "{path} · esame",
+      "none": "—"
+    },
     "empty": {
       "title": "Ancora nessuno",
       "body": "Le persone compaiono qui quando entrano con un invito.",
       "searchTitle": "Nessun risultato",
-      "searchBody": "Nessuna email o nome contiene “{query}”."
+      "searchBody": "Nessuna email o nome contiene “{query}”.",
+      "filterTitle": "Nessuno in questo elenco",
+      "filterBody": "Per ora nessuno corrisponde a questo filtro."
+    },
+    "detail": {
+      "back": "Tutti gli utenti",
+      "profile": "Profilo e accesso",
+      "joined": "Iscrizione",
+      "lastSeen": "Ultimo accesso",
+      "passkeys": "Passkey",
+      "passkeysNone": "nessuna",
+      "sessions": "Sessioni aperte",
+      "endAll": "Termina tutte",
+      "path": "Percorso",
+      "level": "Livello (stima)",
+      "levelNone": "non ancora",
+      "where": "Dove è",
+      "lessonOf": "{module} · lezione {position} di {of}",
+      "projectOf": "{module} · progetto",
+      "examReady": "{path} · pronto per l'esame",
+      "solved": "Esercizi risolti",
+      "lastPractice": "Ultima sessione",
+      "roleAndStatus": "Ruolo e stato",
+      "roleLabel": "Ruolo",
+      "active": "Account attivo",
+      "activeBody": "Se sospeso non può più accedere; i suoi dati restano.",
+      "cancel": "Annulla",
+      "save": "Salva modifiche",
+      "saved": "Modifiche salvate.",
+      "self": "È il tuo account: il ruolo o la sospensione li cambia un altro admin.",
+      "rootAdmin": "Questo admin è in ADMIN_EMAILS: il ruolo si cambia lì.",
+      "staffNote": "Un admin o un editor si sospende solo dopo avergli cambiato il ruolo.",
+      "exam": "Esame",
+      "examBody": "Se la revisione del suo progetto finale è bloccata, chiedila di nuovo."
     },
     "roles": {
-      "user": "user: studia",
-      "editor": "editor: legge la banca esercizi",
-      "author": "author: scrive e prova gli esercizi",
-      "admin": "admin: tutto"
+      "user": {
+        "title": "Utente",
+        "body": "Impara: lezioni, esami, ripasso."
+      },
+      "author": {
+        "title": "Autore",
+        "body": "Può scrivere e provare esercizi."
+      },
+      "editor": {
+        "title": "Editor",
+        "body": "Legge la banca esercizi."
+      },
+      "admin": {
+        "title": "Admin",
+        "body": "Vede e gestisce tutta l'area admin."
+      }
     },
     "actions": {
-      "menu": "Azioni per {email}",
-      "role": "Cambia ruolo",
-      "revoke": "Esci da tutti i dispositivi",
-      "ban": "Sospendi",
-      "unban": "Riattiva",
       "reassess": "Riprendi la valutazione dell'esame"
     },
     "dialogs": {
-      "role": {
-        "title": "Cambia il ruolo di {email}",
-        "body": "Il nuovo ruolo vale dalla prossima pagina che apre.",
-        "confirm": "Cambia ruolo"
-      },
       "revoke": {
         "title": "Far uscire {email} da tutti i dispositivi?",
         "body": "Tutte le sessioni aperte si chiudono. Può rientrare con un codice o una passkey.",
-        "confirm": "Fai uscire"
-      },
-      "ban": {
-        "title": "Sospendere {email}?",
-        "body": "Esce subito e non può rientrare finché non lo riattivi. I suoi dati restano.",
-        "confirm": "Sospendi"
-      },
-      "unban": {
-        "title": "Riattivare {email}?",
-        "body": "Potrà entrare di nuovo.",
-        "confirm": "Riattiva"
+        "confirm": "Termina tutte"
       },
       "reassess": {
         "title": "Riprendere la valutazione dell'esame di {email}?",
@@ -400,9 +449,11 @@
     },
     "errors": {
       "CANNOT_CHANGE_OWN_ROLE": "Non puoi cambiare il tuo ruolo: chiedi a un altro admin.",
+      "CANNOT_BAN_YOURSELF": "Non puoi sospendere te stesso: chiedi a un altro admin.",
       "ROOT_ADMIN": "Questo admin è in ADMIN_EMAILS: si cambia lì.",
       "CANNOT_BAN_STAFF": "Un admin o un editor non si può sospendere: cambia prima il ruolo.",
-      "generic": "Non ha funzionato. Riprova."
+      "generic": "Non ha funzionato. Riprova.",
+      "SUSPENDED_STAFF": "Un account sospeso non può diventare admin o editor: riattivalo prima."
     },
     "cancel": "Annulla",
     "reassess": {
@@ -430,7 +481,8 @@
       "email": "Email",
       "created": "Creato",
       "status": "Stato",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "expires": "Scade"
     },
     "status": {
       "active": "in attesa",
@@ -442,13 +494,14 @@
     "empty": {
       "title": "Nessun invito ancora",
       "body": "Inserisci l'email di un collega: gli mandiamo il link di invito. Ogni link vale per una registrazione e scade dopo 14 giorni."
-    }
+    },
+    "copyLink": "Copia link"
   },
   "AdminItems": {
     "title": "Esercizi",
     "titleCount": "Esercizi · {count}",
     "search": "Cerca un esercizio…",
-    "note": "Gli esercizi si scrivono nel repository, un lotto per PR. Qui si controllano soltanto.",
+    "note": "Scrivi una bozza qui o con una chiave autore, verificala nella sandbox, poi pubblicala: niente deploy. I contenuti di pratica li pubblicano gli autori, gli item d'esame e del test d'ingresso solo un admin.",
     "columns": {
       "id": "Id",
       "title": "Titolo",
@@ -468,11 +521,13 @@
     "pick": "Scegli un esercizio dal suo id per eseguire la soluzione di riferimento contro i test.",
     "empty": {
       "title": "Nessun esercizio trovato",
-      "body": "Nessun esercizio ha “{query}” nell'id o nel titolo."
+      "body": "Nessun esercizio ha “{query}” nell'id o nel titolo.",
+      "noCheck": "«Test falliti» viene da «Controlla tutto», che non è ancora stato eseguito.",
+      "filtered": "Nessun esercizio corrisponde ai filtri."
     },
     "console": {
       "eyebrow": "Console dei test · {id}",
-      "intro": "La soluzione di riferimento viene eseguita contro tutti i test, anche quelli nascosti, nella sandbox.",
+      "intro": "La soluzione di riferimento viene eseguita contro tutti i test, anche quelli nascosti, sul nostro server (senza sandbox: è codice nostro).",
       "run": "Esegui",
       "runAgain": "Esegui di nuovo",
       "running": "In esecuzione…",
@@ -490,7 +545,131 @@
         "timeout": "La soluzione ha esaurito il tempo",
         "memory": "La soluzione ha esaurito la memoria",
         "crashed": "La sandbox non ha risposto"
+      },
+      "newVersion": "Nuova versione",
+      "solution": "Soluzione di riferimento"
+    },
+    "check": {
+      "eyebrow": "Controllo dei contenuti",
+      "intro": "Esegue sulla release pubblicata le soluzioni di riferimento, il codice di partenza, gli output previsti e gli esempi delle lezioni, esami e test d'ingresso compresi, e controlla che il percorso resti lineare. Gira sul nostro server, senza sandbox, in circa un minuto.",
+      "run": "Controlla tutto",
+      "runAgain": "Controlla di nuovo",
+      "running": "Controllo in corso…",
+      "ok": "Tutto a posto nella release {release}",
+      "okDetail": "{runs} programmi eseguiti e {scanned} analizzati in {seconds} s.",
+      "problems": "{count, plural, one {# problema} other {# problemi}} nella release {release}",
+      "failed": "Il controllo non è finito. Riprova.",
+      "columns": {
+        "id": "Id",
+        "check": "Controllo",
+        "detail": "Dettaglio"
+      },
+      "checks": {
+        "reference_passes": "La soluzione di riferimento passa tutti i test",
+        "start_fails": "Il codice di partenza fallisce almeno un test",
+        "small_fix": "La correzione cambia da 1 a 4 righe",
+        "predicted_output": "La risposta è l'output vero, e solo quella",
+        "lesson_example": "L'esempio stampa quel che dice la lezione",
+        "linear_path": "Niente prima della lezione che lo introduce",
+        "requires_teeth": "Il codice di partenza non ha già i costrutti richiesti",
+        "file_requires": "Un esercizio d'esame con i file richiede open e with",
+        "valid_content": "La voce rispetta il suo schema e trova ciò a cui rimanda"
       }
+    },
+    "newDraft": "Nuova bozza",
+    "drafts": {
+      "eyebrow": "Bozze · {count}",
+      "none": "Nessuna bozza aperta.",
+      "saved": "Bozza {id} salvata. Verificala qui sotto, poi pubblicala.",
+      "byKey": "{name} (chiave)",
+      "columns": {
+        "id": "Id",
+        "title": "Titolo",
+        "type": "Tipo",
+        "author": "Autore",
+        "state": "Verifica",
+        "actions": "Azioni"
+      },
+      "states": {
+        "unchecked": "da verificare",
+        "ok": "tutto verde",
+        "problems": "problemi",
+        "changed": "cambiata dopo la verifica",
+        "stale": "da rifare: è uscita una release"
+      },
+      "types": {
+        "item": "Esercizio di pratica",
+        "exam_item": "Item d'esame",
+        "placement_item": "Item del test d'ingresso",
+        "exam_form": "Versione d'esame",
+        "lesson": "Lezione",
+        "module": "Modulo",
+        "objective": "Obiettivo",
+        "mistake": "Errore tipico"
+      },
+      "check": "Verifica",
+      "checking": "Verifico…",
+      "publish": "Pubblica",
+      "publishing": "Pubblico…",
+      "delete": "Elimina",
+      "errors": {
+        "not_ready": "Prima verificala di nuovo: è cambiata, o nel frattempo è uscita una release.",
+        "not_found": "Questa bozza non c'è più.",
+        "generic": "Non ha funzionato. Riprova."
+      },
+      "problemsOf": "Problemi · {id}",
+      "you": "Tu"
+    },
+    "editor": {
+      "title": "Bozza",
+      "intro": "Una voce in due parti, in JSON: quello che lo studente può vedere e la parte segreta (soluzione, test nascosti, risposta giusta e perché). Salvando nasce la versione successiva come bozza, o si aggiorna la tua bozza aperta; non si pubblica nulla finché la verifica non è verde e qualcuno la pubblica.",
+      "open": "Apri",
+      "openPlaceholder": "Un id, es. ex-p1-07",
+      "back": "Torna agli esercizi",
+      "new": "{id} non esiste ancora: questa sarà la sua prima versione.",
+      "fromDraft": "La tua bozza aperta, versione {version}.",
+      "fields": {
+        "id": "Id",
+        "type": "Tipo",
+        "band": "Livello",
+        "position": "Posizione",
+        "public": "Parte pubblica",
+        "secret": "Parte segreta"
+      },
+      "noBand": "Nessuno",
+      "publicHelp": "Titoli, consegna, codice di partenza, test visibili, opzioni: quello che mostra la pagina.",
+      "secretHelp": "Solo per gli esercizi: non arriva mai al browser. Lasciala vuota per una lezione o un modulo.",
+      "badJson": "La {part, select, secret {parte segreta} other {parte pubblica}} non è JSON valido.",
+      "invalid": "{count, plural, one {# problema} other {# problemi}}: non è stato salvato nulla.",
+      "failed": "La bozza non è stata salvata. Riprova.",
+      "save": "Salva la bozza"
+    },
+    "keys": {
+      "eyebrow": "Chiavi autore",
+      "intro": "Una chiave permette a Claude o a uno script di scrivere bozze e farle verificare tramite l'API autore, nient'altro: niente codice, niente deploy, nessun dato degli studenti. Un esercizio di pratica scritto così esce da solo quando ogni verifica è verde; gli item d'esame e del test d'ingresso aspettano un admin. Ogni sua azione finisce nel registro admin.",
+      "name": "Nome",
+      "placeholder": "es. Claude, thread dei contenuti",
+      "create": "Crea la chiave",
+      "nameMissing": "Dai un nome alla chiave.",
+      "copy": "Copia",
+      "copied": "Copiata",
+      "once": "La chiave per {name}: copiala adesso, non verrà più mostrata.",
+      "failed": "La chiave non è stata creata. Riprova.",
+      "made": "creata il {date}",
+      "used": "usata il {date}",
+      "revoked": "Revocata",
+      "revoke": "Revoca"
+    },
+    "filters": {
+      "band": "Livello",
+      "allBands": "Tutti i livelli",
+      "status": "Stato",
+      "allStatus": "Tutti gli esercizi",
+      "failing": "Test falliti",
+      "apply": "Filtra",
+      "failingBadge": "Test falliti",
+      "checkedAt": "Test falliti secondo il controllo del {date}.",
+      "neverChecked": "Nessun controllo completo finora: «Test falliti» resta vuoto finché non esegui «Controlla tutto»."
     }
   },
   "AdminSpend": {
@@ -711,7 +890,18 @@
     "examSoonText": "Oggi te lo proporrà appena è pronto.",
     "trainingNext": "Sessione {number}: {lesson}",
     "examCompletedTitle": "Hai completato {band}: la scala è tutta alle spalle",
-    "examCompletedText": "Sopra questo non c'è un altro livello. Pratica e ripasso restano aperti quando vuoi."
+    "examCompletedText": "Sopra questo non c'è un altro livello. Pratica e ripasso restano aperti quando vuoi.",
+    "ai": {
+      "eyebrow": "Python per l'AI · ramo da P3 · {module}",
+      "lesson": "lezione {position} di {of}",
+      "last": "ultima volta {when}",
+      "continue": "Continua AI",
+      "start": "Inizia con {module}",
+      "startFirst": "Inizia con i dati (A1)",
+      "examEyebrow": "Python per l'AI · A1–A4 completati",
+      "examTitle": "L'esame AI, con un progetto che chiama un modello vero",
+      "examOpen": "Vedi l'esame AI"
+    }
   },
   "Path": {
     "title": "Percorso",
@@ -765,7 +955,48 @@
     "trainingSession": "Sessione {number} · {focus}",
     "trainingNote": "Aggiunte dopo l'esame, sugli obiettivi mancati. Un giorno di pratica su di essi vale una sessione.",
     "retake": "Vuoi misurare i progressi? <link>Rifai il test d'ingresso</link>: è una stima e non abbassa mai un livello ottenuto con l'esame.",
-    "examCompleted": "Superato: hai completato {band}."
+    "examCompleted": "Superato: hai completato {band}.",
+    "track": {
+      "list": "Mappa del percorso: Python e il ramo per l'AI",
+      "mainEyebrow": "Binario 1 · linea principale",
+      "mainTitle": "Python",
+      "mainScale": "scala P1–P5 · il tuo livello: {band}",
+      "aiEyebrow": "Binario 2 · ramo che parte da P3",
+      "aiTitle": "Python per l'AI",
+      "aiMeta": "{count, plural, one {# modulo} other {# moduli}} e un esame con progetto · lezioni da 10 minuti",
+      "aiClosed": "chiuso",
+      "aiOpen": "aperto",
+      "howEyebrow": "Come leggere la mappa",
+      "howClosed": "La linea principale è la scala <b>Python</b>. Da <b>P3</b> si stacca un ramo, <ai>Python per l'AI</ai>: lo vedi già, ma si apre solo dopo l'esame P3.",
+      "howOpen": "Il ramo <ai>Python per l'AI</ai> si è staccato da <b>P3</b> e ora corre in parallelo. Li segui tutti e due: ogni giorno scegli da Oggi quale continuare. L'obiettivo della settimana vale per entrambi.",
+      "shortClosed": "Il ramo <ai>Python per l'AI</ai> parte da P3 e si apre dopo l'esame P3.",
+      "shortOpen": "Il ramo <ai>Python per l'AI</ai> si è aperto con P3: li segui tutti e due.",
+      "toOpen": "Per aprirlo: finire P3 <count>{done} moduli su {total}</count> e superare l'esame P3.",
+      "toOpenExam": "Per aprirlo: superare l'esame P3.",
+      "fork": "apre il binario AI",
+      "bandDone": "fatto",
+      "bandCurrent": "in corso",
+      "bandPassed": "Esame superato",
+      "bandPlaced": "Saltato con il test d'ingresso",
+      "bandNow": "{done} moduli su {total} · ora: {module}",
+      "bandExam": "Moduli finiti · ora: l'esame {band}",
+      "moduleDone": "fatto",
+      "moduleStart": "da iniziare",
+      "moduleLesson": "lezione {position} di {of}",
+      "moduleWaiting": "altre lezioni in arrivo",
+      "moduleUpcoming": "dopo il modulo prima",
+      "modulePreparing": "in preparazione",
+      "moduleLocked": "chiuso",
+      "optional": "facoltativo",
+      "examCode": "E",
+      "examAfter": "dopo {module}",
+      "examSoon": "in preparazione",
+      "bandLevel": "il tuo livello",
+      "bandUpcoming": "da fare",
+      "moduleCurrent": "in corso, lezione {position} di {of}",
+      "examOpen": "aperto",
+      "examPassed": "superato"
+    }
   },
   "Lesson": {
     "finish": "Concludi la lezione",
@@ -783,6 +1014,8 @@
     "offlineText": "Il tuo codice resta qui e le verifiche girano lo stesso nel browser: le salvo quando torna la rete, e con la rete torna anche il tutor.",
     "outline": "Indice della lezione",
     "done": "fatto",
+    "docsTitle": "Approfondisci",
+    "docsNewTab": "(si apre in una nuova scheda)",
     "conceptEyebrow": "Concetto",
     "toProject": "Vai al progetto",
     "understood": "Ho capito, proviamo",
@@ -1149,7 +1382,8 @@
     "problem": {
       "failed": "La risposta non è stata salvata. Riprova.",
       "stale": "A questa domanda hai già risposto: ecco la prossima.",
-      "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani."
+      "limit": "Hai raggiunto il limite di esecuzioni di oggi. L'esame resta aperto: torna domani.",
+      "unavailable": "Il servizio del modello non ha risposto durante la consegna: non è stato salvato né addebitato niente. Consegna di nuovo."
     },
     "projectTitle": "Il progetto finale",
     "projectText": "Scrivere codice passa con {required} esercizi su {of} e il progetto. I test decidono se il programma è giusto; la revisione guarda solo nomi, funzioni, ripetizioni, errori gestiti e type hint, e ne chiede almeno {rubric} su {criteria}.",
@@ -1215,8 +1449,10 @@
       "single_purpose_functions": "Funzioni con un compito solo",
       "no_repetition": "Niente codice ripetuto",
       "targeted_exceptions": "Errori gestiti con eccezioni mirate",
-      "public_type_hints": "Type hint sulle funzioni pubbliche"
-    }
+      "public_type_hints": "Type hint sulle funzioni pubbliche",
+      "checked_model_answers": "Risposte del modello controllate prima di usarle"
+    },
+    "seeAiBranch": "Scopri il ramo AI"
   },
   "ExamAssessment": {
     "header": "Esame {band} · Consegnato",
@@ -1497,6 +1733,119 @@
     "week": "{done} su {goal} giorni di pratica questa settimana",
     "nextLesson": "Lezione successiva",
     "startExam": "Vedi l'esame",
-    "enough": "Basta per oggi"
+    "enough": "Basta per oggi",
+    "examNextAi": "Prossimo passo: l'esame AI"
+  },
+  "AiOpening": {
+    "title": "Il ramo AI si apre",
+    "eyebrow": "Esame P3 superato · si è aperto un ramo",
+    "heading": "Ora puoi imparare Python per l'AI",
+    "why": "Hai finito P3: sai scrivere funzioni e classi, leggere file e gestire gli errori. È tutto quello che serve per lavorare con l'intelligenza artificiale. Non devi aspettare P4 e P5: da P3 parte un ramo e i due binari vanno avanti insieme.",
+    "graph": "La mappa: il ramo Python per l'AI parte da P3 e corre accanto a P4 e P5, con A1–A5 e l'esame AI.",
+    "short": {
+      "a1": "Dati",
+      "a2": "Modello",
+      "a3": "Strumenti",
+      "a4": "Agente",
+      "a5": "Addestrare",
+      "exam": "Esame AI"
+    },
+    "learnTitle": "Cosa imparerai",
+    "optional": "facoltativo",
+    "howTitle": "Come funziona",
+    "how1": "<b>Lezioni da 10 minuti</b>, come in Python: spiegazione, esercizi corretti dai test, una verifica.",
+    "how2": "<b>Negli esercizi il modello è simulato</b>: non costa niente e la correzione è precisa.",
+    "how3": "<b>Solo nel progetto finale</b> si usa un modello vero, con un tetto di spesa di {cap} per tentativo.",
+    "startA1": "Inizia con i dati (A1)",
+    "start": "Inizia con {module}",
+    "toPath": "Vedi il ramo in Percorso",
+    "stay": "Resta su Python per ora",
+    "stayNote": "Lo ritrovi sempre in Percorso."
+  },
+  "AdminOverview": {
+    "title": "Panoramica",
+    "range": {
+      "label": "Periodo",
+      "7d": "7 giorni",
+      "30d": "30 giorni",
+      "all": "Tutto"
+    },
+    "todo": {
+      "title": "Da fare",
+      "none": "Per ora niente richiede la tua attenzione.",
+      "invites": "{count, plural, one {# invito scade entro 3 giorni} other {# inviti scadono entro 3 giorni}}",
+      "items": "{count, plural, one {# esercizio ha i test di riferimento che falliscono} other {# esercizi hanno i test di riferimento che falliscono}}",
+      "suspended": "{count, plural, one {# persona sospesa da più di 2 settimane} other {# persone sospese da più di 2 settimane}}"
+    },
+    "figures": {
+      "firstSession": "Prima sessione",
+      "firstSessionNone": "Nessuno ha ancora finito una prima sessione.",
+      "firstSessionSub": "{within} su {count} entro {minutes} min",
+      "open": "La finestra di {days} giorni non è ancora chiusa per nessuno.",
+      "retentionSub": "{met} su {eligible} l'hanno raggiunta",
+      "reached": "Obiettivo {value} raggiunto",
+      "below": "Sotto l'obiettivo del {value}",
+      "cost": "Costo AI per utente attivo",
+      "costNone": "Non leggibile.",
+      "costSub": "{count, plural, one {# utente attivo} other {# utenti attivi}} questo mese · soglia {limit}",
+      "costReached": "Soglia raggiunta",
+      "costOk": "Entro la soglia"
+    },
+    "charts": {
+      "goal": "obiettivo {value}",
+      "retention": {
+        "title": "Attivazione e ritenzione",
+        "activated": "Attivati · {month}",
+        "open": "finestra aperta",
+        "summary": "D7 è {d7} e D30 è {d30} nei mesi mostrati.",
+        "summaryOpen": "Nessuna finestra di ritenzione è ancora chiusa."
+      },
+      "cost": {
+        "title": "Costo AI per utente attivo, per settimana",
+        "week": "Settimana del {date}",
+        "summary": "{over} settimane su {weeks} sopra la quota settimanale della soglia.",
+        "summaryNoGoal": "Nessuna soglia impostata."
+      },
+      "items": {
+        "title": "Esercizi per banda",
+        "row": "{published} pubblicati",
+        "summary": "{count, plural, one {# esercizio pubblicato} other {# esercizi pubblicati}}.",
+        "pending": "Esegui «Controlla tutto» nella pagina Esercizi per vedere qui i test falliti.",
+        "rowChecked": "{published} pubblicati · {failing} falliscono",
+        "checked": "Ultimo controllo completo: {date}.",
+        "checkedStale": "Ultimo controllo completo: {date}; da allora è stato pubblicato altro."
+      },
+      "exams": {
+        "title": "Esami del mese",
+        "none": "Nessun esame finito questo mese.",
+        "summary": "{passed} su {count, plural, one {# tentativo} other {# tentativi}} promossi.",
+        "row": "{passed} promossi · {failed} no"
+      }
+    },
+    "empty": {
+      "title": "Ancora nessun dato",
+      "body": "I numeri compaiono quando le persone si iscrivono con un invito."
+    },
+    "note": "Solo conteggi e percentuali; gli admin sono esclusi. I giorni sono contati in {zone}."
+  },
+  "ExamAi": {
+    "eyebrow": "Esame Python per l'AI",
+    "title": "Python per l'AI · l'esame del ramo",
+    "projectTitle": "Il progetto finale, con un modello vero",
+    "projectCap": "Il tuo programma chiama un modello vero attraverso PyLab. Un tentativo può spendere al massimo {cap}: le tue esecuzioni ne usano al massimo {runs}, il resto resta per la consegna. I test guardano cosa fa il programma con le risposte, mai le parole esatte del modello.",
+    "notReady": "L'esame AI si apre quando hai finito i moduli A1–A4. A5 è facoltativo.",
+    "noExamTitle": "L'esame Python per l'AI non è ancora pronto",
+    "noExamText": "L'esame del ramo AI è in scrittura. Continua a esercitarti: si aprirà qui.",
+    "passedTitle": "Python per l'AI completato",
+    "passedText": "Hai superato l'esame del ramo AI: il ramo è completo. Il tuo livello Python resta quello di prima.",
+    "resultEyebrow": "Esame Python per l'AI · esito",
+    "resultLead": "Hai superato tutte le parti, compreso il progetto con un modello vero. Il tuo livello Python resta quello di prima.",
+    "seePath": "Vai al Percorso",
+    "notPassedTitle": "Non superato questa volta: esame Python per l'AI",
+    "budget": "Spesa del modello in questo tentativo: {spent} su {cap}",
+    "runOnServer": "Esegui prova il programma sull'esempio con il modello vero",
+    "capReached": "Questo tentativo ha raggiunto il tetto di spesa: il modello non si può più chiamare in questo tentativo. Consegna il progetto così com'è.",
+    "runCapReached": "Le tue esecuzioni hanno usato la loro parte del tetto ({runs}): il resto è tenuto per i test della consegna. Consegna quando sei pronto.",
+    "unavailable": "Il servizio del modello non ha risposto. Non è stato addebitato niente e nessun esito è stato inventato: riprova."
   }
 }

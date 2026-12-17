@@ -65,7 +65,7 @@ describe("lesson progress", () => {
 });
 
 describe("practice history", () => {
-  it("a pass stored from a browser report before #205 does not solve an item", async () => {
+  it("a pass stored from a browser report before #6 does not solve an item", async () => {
     const { db, pg } = await testDatabase();
     // The constraint only covers new rows: lift it to write the kind of row older versions stored.
     await pg.exec("reset role");

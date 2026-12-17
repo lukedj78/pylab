@@ -4,11 +4,11 @@ import { readAuthEnv } from "@pylab/config";
 import { renderBetaInviteEmail } from "@pylab/email-templates";
 import { cleanEmail, createInvite, INVITE_DAYS, revokeInvite } from "@pylab/services";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { requirePermission } from "@/lib/access";
 import { createEmailSender } from "@/lib/email";
+import { inviteLink } from "@/lib/invite-link";
 
 export type CreateInviteState =
   | { status: "idle" }
@@ -18,16 +18,6 @@ export type CreateInviteState =
 function localeOf(formData: FormData) {
   const requested = String(formData.get("locale"));
   return hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
-}
-
-/** The public origin of this request, for the link to copy: BETTER_AUTH_URL's host in production, else the request's. */
-async function origin(): Promise<string> {
-  const configured = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL;
-  if (configured) return configured.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }
 
 /**
@@ -54,7 +44,7 @@ export async function createInviteAction(_previous: CreateInviteState, formData:
   try {
     const invite = await createInvite(actor, { email: address });
     revalidatePath(`/${locale}/app/admin/invites`);
-    const link = `${await origin()}/${locale}/invite/${invite.code}`;
+    const link = await inviteLink(locale, invite.code);
     // The invite is always sent by email: if the send fails it is revoked, so none is left that nobody received.
     if (!(await mailInvite(address, link, locale))) {
       await revokeInvite(actor, invite.id);

@@ -1,6 +1,7 @@
 import type { AiRecording } from "@pylab/contracts";
 import { z } from "zod";
 import {
+  type AiGateway,
   DEFAULT_LIMITS,
   type PublicRunResult,
   pythonErrorSchema,
@@ -26,6 +27,8 @@ export interface HarnessConfig {
   stdin: string;
   /** The recorded responses of the simulated model (`pylab_ai`). */
   ai: AiRecording[];
+  /** The AI exam's final project (#20, server only): the real model's endpoint, the run's token and the wait allowed. */
+  aiGateway?: AiGateway & { waitMs: number };
   timeoutMs: number;
   memoryMb: number;
   maxOutputBytes: number;
@@ -92,8 +95,10 @@ export function buildHarnessConfig(
   limits: SandboxLimits,
   nonce: string,
   enforceLimits: boolean,
+  aiGateway?: AiGateway & { waitMs: number },
 ): HarnessConfig {
   return {
+    ...(aiGateway ? { aiGateway } : {}),
     nonce,
     code: request.code,
     tests: request.tests && request.tests.trim() !== "" ? request.tests : null,

@@ -40,6 +40,12 @@ const result = await runner.run({ code, tests: item.practiceTests });
 
 Development without Vercel credentials: `localProcessClient()` runs the harness with a local `python3`. It has no VM and no network isolation, and it throws if `NODE_ENV=production`.
 
+## Trusted runner (content checks)
+
+`createTrustedRunner({ client })` (`@pylab/sandbox/server`) runs code PyLab writes itself, never a learner's: reference solutions, starting code, buggy programs and lesson examples, when content is checked before and after it is published (#7, `checkContent` in `@pylab/services`). Same harness, same limits and same results as the server sandbox, but no microVM: the client is a plain Python process with an empty environment (`localProcessClient` in development and CI). It also scans programs for their constructs with the harness's own `ast` rules (`constructs(sources)`, `null` for a program that does not parse), without running them.
+
+Learner code always goes to the sandbox above. The trusted runner relies on the code being ours: the harness's audit hook and limits still apply, but nothing isolates the process from the machine.
+
 ## Writing tests (authors)
 
 Two kinds of tests, as in `@pylab/curriculum`.
@@ -91,6 +97,14 @@ Both adapters ship `src/harness/pylab_ai.py` next to the harness, and the harnes
 await runner.run({ code, cases, ai: item.ai });
 ```
 
+### The real model, for the AI exam's final project (#20)
+
+Only the AI exam's final project calls a real model. The service passes `aiGateway: { url, token }` to the server runner: the VM's network policy then allows that one host (`{ allow: [host] }` instead of `deny-all`), the audit hook lets a socket reach only that host and port, and `pylab_ai.complete()` posts the request to PyLab's endpoint (`/api/ai-project/complete`) with the token. The token is signed for one attempt and one run, and lives five minutes; the endpoint refuses it once the project is handed in. The provider key stays on the server: the VM's environment holds none. Past the attempt's cap the endpoint answers 402 and `pylab_ai` raises `BudgetExceededError`; a provider that does not answer gives `ServiceUnavailableError`, and nothing is charged. A run with a gateway waits up to `AI_GATEWAY_WAIT_MS` more for the model (the CPU limit is unchanged). `gatewayHost()` accepts `https` only (plain `http` for `127.0.0.1` and `localhost`, local tests).
+
+```ts
+await runner.run({ code, stdin }, { aiGateway: { url: "https://pylab.example/api/ai-project/complete", token } });
+```
+
 ## Limits and what the harness blocks
 
 | Limit | Server | Browser |
@@ -98,7 +112,7 @@ await runner.run({ code, cases, ai: item.ai });
 | Time (code + all tests) | 5 s: harness timer, CPU rlimit, SIGKILL 2 s later | 5 s: the worker is terminated and recreated |
 | Memory | 128 MB address space (`RLIMIT_AS`, Python itself uses about 35 MB). Linux only: the local runner on macOS cannot cap memory, so those two tests run only on Linux and in the live suite | not capped (WebAssembly heap) |
 | Output | 64 KB stdout, 64 KB stderr | same |
-| Network | `deny-all` at the VM, plus the audit hook | audit hook, `js` and `pyodide.http` blocked |
+| Network | `deny-all` at the VM (the AI exam's project: PyLab's host only), plus the audit hook | audit hook, `js` and `pyodide.http` blocked |
 | Threads and `asyncio` | yes: 4 MB thread stacks and one malloc arena (`MALLOC_ARENA_MAX=1`) so threads fit in 128 MB; the run waits for non-daemon threads as Python does at exit, and a thread that never ends hits the 5 s limit | no: `asyncio.run` needs WebAssembly stack switching and threads never start, so items that use them declare `runner: "server"` (#163) |
 
 A Python audit hook (which learner code cannot remove) refuses: process creation (`os.system`, `subprocess`, `os.fork`, `os.exec*`, `os.kill`), sockets and DNS, `ctypes`/`cffi`, heap walking (`gc.get_objects` and friends), `sys.settrace`/`setprofile`, raising its own `rlimit`s, and opening anything under `/proc`, `/sys` or `/dev` (except `/dev/null`). The request file, with the hidden tests, is read and deleted before learner code runs, and the code runs in a separate `work/` directory.
@@ -134,4 +148,4 @@ After editing `harness.py`, run `pnpm --filter @pylab/sandbox gen:harness`; a te
 
 ## Measuring the confirmation time
 
-Every "right" in practice is confirmed in the server sandbox (#205). `node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/measure-confirmation.ts [count]` runs the reference solutions one after the other through the production runner and prints the p50, p95 and worst time of a whole confirmation and of the sandbox start alone. With `SANDBOX_PROVIDER=vercel` (and the Vercel credentials) it measures real Vercel Sandbox, and each run counts against the plan's monthly allowance; the default is the local python3, a floor without the microVM.
+Every "right" in practice is confirmed in the server sandbox (#6). `node packages/curriculum/scripts/items-batch.ts | node packages/sandbox/scripts/measure-confirmation.ts [count]` runs the reference solutions one after the other through the production runner and prints the p50, p95 and worst time of a whole confirmation and of the sandbox start alone. With `SANDBOX_PROVIDER=vercel` (and the Vercel credentials) it measures real Vercel Sandbox, and each run counts against the plan's monthly allowance; the default is the local python3, a floor without the microVM.

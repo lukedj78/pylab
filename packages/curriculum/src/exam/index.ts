@@ -24,4 +24,9 @@ export interface ExamForm {
    * blank line; a paragraph whose first line starts with `## ` is headed by the rest of that line (board E2).
    */
   readonly project?: string;
+  /**
+   * `"ai"`: the exam of the "Python for AI" track (#20), whose `band` is the one the track leaves from (P3), like its
+   * modules. Absent: a band's exam on the Python ladder.
+   */
+  readonly track?: "ai";
 }

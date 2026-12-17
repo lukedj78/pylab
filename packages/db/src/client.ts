@@ -54,6 +54,33 @@ export async function withContentKeys<T>(database: Db, fn: (tx: Tx) => Promise<T
   });
 }
 
+/**
+ * The only way to write a draft (#8): a transaction as content_author (migration 0018), with the author named in
+ * app.author (a user id, or `author-key:<id>` for an API key). Row-level security then lets it read the curriculum
+ * except the published exam and placement banks, and write only its own drafts and their secret part: no other table,
+ * no publish. Publishing and the checks' reports stay on the owner connection.
+ */
+export async function withContentAuthor<T>(database: Db, author: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  if (!author) throw new Error("withContentAuthor: author is required");
+  return database.transaction(async (tx) => {
+    await tx.execute(sql`set local role content_author`);
+    await tx.execute(sql`select set_config('app.author', ${author}, true)`);
+    return fn(tx);
+  });
+}
+
+/**
+ * Publishing (#8, migration 0018): a transaction as content_publisher, which may turn drafts into a release, store a
+ * check's report on a draft and delete a draft, and nothing else. Inside a transaction already open (the import's), it
+ * switches that one.
+ */
+export async function withContentPublisher<T>(database: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return database.transaction(async (tx) => {
+    await tx.execute(sql`set local role content_publisher`);
+    return fn(tx);
+  });
+}
+
 /** A `select 1` as the application role: the health check (`/api/health`). Throws when the database does not answer. */
 export async function pingDatabase(database: Db): Promise<void> {
   await database.execute(sql`select 1`);

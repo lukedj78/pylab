@@ -3,9 +3,10 @@ import type { CodeExerciseItem } from "../types.ts";
 import type { ExamForm } from "./index.ts";
 
 /**
- * A stand-in P4 exam for the end-to-end tests of the final project (#166), until the real P4 exam is written (#167).
- * Never part of a published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
- * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 asks), which the
+ * Stand-in P4 and P5 exams for the end-to-end tests of the final project (#166) and of the exam that completes the
+ * scale (#3): the real exams (#2, #3) are content, in the database, which the e2e server does not hold. Never part of a
+ * published release: @pylab/services reaches it only on the e2e server (EXAM_FIXTURES_E2E=1, never on
+ * Vercel). Parts 1–3 ask P2 exam items by id (the first version's, three of its four exercises, as P4 and P5 ask), which the
  * e2e database holds from the fake curriculum (@pylab/curriculum/testing); the project is the one item written here.
  */
 export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
@@ -105,17 +106,79 @@ export const EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
 /** `count` P2 exam item ids of one kind, from 201: the numbering of every exam bank's first version. */
 const ids = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}-p2-${201 + i}`);
 
-/** The stand-in P4 exam's one version, P2 items in parts 1–3 and the project above. */
-export const EXAM_FIXTURE_FORMS: readonly ExamForm[] = [
-  {
-    band: "P4",
-    version: 1,
-    items: {
-      read_code: ids("out", 6),
-      concepts: ids("mc", 6),
-      write_code: ids("ex", 3),
-      debug: ids("bug", 2),
-    },
-    project: EXAM_FIXTURE_PROJECT.id,
+/** One version of a stand-in exam: P2 items in parts 1–3 and the project above. */
+const standIn = (band: "P4" | "P5"): ExamForm => ({
+  band,
+  version: 1,
+  items: {
+    read_code: ids("out", 6),
+    concepts: ids("mc", 6),
+    write_code: ids("ex", 3),
+    debug: ids("bug", 2),
   },
-];
+  project: EXAM_FIXTURE_PROJECT.id,
+});
+
+/** The stand-in P4 exam (#166) and the stand-in P5 exam, whose pass completes the scale (#3): one version each. */
+export const EXAM_FIXTURE_FORMS: readonly ExamForm[] = [standIn("P4"), standIn("P5")];
+
+/**
+ * The stand-in final project of the AI track's exam (#20), for its end-to-end tests: the e2e server's model is a fake
+ * provider that answers every request with the same text, so the project checks what a program does with the model's
+ * answer (it calls it, and stops), never the answer's words. Served only on the e2e server, like the forms above.
+ */
+export const AI_EXAM_FIXTURE_PROJECT: CodeExerciseItem = {
+  id: "ex-a4-990",
+  kind: "code_exercise",
+  band: "P3",
+  objective: "A1.DAT.1",
+  title: { en: "Ask the model once", it: "Chiedi una volta al modello" },
+  prompt: {
+    en: [
+      "Read a question from the input, ask the model with pylab_ai.complete, and report what happened.",
+      "## Output\nanswered: yes when the model's answer has some text, else answered: no; then calls: and the number of calls made.",
+    ].join("\n\n"),
+    it: [
+      "Leggi una domanda dall'input, chiedila al modello con pylab_ai.complete e riporta cosa è successo.",
+      "## Output\nanswered: yes quando la risposta del modello ha del testo, altrimenti answered: no; poi calls: e il numero di chiamate fatte.",
+    ].join("\n\n"),
+  },
+  starter: py`
+    import pylab_ai
+
+    question = input()
+    # Ask the model, then print answered: yes or no, and calls: 1
+  `,
+  solution: py`
+    import pylab_ai
+
+    question = input()
+    response = pylab_ai.complete([{"role": "user", "content": question}])
+    print("answered:", "yes" if response.text.strip() else "no")
+    print("calls:", 1)
+  `,
+  tests: [
+    { name: "a question", stdin: "What is a token?\n", stdout: "answered: yes\ncalls: 1" },
+    { name: "another question", stdin: "What is an embedding?\n", stdout: "answered: yes\ncalls: 1", hidden: true },
+  ],
+};
+
+/**
+ * The stand-in AI exam: P2 items in parts 1–3 (the e2e database holds them) and the project above, in the three versions
+ * the rules ask for (the same items: only the version a learner gets differs).
+ */
+export const AI_EXAM_FIXTURE_FORMS: readonly ExamForm[] = [1, 2, 3].map((version) => ({
+  band: "P3",
+  track: "ai",
+  version,
+  items: {
+    read_code: ids("out", 6),
+    concepts: ids("mc", 6),
+    write_code: ids("ex", 3),
+    debug: ids("bug", 2),
+  },
+  project: AI_EXAM_FIXTURE_PROJECT.id,
+}));
+
+/** Every stand-in exam: the P4 and P5 ones and the AI track's (#20). */
+export const ALL_EXAM_FIXTURE_FORMS: readonly ExamForm[] = [...EXAM_FIXTURE_FORMS, ...AI_EXAM_FIXTURE_FORMS];

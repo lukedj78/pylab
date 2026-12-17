@@ -1,5 +1,5 @@
-import type { Band, Skill } from "@pylab/contracts";
-import { RUBRIC_V1, type RubricRules } from "./rubric.ts";
+import { AI_TRACK_BRANCHES_FROM, type Band, type Skill, type Track } from "@pylab/contracts";
+import { RUBRIC_AI_V1, RUBRIC_V1, type RubricRules } from "./rubric.ts";
 
 /**
  * The level-up exam's rules (PRD §Regole dell'esame, Decisions 4), fixed and written down before anyone sits the
@@ -94,8 +94,36 @@ export const EXAM_RULES_BY_VERSION: Readonly<Record<string, Readonly<Record<Band
   [EXAM_RULES_VERSION]: EXAM_RULES,
 };
 
-/** A band's rules, the current ones unless a version is named; an unknown version is an error. */
-export function examRules(band: Band, version: string = EXAM_RULES_VERSION): ExamRules {
+/**
+ * The exam of the "Python for AI" track (#20, PRD Decisions 8): the same parts and thresholds as P4 and P5, its final
+ * project calling a real model under a cap per attempt. It belongs to the band the track leaves from (P3), but passing
+ * it earns no band: it completes the track. First written under 2026-12-15.1, which it joins without changing any
+ * band's rules.
+ */
+export const AI_EXAM_RULES: ExamRules = {
+  ...COMMON,
+  band: AI_TRACK_BRANCHES_FROM,
+  writeCode: { required: 2, of: 3 },
+  finalProject: true,
+  // Not RUBRIC_V1: its type hints are taught in P4, after the track's branch (#24). No AI attempt ran on RUBRIC_V1.
+  rubric: RUBRIC_AI_V1,
+};
+
+/** The AI exam's rules by version, kept like the bands' (an older version never had an AI exam). */
+export const AI_EXAM_RULES_BY_VERSION: Readonly<Record<string, ExamRules>> = {
+  [EXAM_RULES_VERSION]: AI_EXAM_RULES,
+};
+
+/**
+ * A band's rules, the current ones unless a version is named; with `track` "ai", the AI exam's (the band is then the
+ * one the track leaves from). An unknown version is an error.
+ */
+export function examRules(band: Band, version: string = EXAM_RULES_VERSION, track: Track = "python"): ExamRules {
+  if (track === "ai") {
+    const rules = AI_EXAM_RULES_BY_VERSION[version];
+    if (!rules) throw new Error(`examRules: no AI exam rules in version ${version}`);
+    return rules;
+  }
   const table = EXAM_RULES_BY_VERSION[version];
   if (!table) throw new Error(`examRules: no rules version ${version}`);
   return table[band];

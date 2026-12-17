@@ -18,11 +18,18 @@ browser it is the Web Worker. On top of that the harness:
 
 Before the learner's code runs it also installs ``pylab_ai`` (pylab_ai.py, next
 to this file), the simulated model client of the "Python for AI" track, with
-the request's recorded responses.
+the request's recorded responses. In the AI exam's final project (server only,
+#20) it talks instead to PyLab's model endpoint, the one host the sandbox's
+network policy lets through: the audit hook then lets the program resolve that
+host and connect to its port, and nothing else.
 
 Known limit: tests run in the same interpreter as the learner's code, so a
 determined learner can tamper with the interpreter (for example by walking
-frames). Forged results still need the per-run nonce. See README.md.
+frames). Forged results still need the per-run nonce. The audit hook's rules
+cannot be changed from Python (they live in its closure, see
+_make_audit_hook), but code that runs inside a harness frame, such as a
+finalizer or a signal handler firing during the import guard, can reach what
+that frame holds. See README.md.
 
 Tests are plain functions named ``test_*``. They can ``from solution import
 ...`` or use the learner's names directly, and should prefer ``expect_equal``
@@ -76,8 +83,10 @@ _BLOCKED_EVENTS = frozenset(
         "gc.get_referrers",
         "gc.get_referents",
         "sys._current_frames",
+        "sys._current_exceptions",
         "sys.settrace",
         "sys.setprofile",
+        "sys.monitoring.register_callback",
         "resource.setrlimit",
         "resource.prlimit",
         "signal.pthread_kill",
@@ -85,7 +94,18 @@ _BLOCKED_EVENTS = frozenset(
     }
 )
 _BLOCKED_PREFIXES = ("ctypes.",)
-_BLOCKED_MODULES = frozenset({"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http"})
+# A subinterpreter has none of this interpreter's guards (an audit hook added in Python covers only its own
+# interpreter), so the modules that make one are refused like ctypes.
+_SUBINTERPRETERS = ("_interpreters", "_interpqueues", "_interpchannels", "_xxsubinterpreters", "_xxinterpchannels")
+# CPython's own test modules, where installed, reach the C API directly.
+_TEST_CAPI = ("_testcapi", "_testinternalcapi", "_testlimitedcapi", "_testmultiphase", "_testsinglephase")
+_BLOCKED_MODULES = frozenset(
+    {"ctypes", "_ctypes", "cffi", "_cffi_backend", "js", "pyodide_js", "pyodide.http", "_posixsubprocess", *_SUBINTERPRETERS, *_TEST_CAPI}
+)
+# Built-in modules nobody may load (a fresh copy of): the one that starts processes, the one that loads built-in
+# modules, and the subinterpreters. `importlib.import_module` and `importlib.util.module_from_spec` raise no `import`
+# event, so these are refused where every import of a built-in or extension module ends: `_imp`.
+_SEALED_MODULES = frozenset({"_posixsubprocess", "_imp", *_SUBINTERPRETERS, *_TEST_CAPI})
 _BLOCKED_PATHS = ("/proc", "/sys", "/dev/")
 _ALLOWED_PATHS = frozenset({"/dev/null"})
 
@@ -96,17 +116,158 @@ class SandboxTimeout(BaseException):
     """Raised by the wall-clock timer. BaseException so `except Exception` cannot swallow it."""
 
 
-def _audit_hook(event, args):
-    if event in _BLOCKED_EVENTS or event.startswith(_BLOCKED_PREFIXES):
-        raise PermissionError(f"{event} is not allowed in the PyLab sandbox")
-    if event == "import" and args and args[0] in _BLOCKED_MODULES:
-        raise ImportError(f"module {args[0]!r} is not available in the PyLab sandbox")
-    if event == "open" and args:
-        path = args[0]
-        if isinstance(path, bytes):
-            path = path.decode("utf-8", "replace")
-        if isinstance(path, str) and path not in _ALLOWED_PATHS and path.startswith(_BLOCKED_PATHS):
-            raise PermissionError(f"access to {path} is not allowed in the PyLab sandbox")
+def _make_audit_hook(guards, network=None):
+    """The audit hook, with its rules and the names it uses bound in its closure.
+
+    ``network``, the AI final project's endpoint as ``(host, port)``: resolving that host and connecting to that port
+    are let through, every other address stays refused. The sandbox's network policy, which lets only that host out,
+    is the boundary; this keeps the rest of the harness's rule.
+
+    A program can reach the harness's module globals (any harness function's ``__globals__``) and rebind builtins, so
+    the hook reads neither: changing ``_BLOCKED_EVENTS`` or ``builtins.isinstance`` after this changes nothing. The hook
+    itself is kept by ``sys.addaudithook`` alone, where Python cannot reach it.
+    """
+    blocked_events = _BLOCKED_EVENTS
+    blocked_prefixes = _BLOCKED_PREFIXES
+    blocked_modules = _BLOCKED_MODULES
+    sealed_modules = _SEALED_MODULES
+    blocked_paths = _BLOCKED_PATHS
+    allowed_paths = _ALLOWED_PATHS
+    guards = tuple(guards)
+    guarded_access = frozenset({"object.__getattr__", "object.__setattr__", "object.__delattr__"})
+    kind, str_type, bytes_type, decode = type, str, bytes, bytes.decode
+    refused, unavailable = PermissionError, ImportError
+    allowed_host, allowed_port = network if network else (None, None)
+    tuple_type, int_type = tuple, int
+
+    def reachable(event, args):
+        """Whether a network event goes to the AI endpoint (only with ``network``)."""
+        if allowed_host is None or not args:
+            return False
+        if event == "socket.getaddrinfo":
+            host = args[0]
+            if kind(host) is bytes_type:
+                host = decode(host, "ascii", "replace")
+            port = args[1] if len(args) > 1 else None
+            if kind(port) is str_type and port.isdigit():
+                port = int_type(port)
+            return kind(host) is str_type and host.lower() == allowed_host and port in (allowed_port, None)
+        if event == "socket.connect" and len(args) > 1:
+            address = args[1]
+            return kind(address) is tuple_type and len(address) >= 2 and address[1] == allowed_port
+        return False
+
+    def hook(event, args):
+        if event in blocked_events or event.startswith(blocked_prefixes):
+            if reachable(event, args):
+                return
+            raise refused(f"{event} is not allowed in the PyLab sandbox")
+        # Reading an import guard's __kwdefaults__ would hand out the real `_imp` function it keeps there, and replacing
+        # its __code__ would run a program's code with it. Compared by identity: nothing a program defines runs here.
+        if event in guarded_access and args:
+            target = args[0]
+            for guard in guards:
+                if target is guard:
+                    raise refused("the PyLab sandbox's import guard cannot be inspected")
+        if event == "import" and args and kind(args[0]) is str_type:
+            name = args[0]
+            if name in blocked_modules or name.rpartition(".")[2] in sealed_modules:
+                raise unavailable(f"module {name!r} is not available in the PyLab sandbox")
+        if event == "open" and args:
+            path = args[0]
+            if kind(path) is bytes_type:
+                path = decode(path, "utf-8", "replace")
+            if kind(path) is str_type and path not in allowed_paths and path.startswith(blocked_paths):
+                raise refused(f"access to {path} is not allowed in the PyLab sandbox")
+
+    return hook
+
+
+def _refuse_process(*args, **kwargs):
+    raise PermissionError("starting a process is not allowed in the PyLab sandbox")
+
+
+def _seal_process_spawning():
+    """Close the one way to start a process that raises no audit event.
+
+    ``_posixsubprocess.fork_exec`` is what ``subprocess`` calls underneath ``Popen``; called directly it forks and
+    executes a program without the ``subprocess.Popen`` event the hook refuses. So, before any program runs:
+    ``subprocess`` is loaded (and with it ``_posixsubprocess``, so a later ``import`` finds the sealed one), and
+    ``fork_exec`` and ``subprocess._fork_exec`` are replaced with a function that refuses. A fresh copy of the module
+    (``import`` after removing it from ``sys.modules``, ``importlib.import_module``, ``module_from_spec``) has to be
+    built by ``_imp``, whose two builders refuse the sealed modules (subinterpreters included). The ``import``
+    statement for them is refused by the hook too. Pyodide has no processes: whatever is missing there is skipped.
+
+    Defence in depth, like the rest of the harness: the isolation is the sandbox's microVM (and, for the trusted
+    runner, that it runs only content PyLab publishes).
+    """
+    guards = []
+    try:
+        import subprocess  # noqa: F401 - loads _posixsubprocess before the hook, see above
+        import _posixsubprocess
+    except ImportError:
+        _posixsubprocess = None
+    if _posixsubprocess is not None:
+        _posixsubprocess.fork_exec = _refuse_process
+        sub = sys.modules.get("subprocess")
+        if sub is not None and hasattr(sub, "_fork_exec"):
+            sub._fork_exec = _refuse_process
+    try:
+        import _imp
+        from importlib.machinery import ModuleSpec
+        from types import SimpleNamespace
+    except ImportError:
+        return guards
+    read_dict = dict.get
+    raw = object.__getattribute__
+    for name in ("create_builtin", "create_dynamic"):
+        real = getattr(_imp, name, None)
+        if real is None:
+            continue
+
+        # The real function is passed a copy of the spec's name and origin, read straight from its __dict__: no code of
+        # the program (a property, a str subclass) runs between the check and the call, and the spec cannot change in
+        # between. Everything the guard uses comes from `_cfg`, one tuple, not from the harness's globals or builtins,
+        # which a program can rebind; a caller who passes its own `_cfg` replaces the real loader with it too. The hook
+        # refuses reading or replacing the guard's attributes (__kwdefaults__, __code__), and the locals holding the
+        # real loader are cleared on the way out, so a caught exception's traceback hands out nothing.
+        def create(spec, *rest, _cfg=(real, ModuleSpec, raw, dict.items, SimpleNamespace, _SEALED_MODULES, type, str,
+                                      ImportError)):
+            real_loader, spec_type, raw_get, items_of, fresh, sealed, type_of, text, error = _cfg
+            try:
+                if type_of(spec) is not spec_type:
+                    raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                # Walked, not looked up: a lookup would call a str subclass key's __eq__, which is program code.
+                module = origin = None
+                for key, value in items_of(raw_get(spec, "__dict__")):
+                    if type_of(key) is not text:
+                        raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                    if key == "name":
+                        module = value
+                    elif key == "origin":
+                        origin = value
+                if type_of(module) is not text or (origin is not None and type_of(origin) is not text):
+                    raise error("only a module spec can load a built-in module in the PyLab sandbox")
+                # An extension module's init function is named after the last part of the name: `x._interpreters`
+                # loads `_interpreters`.
+                if module in sealed or module.rpartition(".")[2] in sealed:
+                    raise error(f"module {module!r} is not available in the PyLab sandbox")
+                return real_loader(fresh(name=module, origin=origin), *rest)
+            finally:
+                real_loader = _cfg = None
+
+        guards.append(create)
+        setattr(_imp, name, create)
+    return guards
+
+
+def _install_guards(network=None):
+    """Seal process creation and install the audit hook, once per interpreter: before any program runs."""
+    global _hook_installed
+    if _hook_installed:
+        return
+    sys.addaudithook(_make_audit_hook(_seal_process_spawning(), network))
+    _hook_installed = True
 
 
 class _CappedStream(io.TextIOBase):
@@ -223,6 +384,8 @@ def _describe_error(exc):
 def _set_limits(cfg):
     """Cap CPU time, wall time and memory where the platform supports it."""
     timeout_s = cfg["timeoutMs"] / 1000
+    # The AI final project waits for the model: its wall time grows by that wait, its CPU time does not.
+    wall_s = timeout_s + max(0, int((cfg.get("aiGateway") or {}).get("waitMs") or 0)) / 1000
     try:
         import resource
 
@@ -248,7 +411,7 @@ def _set_limits(cfg):
             raise SandboxTimeout()
 
         signal.signal(signal.SIGALRM, _on_alarm)
-        signal.setitimer(signal.ITIMER_REAL, timeout_s)
+        signal.setitimer(signal.ITIMER_REAL, wall_s)
         return lambda: signal.setitimer(signal.ITIMER_REAL, 0)
     except (ImportError, AttributeError, ValueError, OSError):
         return lambda: None
@@ -262,11 +425,12 @@ def _quiet_input(prompt=""):
     return line[:-1] if line.endswith("\n") else line
 
 
-def _ai_installer(recordings_json):
+def _ai_installer(recordings_json, gateway=None):
     """A function that installs a fresh ``pylab_ai`` module with the request's recorded responses.
 
     The module is loaded from the file next to the harness before the learner's code runs, once per run (and per
-    output case), so nothing a program does to it, or to its recordings, carries over to the next run.
+    output case), so nothing a program does to it, or to its recordings, carries over to the next run. With
+    ``gateway`` (the AI final project, #20) it calls the real model through PyLab's endpoint instead.
     """
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), AI_MODULE + ".py")
     try:
@@ -279,7 +443,10 @@ def _ai_installer(recordings_json):
         module = type(sys)(AI_MODULE)
         module.__file__ = path
         exec(compiled, module.__dict__)
-        module._use_recordings(json.loads(recordings_json))
+        if gateway:
+            module._use_gateway(gateway["url"], gateway["token"])
+        else:
+            module._use_recordings(json.loads(recordings_json))
         sys.modules[AI_MODULE] = module
 
     return install
@@ -632,6 +799,19 @@ def _encode(value):
     return json.JSONEncoder(ensure_ascii=False, allow_nan=False).encode(value)
 
 
+def _gateway_of(raw):
+    """The AI final project's endpoint (#20) from the request: url, token and ``(host, port)``; None without one."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("url"), str) or not isinstance(raw.get("token"), str):
+        return None
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(raw["url"])
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return {"url": raw["url"], "token": raw["token"], "network": (parts.hostname.lower(), port)}
+
+
 def run_request(config_json):
     """Run one request and return the result line (nonce followed by JSON)."""
     global _hook_installed
@@ -644,7 +824,8 @@ def run_request(config_json):
     limit = int(cfg.get("maxOutputBytes", 64 * 1024))
     enforce = bool(cfg.get("enforceLimits", True))
     encode = _encode
-    install_ai = _ai_installer(json.dumps(cfg.get("ai") or []))
+    gateway = _gateway_of(cfg.get("aiGateway"))
+    install_ai = _ai_installer(json.dumps(cfg.get("ai") or []), gateway)
 
     linecache.cache[STUDENT_FILE] = (len(code), None, code.splitlines(True), STUDENT_FILE)
     stdout = _CappedStream(limit)
@@ -663,9 +844,7 @@ def run_request(config_json):
     real_input = builtins.input
     builtins.input = _quiet_input
     cancel_timer = _set_limits(cfg) if enforce else (lambda: None)
-    if not _hook_installed:
-        sys.addaudithook(_audit_hook)
-        _hook_installed = True
+    _install_guards(gateway["network"] if gateway else None)
 
     namespace = {"__name__": "solution" if tests else "__main__", "__file__": STUDENT_FILE, "__builtins__": __builtins__}
     try:

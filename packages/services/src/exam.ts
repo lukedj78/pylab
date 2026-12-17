@@ -1,14 +1,18 @@
+import { usdToEuros } from "@pylab/agent-kit";
 import {
+  AI_TRACK_BRANCHES_FROM,
   type Band,
   bandSchema,
   type JsonSchemaObject,
   type LearningPath,
   pathBands,
   type Skill,
+  type Track,
 } from "@pylab/contracts";
 import { type Curriculum, EXAM_PARTS, type ExamForm, type Item, type Localized } from "@pylab/curriculum";
 import {
   adminAuditRepository,
+  aiProjectCallRepository,
   codeSubmissionRepository,
   type Db,
   type ExamAttemptRow,
@@ -38,8 +42,9 @@ import {
   rubricMaxCalls,
   type SkillVerdict,
 } from "@pylab/exam";
-import { pathForBand, pathHasContent } from "@pylab/paths";
+import { aiTrackMap, pathForBand, pathHasContent } from "@pylab/paths";
 import {
+  canOpenAiTrack,
   type ExamReadiness,
   examReadiness,
   examReady,
@@ -48,6 +53,8 @@ import {
   trainingPlan,
 } from "@pylab/progress-policy";
 import type { RunResult } from "@pylab/sandbox";
+import { AI_PROJECT_RUN_SHARE, AiServiceUnavailableError, aiGatewayFor, newAiProjectRun } from "./ai-project-token.ts";
+import { aiProjectCapEur } from "./ai-spend.ts";
 import { trackProductEvent } from "./analytics.ts";
 import { loadCurriculum } from "./content.ts";
 import { ASSESSOR_TIMEOUT_MS } from "./exam-assessor.ts";
@@ -102,7 +109,17 @@ type ExamOptions = PracticeOptions & {
    */
   deadline?: Date;
   log?: Pick<Console, "error" | "warn">;
+  /**
+   * Which exam: a band's on the Python ladder (the default) or the AI track's (#20). Pages of the AI exam pass "ai";
+   * an attempt read by its id carries its own track.
+   */
+  track?: Track;
 };
+
+const trackOf = (options: ExamOptions): Track => options.track ?? "python";
+
+/** The rules an attempt was started under, for its band and track. */
+const rulesOf = (attempt: ExamAttemptRow) => examRules(attempt.band, attempt.rulesVersion, attempt.track);
 
 const langOf = (locale: string | undefined): "en" | "it" => (locale === "it" ? "it" : "en");
 
@@ -252,9 +269,9 @@ function itemOrThrow(curriculum: Curriculum, id: string): Item {
   return item;
 }
 
-function formOrThrow(curriculum: Curriculum, band: Band, version: number): ExamForm {
-  const form = examFormOf(curriculum, band, version);
-  if (!form) throw new Error(`exam ${band} has no version ${version}`);
+function formOrThrow(curriculum: Curriculum, band: Band, version: number, track: Track = "python"): ExamForm {
+  const form = examFormOf(curriculum, band, version, track);
+  if (!form) throw new Error(`exam ${track === "ai" ? "AI" : band} has no version ${version}`);
   return form;
 }
 
@@ -268,7 +285,7 @@ const skillOf = (form: ExamForm, itemId: string): Skill => {
 
 /** Where an attempt is: the part under way, its items, and when its time runs out. */
 function stateOf(curriculum: Curriculum, attempt: ExamAttemptRow, rows: readonly ExamResponseRow[]) {
-  const form = formOrThrow(curriculum, attempt.band, attempt.version);
+  const form = formOrThrow(curriculum, attempt.band, attempt.version, attempt.track);
   const parts = askedParts(form, attempt.carried);
   const answered = new Map(rows.map((row) => [row.itemId, row]));
   const index = parts.findIndex((part) => part.items.some((id) => !answered.has(id)));
@@ -313,7 +330,7 @@ function gradeOf(
     if (carried.has(skill)) continue;
     answers[skill] = { kind: "code", passed: form.items[skill].map(correct) };
   }
-  if (!carried.has("write_code") && examRules(attempt.band, attempt.rulesVersion).finalProject) {
+  if (!carried.has("write_code") && rulesOf(attempt).finalProject) {
     // The project's tests decide first; its rubric is asked only when they passed (gradeExam). One stored run is not
     // a verdict yet: the second is still to come.
     const project = answered.get(projectIdOf(attempt, form));
@@ -322,7 +339,11 @@ function gradeOf(
       rubric: rubricRuns.length >= 2 ? [...rubricRuns] : [],
     };
   }
-  return gradeExam(attempt.band, answers, { carried: attempt.carried, rulesVersion: attempt.rulesVersion });
+  return gradeExam(attempt.band, answers, {
+    carried: attempt.carried,
+    rulesVersion: attempt.rulesVersion,
+    track: attempt.track,
+  });
 }
 
 /** The verdicts of an attempt's rubric runs that held, as stored. */
@@ -471,6 +492,18 @@ async function finishAttempt(
  */
 async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions, fresh = false) {
   if (!attempt.promoted || !attempt.finishedAt) return;
+  // The AI track's exam earns no band (#20): passing it completes the track, which reads the passed attempt itself.
+  if (attempt.track === "ai") {
+    if (!fresh) return;
+    const db = options.db ?? getDb();
+    const past = await examRepository.finished(db, learner.userId, attempt.band, "ai");
+    await trackProductEvent("ai_exam_passed", learner.userId, {
+      attemptId: attempt.id,
+      retake: past.length > 1,
+      duration_seconds: Math.max(0, Math.round((attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000)),
+    });
+    return;
+  }
   const target = examTarget(attempt.band);
   const completes = target === attempt.band;
   const db = options.db ?? getDb();
@@ -500,7 +533,7 @@ async function applyPromotion(learner: Learner, attempt: ExamAttemptRow, options
 /** The learner's last finished attempt, with a lost promotion write repaired. */
 async function lastFinishedAttempt(learner: Learner, options: ExamOptions) {
   const db = options.db ?? getDb();
-  const last = await examRepository.lastFinished(db, learner.userId);
+  const last = await examRepository.lastFinished(db, learner.userId, trackOf(options));
   if (last) await applyPromotion(learner, last, { ...options, db });
   return last;
 }
@@ -511,7 +544,7 @@ async function lastFinishedAttempt(learner: Learner, options: ExamOptions) {
  */
 async function openAttempt(learner: Learner, options: ExamOptions) {
   const db = options.db ?? getDb();
-  const open = await examRepository.open(db, learner.userId);
+  const open = await examRepository.open(db, learner.userId, trackOf(options));
   if (!open) return null;
   const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, open.id);
@@ -550,7 +583,7 @@ async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: Exam
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, attempt.id);
-  const form = formOrThrow(curriculum, attempt.band, attempt.version);
+  const form = formOrThrow(curriculum, attempt.band, attempt.version, attempt.track);
   const verdict = gradeOf(
     attempt,
     form,
@@ -580,8 +613,9 @@ async function missedBy(learner: Learner, attempt: ExamAttemptRow, options: Exam
 /** What the past attempts at a band leave to the next one: the versions seen, the carried skills, the retake gate. */
 async function historyOf(learner: Learner, band: Band, now: Date, options: ExamOptions) {
   const db = options.db ?? getDb();
-  const rules = examRules(band);
-  const past = await examRepository.finished(db, learner.userId, band);
+  const track = trackOf(options);
+  const rules = examRules(band, undefined, track);
+  const past = await examRepository.finished(db, learner.userId, band, track);
   const carried = carriedSkills(
     band,
     past.map((row) => ({
@@ -604,7 +638,41 @@ async function historyOf(learner: Learner, band: Band, now: Date, options: ExamO
   return { past, carried, retake, rules, missed, sessionsSince };
 }
 
-/** E1: where the learner stands with the exam of their path's band. */
+/**
+ * E1 of the AI track's exam (#20): closed until the track is open (`no_path`), not written yet, passed once an
+ * attempt was, not ready until A1–A4 are done (A5 is optional), then ready or waiting for a retake like a band's exam.
+ * Its band is the one the track leaves from; passing it earns no band.
+ */
+async function aiExamStatus(
+  learner: Learner,
+  curriculum: Curriculum,
+  earnedBand: Band | null,
+  now: Date,
+  options: ExamOptions & { db: Db },
+): Promise<ExamStatus> {
+  const band = AI_TRACK_BRANCHES_FROM;
+  if (!canOpenAiTrack(earnedBand)) return { kind: "no_path" };
+  if (!examExists(curriculum, band, "ai")) return { kind: "no_exam", band };
+  const { past, carried, retake, rules } = await historyOf(learner, band, now, options);
+  if (past.some((attempt) => attempt.promoted)) return { kind: "passed", band, earned: band, completed: true };
+  const intro = introOf(band, band, formOrThrow(curriculum, band, 1, "ai"), carried, rules);
+  const lessons = await lessonProgressRepository.list(options.db, learner.userId);
+  const completed = new Set(lessons.filter((row) => row.completedAt).map((row) => row.lessonId));
+  if (!aiTrackMap(curriculum, completed).examOpen) return { kind: "not_ready", band, intro };
+  if (!retake.open) {
+    return { kind: "retake_closed", band, intro, opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing };
+  }
+  return { kind: "ready", band, intro, retake: past.length > 0 };
+}
+
+/** Whether the learner passed the AI track's exam (#20): the track is then completed. */
+export async function aiExamPassed(learner: Learner, options: PracticeOptions = {}): Promise<boolean> {
+  const db = options.db ?? getDb();
+  const past = await examRepository.finished(db, learner.userId, AI_TRACK_BRANCHES_FROM, "ai");
+  return past.some((attempt) => attempt.promoted);
+}
+
+/** E1: where the learner stands with the exam of their path's band (or, with `track` "ai", the AI track's exam). */
 export async function getExamStatus(learner: Learner, options: ExamOptions = {}): Promise<ExamStatus> {
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
@@ -614,16 +682,12 @@ export async function getExamStatus(learner: Learner, options: ExamOptions = {})
   const profile = await profileRepository.get(db, learner.userId);
   if (open) {
     const { attempt } = open;
-    const target = examTarget(attempt.band);
-    const intro = introOf(
-      attempt.band,
-      target,
-      open.state.form,
-      attempt.carried,
-      examRules(attempt.band, attempt.rulesVersion),
-    );
+    const target = attempt.track === "ai" ? attempt.band : examTarget(attempt.band);
+    const intro = introOf(attempt.band, target, open.state.form, attempt.carried, rulesOf(attempt));
     return { kind: open.assessing ? "assessing" : "in_progress", band: attempt.band, intro, attemptId: attempt.id };
   }
+  if (trackOf(options) === "ai")
+    return aiExamStatus(learner, curriculum, profile?.earnedBand ?? null, now, { ...options, db });
   const path: LearningPath | null = profile?.currentPath ?? null;
   if (!path) return { kind: "no_path" };
   const band = pathBands(path).from;
@@ -699,7 +763,7 @@ async function readinessOf(learner: Learner, path: LearningPath, options: ExamOp
 
 export async function getExamCard(learner: Learner, options: ExamOptions = {}): Promise<ExamCard> {
   const db = options.db ?? getDb();
-  const status = await getExamStatus(learner, { ...options, db });
+  const status = await getExamStatus(learner, { ...options, db, track: "python" });
   if (status.kind === "no_path") return { kind: "none" };
   if (status.kind === "passed") {
     return { kind: "passed", band: status.band, earned: status.earned, completed: status.completed };
@@ -725,6 +789,7 @@ export async function startExam(learner: Learner, options: ExamOptions & { seed?
   const status = await getExamStatus(learner, { ...options, db });
   if (status.kind === "in_progress" || status.kind === "assessing") return { attemptId: status.attemptId };
   if (status.kind !== "ready") throw new PracticeError("not_reachable", `the exam is not open (${status.kind})`);
+  const track = trackOf(options);
   const { past, carried, rules } = await historyOf(learner, status.band, now, { ...options, db });
   const version = pickVersion(
     status.band,
@@ -735,12 +800,15 @@ export async function startExam(learner: Learner, options: ExamOptions & { seed?
   const curriculum = await loadCurriculum({ ...options, db });
   const { attempt, created } = await examRepository.start(db, learner.userId, {
     band: status.band,
+    track,
     version,
     rulesVersion: rules.version,
     carried,
-    formContentVersion: curriculum.formVersionOf({ band: status.band, version }) ?? null,
+    formContentVersion:
+      curriculum.formVersionOf({ band: status.band, version, ...(track === "ai" ? { track } : {}) }) ?? null,
   });
-  if (created) {
+  // The AI exam's own events are its project's (ai_project_started, ai_project_submitted) and ai_exam_passed (#21).
+  if (created && track === "python") {
     await trackProductEvent("exam_started", learner.userId, {
       target: status.intro.target,
       retake: past.length > 0,
@@ -758,6 +826,8 @@ export type ExamView =
   | {
       readonly kind: "item";
       readonly attemptId: string;
+      /** The Python ladder's exam, or the AI track's (#20). */
+      readonly track: Track;
       readonly band: Band;
       readonly target: Band;
       readonly item: ClientItem;
@@ -770,6 +840,11 @@ export type ExamView =
       readonly partsAsked: readonly ExamPart[];
       /** The final project (part 4): one longer exercise with a brief, judged by its tests and the rubric. */
       readonly project: boolean;
+      /**
+       * The AI exam's project (#20): it calls a real model, its Run goes to the server, and the attempt's spend is capped.
+       * Spent so far and the cap, in euros; Runs may use `runShare` of the cap, the rest is kept for the hand-in.
+       */
+      readonly aiProject: { readonly spentEur: number; readonly capEur: number; readonly runShare: number } | null;
       readonly endsAt: Date;
       /** The part's items in order, and which are handed in (never whether they were right). */
       readonly items: readonly { readonly id: string; readonly done: boolean }[];
@@ -800,11 +875,20 @@ export async function getExamView(
   const closed = current.part === 1;
   const itemId =
     !closed && options.itemId && pending.includes(options.itemId) ? options.itemId : (pending[0] as string);
+  const aiProject =
+    attempt.track === "ai" && current.project
+      ? {
+          spentEur: usdToEuros(await aiProjectCallRepository.spent(db, learner.userId, attempt.id)),
+          capEur: await aiProjectCapEur(db),
+          runShare: AI_PROJECT_RUN_SHARE,
+        }
+      : null;
   return {
     kind: "item",
     attemptId: attempt.id,
+    track: attempt.track,
     band: attempt.band,
-    target: examTarget(attempt.band),
+    target: attempt.track === "ai" ? attempt.band : examTarget(attempt.band),
     item: clientItem(itemOrThrow(curriculum, itemId)),
     skill: skillOf(state.form, itemId),
     part: current.part,
@@ -812,6 +896,7 @@ export async function getExamView(
     parts: state.parts.length,
     partsAsked: state.parts.map((part) => part.part),
     project: current.project,
+    aiProject,
     endsAt: current.endsAt,
     items: current.items.map((id) => ({ id, done: state.answered.has(id) })),
     position: current.items.indexOf(itemId) + 1,
@@ -833,7 +918,7 @@ export async function answerExam(
   learner: Learner,
   answer: ExamAnswer,
   options: CheckOptions & ExamOptions = {},
-): Promise<{ done: boolean; assessing?: boolean }> {
+): Promise<{ done: boolean; assessing?: boolean; capReached?: boolean; track?: "ai" }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
   const attempt = await examRepository.get(db, learner.userId, answer.attemptId);
@@ -846,9 +931,16 @@ export async function answerExam(
   }
   const item = itemOrThrow(curriculum, answer.itemId);
   const skill = skillOf(state.form, item.id);
+  // The AI exam's project (#20): its hand-in calls the real model, through PyLab's endpoint, with a token of its own.
+  const aiRun =
+    attempt.track === "ai" && item.id === state.form.project
+      ? newAiProjectRun({ attemptId: attempt.id, userId: learner.userId, phase: "hand_in" }, options.now)
+      : null;
 
   let correct: boolean;
   let choice: number | null = null;
+  let tests: { passed: number; total: number } | null = null;
+  let capReached = false;
   if (item.kind === "multiple_choice" || item.kind === "predict_output") {
     if (answer.kind !== "choice") throw new PracticeError("bad_request", "a closed item takes a choice");
     if (!Number.isInteger(answer.choice) || answer.choice < 0 || answer.choice >= item.options.length) {
@@ -868,12 +960,22 @@ export async function answerExam(
     // When the sandbox itself fails, run() throws: nothing is recorded and the hand-in can be tried again. A
     // "crashed" result is the learner's own program dying (os._exit, the memory limit): a failed hand-in like any other.
     const runner = options.runner ?? serverRunner();
-    const result: RunResult = await runner.run(gradingRequest(item, answer.code));
+    const result: RunResult = await runner.run(
+      gradingRequest(item, answer.code),
+      aiRun ? { aiGateway: aiGatewayFor(aiRun.token) } : {},
+    );
+    if (aiRun) {
+      // A call the provider did not answer leaves no outcome: nothing is stored, and the learner hands in again.
+      const calls = await aiProjectCallRepository.run(db, learner.userId, aiRun.runId);
+      if (calls.failed > 0) throw new AiServiceUnavailableError();
+      capReached = calls.refused > 0;
+    }
     const results = item.tests.map((test) => ({
       name: test.name,
       passed: result.tests.find((run) => run.name === test.name)?.passed === true,
     }));
     correct = result.allPassed && results.every((test) => test.passed);
+    tests = { passed: results.filter((test) => test.passed).length, total: results.length };
     // Another tab handed this in while it ran: that answer counts, this run is not stored as a scored submission.
     const now = await examRepository.responses(db, learner.userId, attempt.id);
     if (now.some((row) => row.itemId === item.id)) throw new PracticeError("conflict", "stale answer");
@@ -918,14 +1020,135 @@ export async function answerExam(
     attempt,
     row ? await examRepository.responses(db, learner.userId, attempt.id) : rows,
   );
-  if (after.current) return { done: false };
+  if (attempt.track === "ai" && row)
+    await aiProjectEvents(learner, attempt, current, after.current, { correct, tests, db });
+  // The AI exam's answers say so (the page follows its own pages); a Python exam's are as they always were.
+  const extra = {
+    ...(attempt.track === "ai" ? { track: "ai" as const } : {}),
+    ...(capReached ? { capReached: true } : {}),
+  };
+  if (after.current) return { done: false, ...extra };
   const end = await finishAttempt(learner, attempt, after.form, after.answered, { ...options, db });
-  return { done: true, ...(end === "assessing" ? { assessing: true } : {}) };
+  return { done: true, ...(end === "assessing" ? { assessing: true } : {}), ...extra };
+}
+
+/**
+ * The AI project's events (#21 contracts): `ai_project_started` when the answer just stored opens the project part,
+ * `ai_project_submitted` when it was the project's hand-in, with the attempt's model calls and spend.
+ */
+async function aiProjectEvents(
+  learner: Learner,
+  attempt: ExamAttemptRow,
+  before: { readonly project: boolean },
+  after: { readonly project: boolean } | null,
+  input: { correct: boolean; tests: { passed: number; total: number } | null; db: Db },
+) {
+  const { db } = input;
+  if (!before.project && after?.project) {
+    const past = await examRepository.finished(db, learner.userId, attempt.band, "ai");
+    await trackProductEvent("ai_project_started", learner.userId, { attemptId: attempt.id, retake: past.length > 0 });
+  }
+  if (before.project && input.tests) {
+    const calls = (await aiProjectCallRepository.ofAttempt(db, learner.userId, attempt.id)).filter(
+      (call) => call.status === "settled",
+    );
+    const usd = calls.reduce((sum, call) => sum + (call.costUsd ?? 0), 0);
+    await trackProductEvent("ai_project_submitted", learner.userId, {
+      attemptId: attempt.id,
+      passed: input.correct,
+      testsPassed: input.tests.passed,
+      testsTotal: input.tests.total,
+      modelCalls: calls.length,
+      costCents: Math.round(usdToEuros(usd) * 100),
+    });
+  }
+}
+
+/**
+ * Whether an attempt is the AI exam's, still open and at its final project, not handed in yet: the only time its
+ * program may call the real model (PyLab's endpoint asks before every call, #20).
+ */
+export async function aiProjectOpen(
+  learner: Learner,
+  attemptId: string,
+  options: PracticeOptions & { phase?: "run" | "hand_in"; now?: Date } = {},
+) {
+  const db = options.db ?? getDb();
+  const attempt = await examRepository.get(db, learner.userId, attemptId);
+  if (attempt?.track !== "ai" || attempt.finishedAt) return false;
+  const curriculum = await loadCurriculum({ ...options, db });
+  const state = stateOf(curriculum, attempt, await examRepository.responses(db, learner.userId, attempt.id));
+  if (state.current?.project !== true || state.answered.has(state.form.project ?? "")) return false;
+  // Runs stop with the project's time; the hand-in (sent when time runs out too) keeps its own token until recorded.
+  if (options.phase !== "hand_in" && (options.now ?? new Date()) > state.current.endsAt) return false;
+  return true;
+}
+
+/** What a Run of the AI project shows (E2): the program's output on the example, and what its calls met. */
+export type AiProjectRun = {
+  readonly status: RunResult["status"];
+  readonly stdout: string;
+  readonly outputTruncated: boolean;
+  readonly error: RunResult["error"];
+  /** The cap (or the Runs' share of it) refused a call: the page says the cap is reached. */
+  readonly capReached: boolean;
+  /** The provider did not answer a call: nothing was charged, the page offers to try again. */
+  readonly unavailable: boolean;
+  /** The attempt's spend after this Run, and the cap, in euros. */
+  readonly spentEur: number;
+  readonly capEur: number;
+};
+
+/**
+ * "Run" on the AI exam's project (#20): the program runs in the server sandbox on the example's input, calling the
+ * real model through PyLab's endpoint with a token of this run. Its calls count against the Runs' share of the cap.
+ * Nothing is graded and nothing is stored but the calls; the exam's own run cap applies.
+ */
+export async function runAiProject(
+  learner: Learner,
+  input: { attemptId: string; code: string },
+  options: CheckOptions & ExamOptions = {},
+): Promise<AiProjectRun> {
+  const db = options.db ?? getDb();
+  if (typeof input.code !== "string" || input.code.length > 100_000) {
+    throw new PracticeError("bad_request", "code too long");
+  }
+  if (!(await aiProjectOpen(learner, input.attemptId, { ...options, db, phase: "run" }))) {
+    throw new PracticeError("conflict", "the project is not open");
+  }
+  const attempt = await examRepository.get(db, learner.userId, input.attemptId);
+  const curriculum = await loadCurriculum({ ...options, db });
+  const form = attempt ? formOrThrow(curriculum, attempt.band, attempt.version, "ai") : undefined;
+  const item = form?.project ? itemOrThrow(curriculum, form.project) : undefined;
+  if (!item || item.kind === "multiple_choice" || item.kind === "predict_output") {
+    throw new PracticeError("not_found", "no project");
+  }
+  const quota = await consumeDailyQuota(learner, "exam_run", { ...options, db });
+  if (!quota.allowed) throw new DailyLimitError("exam_run", quota.limit);
+  const run = newAiProjectRun({ attemptId: input.attemptId, userId: learner.userId, phase: "run" }, options.now);
+  const example = item.tests.find((test) => !test.hidden);
+  const result = await (options.runner ?? serverRunner()).run(
+    { code: input.code, ...(example?.stdin ? { stdin: example.stdin } : {}) },
+    { aiGateway: aiGatewayFor(run.token) },
+  );
+  const calls = await aiProjectCallRepository.run(db, learner.userId, run.runId);
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    outputTruncated: result.outputTruncated,
+    error: result.error,
+    capReached: calls.refused > 0,
+    unavailable: calls.failed > 0,
+    spentEur: usdToEuros(await aiProjectCallRepository.spent(db, learner.userId, input.attemptId)),
+    capEur: await aiProjectCapEur(db),
+  };
 }
 
 /** E3 (and E4, #31): the last finished attempt, as the result page shows it. */
 export type ExamOutcome = {
   readonly attemptId: string;
+  /** The Python ladder's exam, or the AI track's (#20): passing that one completes the track, never a band. */
+  readonly track: Track;
   readonly band: Band;
   readonly target: Band;
   readonly promoted: boolean;
@@ -992,7 +1215,7 @@ async function projectOutcome(
   answered: ReadonlyMap<string, ExamResponseRow>,
   db: Db,
 ): Promise<ProjectOutcome | null> {
-  if (attempt.carried.includes("write_code") || !examRules(attempt.band, attempt.rulesVersion).finalProject) {
+  if (attempt.carried.includes("write_code") || !rulesOf(attempt).finalProject) {
     return null;
   }
   const projectId = projectIdOf(attempt, form);
@@ -1022,12 +1245,12 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
   if (!last) return null;
   const curriculum = await loadCurriculum({ ...options, db });
   const rows = await examRepository.responses(db, learner.userId, last.id);
-  const form = formOrThrow(curriculum, last.band, last.version);
+  const form = formOrThrow(curriculum, last.band, last.version, last.track);
   const answered = new Map(rows.map((row) => [row.itemId, row]));
   const verdict = gradeOf(last, form, answered, await storedRubric(learner, last, db));
   if (verdict.status !== "decided") throw new Error(`exam attempt ${last.id} is finished but its grade is not`);
   const carried = new Set<Skill>(last.carried);
-  const rules = examRules(last.band, last.rulesVersion);
+  const rules = rulesOf(last);
   // The final project is shown inside writing code (`project`), not as a part of its own.
   const parts = EXAM_PARTS.filter((part): part is ItemPart => !part.project).map((part) => {
     const skills: readonly Skill[] = part.skills;
@@ -1042,15 +1265,17 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
       needed: neededFor(part.part, rules),
     };
   });
-  const target = examTarget(last.band);
-  // The top band's exam completes the scale: no path follows it.
-  const nextPath = nextBand(last.band) ? pathForBand(target) : null;
+  const ai = last.track === "ai";
+  const target = ai ? last.band : examTarget(last.band);
+  // The top band's exam completes the scale, the AI exam its track: no path follows either.
+  const nextPath = !ai && nextBand(last.band) ? pathForBand(target) : null;
   return {
     attemptId: last.id,
+    track: last.track,
     band: last.band,
     target,
     promoted: last.promoted === true,
-    completesScale: nextBand(last.band) === null,
+    completesScale: !ai && nextBand(last.band) === null,
     finishedAt: last.finishedAt ?? last.startedAt,
     parts,
     skills: verdict.skills,
@@ -1058,8 +1283,36 @@ export async function getExamOutcome(learner: Learner, options: ExamOptions = {}
     nextPath,
     nextPathReady: nextPath ? pathHasContent(curriculum, nextPath) : false,
     partialValidDays: rules.partialValidDays,
-    training: last.promoted ? null : await trainingFor(learner, last.id, { ...options, db }),
+    training: last.promoted
+      ? null
+      : ai
+        ? await aiTraining(learner, last, { ...options, db })
+        : await trainingFor(learner, last.id, { ...options, db }),
   };
+}
+
+/**
+ * E4 of the AI exam (#20): what to train (the objectives missed) and when a new attempt opens. The AI track has no
+ * session plan of its own: its lessons stay open on Percorso, and practice on the objectives missed counts.
+ */
+async function aiTraining(learner: Learner, attempt: ExamAttemptRow, options: ExamOptions & { db: Db }) {
+  const curriculum = await loadCurriculum(options);
+  const { past, retake, missed } = await historyOf(learner, attempt.band, options.now ?? new Date(), {
+    ...options,
+    track: "ai",
+  });
+  if (past.at(-1)?.id !== attempt.id) return null;
+  return {
+    band: attempt.band,
+    attemptId: attempt.id,
+    missed: missed.flatMap((id) => {
+      const objective = curriculum.getObjective(id);
+      return objective ? [{ id, focus: objective.focus }] : [];
+    }),
+    sessions: [],
+    next: null,
+    retry: retake.open ? null : { opensOn: retake.opensOn, sessionsMissing: retake.sessionsMissing },
+  } satisfies Training;
 }
 
 /** The training after this attempt, when it is the last one on the learner's current path. */
@@ -1087,6 +1340,8 @@ export type Training = {
  * the practice days on them since; the retry gate is @pylab/exam's.
  */
 export async function getTraining(learner: Learner, options: ExamOptions = {}): Promise<Training | null> {
+  // The path's training is the Python ladder's; the AI exam's lives in its outcome (`aiTraining`).
+  if (trackOf(options) !== "python") return null;
   const db = options.db ?? getDb();
   const now = options.now ?? new Date();
   const curriculum = await loadCurriculum({ ...options, db });
@@ -1308,7 +1563,7 @@ async function assessmentOf(
   options: ExamOptions & { db: Db },
 ): Promise<ExamAssessment | null> {
   const { db } = options;
-  const rules = examRules(attempt.band, attempt.rulesVersion);
+  const rules = rulesOf(attempt);
   if (!rules.rubric || !form.project) return null;
   const rows = await examRepository.rubricRuns(db, learner.userId, attempt.id);
   const plan = rubricPlan(rows, rules.rubric);
@@ -1354,7 +1609,7 @@ export async function assessFinalProject(
 ): Promise<"finished" | "assessing" | "none"> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const attemptId = input.attemptId ?? (await examRepository.open(db, learner.userId))?.id;
+  const attemptId = input.attemptId ?? (await examRepository.open(db, learner.userId, trackOf(options)))?.id;
   if (!attemptId) return "none";
   const assessed = await assessedAttempt(curriculum, learner, attemptId, db);
   if (!assessed) return "none";
@@ -1375,8 +1630,13 @@ export async function reassessExam(
   assertCan(actor, { exam: ["reassess"] });
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const open = await examRepository.open(db, target.userId);
-  const assessed = open ? await assessedAttempt(curriculum, target, open.id, db) : null;
+  // The attempt waiting for its rubric, on either track (a learner may sit the AI exam beside the Python ladder's).
+  let assessed: Awaited<ReturnType<typeof assessedAttempt>> = null;
+  for (const track of ["python", "ai"] as const) {
+    const open = await examRepository.open(db, target.userId, track);
+    assessed = open ? await assessedAttempt(curriculum, target, open.id, db) : null;
+    if (assessed) break;
+  }
   if (!assessed) return { outcome: "none" };
   const { attempt } = assessed;
   if (leaseHeld(attempt, options)) return { outcome: "running", attemptId: attempt.id };

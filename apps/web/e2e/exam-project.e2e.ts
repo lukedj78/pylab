@@ -38,7 +38,7 @@ async function p4Learner(page: Page, who: string) {
 }
 
 /**
- * The attempt E1 would start once the P4→P5 lessons are written (they are not yet): version 1, the current rules,
+ * The attempt E1 would start at the end of the P4→P5 lessons, which the fake curriculum does not have: version 1, the current rules,
  * parts 1 and 3 carried from an earlier attempt, so the run asks part 2 (the exercises and the project).
  */
 async function startAttempt(userId: string) {
@@ -151,10 +151,8 @@ test("a stuck review waits for a person, and an admin resumes it", async ({ page
   // I1: the admin resumes the assessment from the run that failed; the action is recorded.
   const admin = await (await browser.newContext()).newPage();
   await signInWithCode(admin, ADMIN_EMAIL);
-  await admin.goto("/en/app/admin/users");
-  const row = admin.getByTestId("admin-user-row").filter({ hasText: email });
-  await row.getByRole("button", { name: `Actions for ${email}` }).click();
-  await admin.getByRole("menuitem", { name: say(lang, "AdminUsers.actions.reassess") }).click();
+  await admin.goto(`/en/app/admin/users/${userId}`);
+  await admin.getByRole("button", { name: say(lang, "AdminUsers.actions.reassess") }).click();
   await admin
     .getByRole("dialog")
     .getByRole("button", { name: say(lang, "AdminUsers.dialogs.reassess.confirm") })

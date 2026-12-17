@@ -24,6 +24,7 @@ export const agentActions = [
   "draft_exercise",
   "plan_next_session",
   "review_final_project",
+  "call_model_for_ai_project",
   "show_practice_solution",
   "switch_learning_path",
   "change_subscription",
@@ -51,6 +52,9 @@ export const agentAuthority = {
   plan_next_session: { authority: "alone" },
   // Only the open part of a P4–P5 final project: readability and structure. Correctness is the tests' job.
   review_final_project: { authority: "alone" },
+  // The AI exam's final project (#20): the learner's program calls a real model through PyLab's endpoint, which calls
+  // it alone but only within the cap per attempt (refused past it), with the key on the server, never in the sandbox.
+  call_model_for_ai_project: { authority: "alone" },
   show_practice_solution: {
     authority: "ask_first",
     consent: "Do you want to see the solution? The exercise will not count as solved.",

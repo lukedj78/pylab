@@ -1634,3 +1634,13 @@
     animation: home-fade-up calc(300ms * var(--motion-speed)) var(--ease-out) calc(var(--i) * 100ms) backwards;
   }
 }
+
+/* The AI branch drawn in on the opening screen (TrackMini, board N4): the stroke only, 300 ms; none under reduced motion. */
+@keyframes track-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

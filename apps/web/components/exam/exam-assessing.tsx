@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
+import { type ExamTrack, examBase } from "@/lib/exam-paths";
 
 type State = ExamAssessment["state"];
 
@@ -28,7 +29,7 @@ const START_GAP_MS = 20_000;
  * so and tries again by itself at the time the server gives, or at once on "Try again now". A review stuck twice waits
  * for a person (I1), and the page says that too.
  */
-export function ExamAssessing({ assessment }: { assessment: ExamAssessment }) {
+export function ExamAssessing({ assessment, track = "python" }: { assessment: ExamAssessment; track?: ExamTrack }) {
   const t = useTranslations("ExamAssessment");
   const format = useFormatter();
   const router = useRouter();
@@ -37,23 +38,26 @@ export function ExamAssessing({ assessment }: { assessment: ExamAssessment }) {
   const [now, setNow] = useState<number | null>(null);
   const lastStart = useRef(0);
 
-  const start = useCallback(async (force = false) => {
-    if (!force && Date.now() - lastStart.current < START_GAP_MS) return;
-    lastStart.current = Date.now();
-    setState("running");
-    try {
-      await retryAssessmentAction();
-    } catch {
-      // The next poll says where it stands.
-    }
-  }, []);
+  const start = useCallback(
+    async (force = false) => {
+      if (!force && Date.now() - lastStart.current < START_GAP_MS) return;
+      lastStart.current = Date.now();
+      setState("running");
+      try {
+        await retryAssessmentAction(track);
+      } catch {
+        // The next poll says where it stands.
+      }
+    },
+    [track],
+  );
 
   useEffect(() => {
     let alive = true;
     const apply = (poll: AssessmentPoll) => {
       if (!alive || !poll.ok) return;
       if (poll.state === "decided") {
-        router.replace("/app/exam/result");
+        router.replace(`${examBase(track)}/result`);
         router.refresh();
         return;
       }
@@ -65,7 +69,7 @@ export function ExamAssessing({ assessment }: { assessment: ExamAssessment }) {
     const tick = async () => {
       setNow(Date.now());
       try {
-        apply(await examAssessmentAction());
+        apply(await examAssessmentAction(track));
       } catch {
         // Offline for a moment: the next tick asks again.
       }
@@ -77,7 +81,7 @@ export function ExamAssessing({ assessment }: { assessment: ExamAssessment }) {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [router]);
+  }, [router, track]);
 
   // Nobody is asking: start it. Not answered: start it again once the retry time comes.
   useEffect(() => {

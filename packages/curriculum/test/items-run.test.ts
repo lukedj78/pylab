@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getItem, ITEMS, MODULES, pathSteps } from "../scripts/content-under-test.ts";
+import { AI_STEPS, getItem, ITEMS, MODULES, pathSteps } from "../scripts/content-under-test.ts";
 import { BLANK, type Construct, fillTemplate, type Item, type ItemTest } from "../src/index.ts";
 import { constructsOf, runPython } from "./python.ts";
 
@@ -24,6 +24,8 @@ function referenceProgram(item: Exclude<Item, { kind: "multiple_choice" | "predi
 describe("reference solutions pass every test", () => {
   for (const item of ITEMS) {
     if (item.kind === "multiple_choice" || item.kind === "predict_output") continue;
+    // An item that talks to the simulated model needs its recordings: `pnpm items:eval` runs it with them, on both runners.
+    if (item.ai?.length) continue;
     it(item.id, () => {
       expect(failures(referenceProgram(item), item.tests)).toEqual([]);
     });
@@ -93,9 +95,19 @@ describe("the path is linear: nothing is used before its lesson introduces it", 
     required?: readonly Construct[];
   }[] = [];
   const introduced = new Set<Construct>();
-  for (const step of pathSteps()) {
-    if ("discover" in step) for (const construct of step.introduces) introduced.add(construct);
-    const allowed = new Set(introduced);
+  // The AI track branches off after P3: its programs may use what P1–P3 introduced, never a P4 or P5 construct.
+  const throughP3 = new Set(
+    MODULES.filter((module) => ["P1", "P2", "P3"].includes(module.band)).flatMap((module) => module.lessons),
+  );
+  const aiIntroduced = new Set<Construct>();
+  const steps = [...pathSteps().map((step) => ({ step, ai: false })), ...AI_STEPS.map((step) => ({ step, ai: true }))];
+  for (const { step, ai } of steps) {
+    if (!ai && "discover" in step && throughP3.has(step)) {
+      for (const construct of step.introduces) aiIntroduced.add(construct);
+    }
+    const into = ai ? aiIntroduced : introduced;
+    if ("discover" in step) for (const construct of step.introduces) into.add(construct);
+    const allowed = new Set(into);
     if ("discover" in step) programs.push({ where: `${step.id} example`, source: step.discover.example.code, allowed });
     const ids = "discover" in step ? [...step.practice, ...step.check] : [step.item];
     for (const id of ids) {

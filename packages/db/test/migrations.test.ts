@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { testDatabase } from "./db.ts";
 
 const USER_OWNED = [
+  "ai_project_calls",
   "billing_events",
   "code_submissions",
   "daily_usage",
@@ -16,19 +17,24 @@ const USER_OWNED = [
   "review_cards",
   "review_logs",
   "subscriptions",
+  "track_progress",
   "user_profiles",
 ];
 
 /**
  * No row-level security: Better Auth's tables, its rate limiter and the sign-up invites (read outside any user context),
  * the admin record, the AI spend ledger and the monthly sandbox count (no user id, no content; the ledger is
- * append-only for the application role), and the curriculum (no user id; read-only for the application role, which has no privilege on content_keys: content.test.ts).
+ * append-only for the application role), and the curriculum (no user id; read-only for the application role, which
+ * has no privilege on content_keys: content.test.ts; its row-level security, not forced, binds only content_author:
+ * author.test.ts) and the author API keys.
  */
 const UNOWNED = [
   "account",
   "admin_audit",
   "ai_usage",
   "app_settings",
+  "author_keys",
+  "content_check_runs",
   "content_entries",
   "content_keys",
   "content_releases",

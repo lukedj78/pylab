@@ -1,5 +1,6 @@
 "use client";
 
+import { type DocRef, docLinksOf } from "@pylab/curriculum";
 import type { ClientItem } from "@pylab/services";
 import { useEveAgent } from "eve/react";
 import { useTranslations } from "next-intl";
@@ -29,6 +30,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { tutorContext } from "@/lib/tutor-context";
 import { draftKey } from "./code-item";
+import { TextWithDocLinks } from "./doc-links";
 import type { Lang, TutorRequest } from "./types";
 
 const MAX_HINTS = 3;
@@ -45,6 +47,8 @@ type Props = {
   lessonId: string;
   lang: Lang;
   item: ClientItem | null;
+  /** The lesson's official docs references: the tutor may cite them, and only them. */
+  docRefs: readonly DocRef[];
   /** Hints the learner already used on this item (from the saved progress). */
   hints: number;
   request: TutorRequest | null;
@@ -69,6 +73,7 @@ function TutorPanel({
   lessonId,
   lang,
   item,
+  docRefs,
   hints,
   request,
   onRequestHandled,
@@ -138,9 +143,12 @@ function TutorPanel({
     else void explain(request.code, request.error);
   });
 
-  // Free questions go to the agent, with the lesson and the item as context (never the solution).
+  // Free questions go to the agent, with the lesson, the item and its docs links as context (never the solution).
   const agent = useEveAgent({
-    prepareSend: (input) => ({ ...input, clientContext: tutorContext(lessonId, lang, item, currentCode()) }),
+    prepareSend: (input) => ({
+      ...input,
+      clientContext: tutorContext(lessonId, lang, item, currentCode(), docLinksOf(docRefs, lang)),
+    }),
   });
   const chat = agent.messages.flatMap((message) => {
     const text = message.parts
@@ -181,7 +189,9 @@ function TutorPanel({
             entry.kind === "hint" ? (
               <div key={entry.id} className="grid gap-1.5 rounded-surface bg-violet-soft p-4" data-testid="tutor-hint">
                 <p className={`${eyebrowClass} text-violet`}>{t("hintOf", { level: entry.level, of: MAX_HINTS })}</p>
-                <p className="m-0 text-sm leading-body">{entry.text}</p>
+                <p className="m-0 text-sm leading-body">
+                  <TextWithDocLinks text={entry.text} lang={lang} />
+                </p>
               </div>
             ) : entry.kind === "explain" ? (
               <div
@@ -208,7 +218,7 @@ function TutorPanel({
                   : "me-8 whitespace-pre-wrap rounded-surface border border-halo p-3 text-sm leading-body"
               }
             >
-              {message.text}
+              {message.role === "user" ? message.text : <TextWithDocLinks text={message.text} lang={lang} />}
             </div>
           ))}
           {thinking && <p className="m-0 text-sm text-muted-foreground">{t("thinking")}</p>}

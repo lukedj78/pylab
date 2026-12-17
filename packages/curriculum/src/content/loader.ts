@@ -1,10 +1,12 @@
 import type { ExamForm } from "../exam/index.ts";
-import type { Item, Lesson, Mistake, Module, ModuleProject, Objective } from "../types.ts";
+import type { AiModule, Item, Lesson, Mistake, Module, ModuleProject, Objective } from "../types.ts";
 import type { Band } from "../vocabulary.ts";
 import {
+  type AiModuleEntry,
   assembleItem,
   type ContentType,
   examFormId,
+  isAiModuleEntry,
   isItemContentType,
   type ModuleEntry,
   PUBLIC_SCHEMAS,
@@ -39,7 +41,10 @@ export interface CurriculumContent {
   readonly release: number;
   readonly objectives: readonly Objective[];
   readonly mistakes: readonly Mistake[];
+  /** The Python ladder's modules (P1–P5), in path order. */
   readonly modules: readonly Module[];
+  /** The "Python for AI" track's modules (A1–A5), in order: never part of a Python path. */
+  readonly aiModules: readonly AiModule[];
   /** The practice bank. */
   readonly items: readonly Item[];
   readonly examItems: readonly Item[];
@@ -142,7 +147,37 @@ export function buildContent(release: number, rows: readonly ContentRow[]): Curr
 
   const used = new Set<string>();
   const modules: Module[] = [];
-  for (const entry of of<ModuleEntry>("module")) {
+  const aiModules: AiModule[] = [];
+  const moduleEntries = of<ModuleEntry | AiModuleEntry>("module");
+  for (const entry of moduleEntries.filter(isAiModuleEntry)) {
+    const planned = [...entry.objectives, ...[...entry.plan.lessons, entry.plan.project].flatMap((s) => s.objectives)];
+    for (const id of new Set(planned)) {
+      if (!objectiveIds.has(id)) problems.push(`module ${entry.id}: no objective ${id}`);
+    }
+    const ids = [...entry.lessons, ...(entry.project ? [entry.project] : [])];
+    for (const id of ids) {
+      if (used.has(id)) problems.push(`module ${entry.id}: lesson ${id} is in two modules`);
+      used.add(id);
+    }
+    const missing = ids.filter((id) => !lessons.has(id));
+    if (missing.length > 0) {
+      problems.push(`module ${entry.id}: no lesson ${missing.join(", ")}`);
+      continue;
+    }
+    const lessonSteps = entry.lessons.map((id) => lessons.get(id) as Lesson | ModuleProject);
+    const project = entry.project ? (lessons.get(entry.project) as Lesson | ModuleProject) : null;
+    if (lessonSteps.some((step) => "item" in step) || (project && !("item" in project))) {
+      problems.push(`module ${entry.id}: lessons and project are mixed up`);
+      continue;
+    }
+    for (const step of [...lessonSteps, ...(project ? [project] : [])]) {
+      for (const id of step.objectives) {
+        if (!entry.objectives.includes(id)) problems.push(`lesson ${step.id}: objective ${id} is not of ${entry.id}`);
+      }
+    }
+    aiModules.push({ ...entry, lessons: lessonSteps as Lesson[], project: project as ModuleProject | null });
+  }
+  for (const entry of moduleEntries.filter((e): e is ModuleEntry => !isAiModuleEntry(e))) {
     const steps = [...entry.lessons, entry.project].map((id) => {
       if (used.has(id)) problems.push(`module ${entry.id}: lesson ${id} is in two modules`);
       used.add(id);
@@ -169,6 +204,7 @@ export function buildContent(release: number, rows: readonly ContentRow[]): Curr
     objectives,
     mistakes,
     modules,
+    aiModules,
     items,
     examItems,
     placementItems,

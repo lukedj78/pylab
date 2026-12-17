@@ -7,7 +7,7 @@ CREATE TABLE "sandbox_usage" (
 --> statement-breakpoint
 ALTER TABLE "code_submissions" ADD CONSTRAINT "code_submissions_server_pass_check" CHECK (not "code_submissions"."passed" or "code_submissions"."runner" = 'server') NOT VALID;
 --> statement-breakpoint
--- NOT VALID above: new and updated rows must obey it; rows stored from a browser report before #205 stay as history
+-- NOT VALID above: new and updated rows must obey it; rows stored from a browser report before #6 stay as history
 -- (they no longer solve an item: the practice queries read only server runs).
 -- Hand-written below this line (drizzle-kit does not manage grants). A monthly counter of the server sandboxes created:
 -- no row-level security (counts only, no user id, no content), written by the grading code and read by the admin page.

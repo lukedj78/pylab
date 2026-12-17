@@ -1,13 +1,21 @@
 import { type AiPurpose, aiCall } from "@pylab/agent-kit";
-import { type Curriculum, type Item, type Localized, visibleTests } from "@pylab/curriculum";
-import { getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
+import {
+  type Curriculum,
+  DOC_REFS,
+  docLinksOf,
+  type Item,
+  keepDocLinks,
+  type Localized,
+  visibleTests,
+} from "@pylab/curriculum";
+import { type Db, getDb, hintRepository, lessonProgressRepository, MAX_HINTS } from "@pylab/db";
 import { explainCommonError } from "@pylab/feedback";
-import { lessonPages, pathOfStep, placeOf } from "@pylab/paths";
+import { isProject, lessonPages } from "@pylab/paths";
 import { generateText } from "ai";
 import { trackProductEvent } from "./analytics.ts";
 import { type ContentOptions, loadCurriculum } from "./content.ts";
 import type { Learner } from "./learner.ts";
-import { PracticeError, type PracticeOptions } from "./practice.ts";
+import { openStepOf, PracticeError, type PracticeOptions } from "./practice.ts";
 import { consumeTutorMessage, DailyLimitError, type QuotaOptions } from "./usage-limits.ts";
 
 /**
@@ -44,10 +52,9 @@ export const defaultTutorModel: TutorModel = async ({ purpose, system, prompt, u
 
 export type TutorOptions = PracticeOptions & QuotaOptions & { model?: TutorModel };
 
-function codeItemIn(curriculum: Curriculum, lessonId: string, itemId: string) {
-  const path = pathOfStep(curriculum, lessonId);
-  const step = path ? placeOf(curriculum, path, lessonId)?.step : undefined;
-  if (!step) throw new PracticeError("not_found", `no lesson ${lessonId}`);
+/** A code item of a lesson the learner may work on: a Python lesson, or an AI lesson once the track is open (#13). */
+async function codeItemIn(db: Db, learner: Learner, curriculum: Curriculum, lessonId: string, itemId: string) {
+  const { step } = await openStepOf(db, learner, curriculum, lessonId);
   if (!lessonPages(step).some((page) => page.kind === "item" && page.itemId === itemId)) {
     throw new PracticeError("not_found", `item ${itemId} is not in lesson ${lessonId}`);
   }
@@ -170,7 +177,13 @@ function guardData(curriculum: Curriculum): GuardData {
   if (cached) return cached;
   const testItems: readonly Item[] = [...curriculum.examItems, ...curriculum.placementItems];
   const testItemIds = new Set(testItems.map((item) => item.id));
-  const shown = codeLines([...curriculum.pathSteps().flatMap(stringsOf), ...curriculum.items.map(itemText)].join("\n"));
+  const aiSteps = curriculum.aiModules.flatMap((module) => [
+    ...module.lessons,
+    ...(module.project ? [module.project] : []),
+  ]);
+  const shown = codeLines(
+    [...[...curriculum.pathSteps(), ...aiSteps].flatMap(stringsOf), ...curriculum.items.map(itemText)].join("\n"),
+  );
   const secrets = new Map(
     [...curriculum.items, ...testItems].flatMap((item) => {
       if (!("solution" in item)) return [];
@@ -219,8 +232,7 @@ function learnerCode(prompt: string): string {
 /** The code items of the lesson the context names: the browser says which one is open, and it can say anything. */
 function lessonItems(curriculum: Curriculum, prompt: string): string[] {
   const lessonId = /in lesson (\S+) of PyLab/.exec(prompt)?.[1];
-  const path = lessonId ? pathOfStep(curriculum, lessonId) : undefined;
-  const step = path && lessonId ? placeOf(curriculum, path, lessonId)?.step : undefined;
+  const step = lessonId ? curriculum.getLesson(lessonId) : undefined;
   if (!step) return [];
   return lessonPages(step).flatMap((page) => (page.kind === "item" ? [page.itemId] : []));
 }
@@ -239,6 +251,8 @@ function lessonItems(curriculum: Curriculum, prompt: string): string[] {
  * Lines the lessons already show and lines of the learner's own code (in the context) never count. The refusal is
  * the same as a hint's: the curriculum's first hint for the open item, or a plain "ask for a hint". `prompt` is the
  * text the model was given, with the panel's context ("in lesson p1-m1-l1", "on item ex-p1-01", "Answer in Italian").
+ * Links are not touched here: a replacement would end the step and drop the agent's tool calls, and an answer can
+ * quote code with a URL in it. The panel makes only the registry's links clickable (TextWithDocLinks).
  */
 export function guardFreeAnswerWith(curriculum: Curriculum, output: string, prompt: string): string | null {
   const { secrets, testItemIds, common } = guardData(curriculum);
@@ -322,7 +336,7 @@ export async function giveHint(
 ): Promise<{ level: number; of: number; text: string; source: "model" | "fallback" }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
+  const { item, step } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
   const quota = await consumeTutorMessage(learner, { ...options, db });
   if (!quota.allowed) throw new DailyLimitError("tutor_message", quota.limit);
   const level = await hintRepository.next(db, learner.userId, input.lessonId, item.id, options.now);
@@ -330,6 +344,12 @@ export async function giveHint(
   const lesson = curriculum.getLesson(input.lessonId);
   const remember = lesson ? lesson.remember : null;
   const fallback = fallbackHint(curriculum, item, level, remember)[input.lang];
+  const docs = isProject(step)
+    ? []
+    : docLinksOf(
+        step.introduces.flatMap((construct) => DOC_REFS[construct] ?? []),
+        input.lang,
+      );
   const prompt = [
     `Exercise (${item.kind}): ${item.prompt.en}`,
     `Expected behaviour, from the visible tests: ${visibleTests(item)
@@ -339,7 +359,13 @@ export async function giveHint(
       .join("; ")}`,
     `Reference solution, for you only (never show or paraphrase it line by line):\n${item.solution}`,
     `The learner's code now:\n${input.code.slice(0, 4_000)}`,
-  ].join("\n\n");
+    // From the second hint (the concept or tool), the lesson's official docs: one may close the hint.
+    level >= 2 && docs.length > 0
+      ? `Official docs you may cite, one at most, URL exactly as written, no other links: ${docs.map((doc) => `${doc.label} ${doc.url}`).join("; ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   try {
     const text = await (options.model ?? defaultTutorModel)({
       // The third hint goes to a deeper model call: the learner is still stuck after two (#55).
@@ -350,7 +376,7 @@ export async function giveHint(
     });
     if (!text || revealsSolution(curriculum, text, item.solution))
       return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
-    return { level, of: MAX_HINTS, text, source: "model" };
+    return { level, of: MAX_HINTS, text: keepDocLinks(text), source: "model" };
   } catch (error) {
     console.warn(`[tutor] hint fell back to the curriculum (${error instanceof Error ? error.name : "error"})`);
     return { level, of: MAX_HINTS, text: fallback, source: "fallback" };
@@ -430,7 +456,7 @@ export async function revealSolution(
 ): Promise<{ solution: string }> {
   const db = options.db ?? getDb();
   const curriculum = await loadCurriculum({ ...options, db });
-  const { item } = codeItemIn(curriculum, input.lessonId, input.itemId);
+  const { item } = await codeItemIn(db, learner, curriculum, input.lessonId, input.itemId);
   const row = await lessonProgressRepository.get(db, learner.userId, input.lessonId);
   if ((row?.hints[item.id] ?? 0) < MAX_HINTS)
     throw new PracticeError("not_reachable", "the solution comes after the third hint");

@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { type Db, sandboxUsageRepository, schema } from "@pylab/db";
-import type { RunResult, SandboxRunner } from "@pylab/sandbox";
+import type { SandboxClient, SandboxHandle } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it, vi } from "vitest";
 import {
-  countingRunner,
+  countingClient,
   NotAdminError,
   recordSandboxCreation,
   SANDBOX_MONTHLY_ALLOWANCE,
@@ -37,17 +37,13 @@ describe("the monthly count of server sandboxes", () => {
     expect(await sandboxUsageRepository.get(db, new Date("2027-02-01T00:00:00Z"))).toBe(0);
   });
 
-  it("counts every run of the counting runner, once, whatever the result", async () => {
+  it("counts every sandbox the counting client creates, once, whatever the run does next", async () => {
     const db = await database();
-    const inner: SandboxRunner = {
-      kind: "local",
-      run: vi.fn(async () => ({ allPassed: true }) as RunResult),
-      dispose: vi.fn(async () => {}),
-    };
-    const counted = countingRunner(inner, () => recordSandboxCreation({ db, now: december, log: log() }));
-    await counted.run({ code: "print(1)" });
-    await counted.run({ code: "print(2)" });
-    expect(inner.run).toHaveBeenCalledTimes(2);
+    const inner: SandboxClient = { kind: "local", create: vi.fn(async () => ({}) as SandboxHandle) };
+    const counted = countingClient(inner, () => recordSandboxCreation({ db, now: december, log: log() }));
+    await counted.create({ timeoutMs: 1_000, memoryMb: 256, network: "none" } as never);
+    await counted.create({ timeoutMs: 1_000, memoryMb: 256, network: "none" } as never);
+    expect(inner.create).toHaveBeenCalledTimes(2);
     expect(await sandboxUsageRepository.get(db, december)).toBe(2);
     expect(counted.kind).toBe("local");
   });

@@ -36,6 +36,9 @@ test.describe
       await expect(page.getByRole("heading", { name: "Invites", exact: true })).toBeVisible();
       // No invite is made without an email.
       await page.getByRole("button", { name: "Create invite" }).click();
+      // The refusal comes back from the server action, which then resets the form: typing before it would be wiped.
+      await expect(page.getByText("This does not look like an email address.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create invite" })).toBeEnabled();
       await expect(page.getByTestId("invite-link")).toHaveCount(0);
       await page.getByRole("textbox", { name: /Email/ }).fill("guest@pylab.test");
       await page.getByRole("button", { name: "Create invite" }).click();
@@ -51,7 +54,10 @@ test.describe
       page,
     }) => {
       await page.goto(inviteLink);
-      await expect(page.getByText("You have an invite to PyLab")).toBeVisible();
+      // Named after the admin once the admin has a display name (K1), "You have an invite" otherwise.
+      await expect(
+        page.getByRole("heading", { name: /^(You have an invite to PyLab|.+ invited you to PyLab)$/ }),
+      ).toBeVisible();
       await page.getByLabel("Email").fill(GUEST);
       await page.getByRole("button", { name: "Create the account" }).click();
       await page.getByRole("textbox", { name: "Six-digit code" }).fill(await latestCode(GUEST));

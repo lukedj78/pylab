@@ -176,7 +176,7 @@ export const practiceHistoryRepository = {
             eq(codeSubmissions.userId, userId),
             inArray(codeSubmissions.itemId, ids),
             eq(codeSubmissions.passed, true),
-            // Only the server's run solves an item: a pass stored from a browser report (before #205) does not.
+            // Only the server's run solves an item: a pass stored from a browser report (before #6) does not.
             eq(codeSubmissions.runner, "server"),
           ),
         );
@@ -190,6 +190,39 @@ export const practiceHistoryRepository = {
         if (row.correct) passed.add(row.itemId);
       }
       return { passed, answered };
+    }),
+
+  /**
+   * The admin's summary of a learner's practice (board J5): how many practice items they solved (a server run with every
+   * test green, or a right answer: a browser pass stored before #6 does not count), and when they last practised.
+   * Counts and a date only: never the code or the answers.
+   */
+  summary: (db: Db, userId: string) =>
+    withUser(db, userId, async (tx): Promise<{ solved: number; lastAt: Date | null }> => {
+      const [code, closed] = await Promise.all([
+        tx
+          .select({
+            ids: sql<
+              string[]
+            >`coalesce(array_agg(distinct ${codeSubmissions.itemId}) filter (where ${codeSubmissions.passed} and ${codeSubmissions.runner} = 'server'), '{}')`,
+            last: sql<string | null>`max(${codeSubmissions.createdAt})`,
+          })
+          .from(codeSubmissions)
+          .where(and(eq(codeSubmissions.userId, userId), eq(codeSubmissions.context, "practice"))),
+        tx
+          .select({
+            ids: sql<
+              string[]
+            >`coalesce(array_agg(distinct ${itemAnswers.itemId}) filter (where ${itemAnswers.correct}), '{}')`,
+            last: sql<string | null>`max(${itemAnswers.createdAt})`,
+          })
+          .from(itemAnswers)
+          .where(and(eq(itemAnswers.userId, userId), eq(itemAnswers.context, "practice"))),
+      ]);
+      const solved = new Set([...(code[0]?.ids ?? []), ...(closed[0]?.ids ?? [])]).size;
+      const dates = [code[0]?.last, closed[0]?.last].flatMap((d) => (d ? [new Date(d)] : []));
+      const lastAt = dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : null;
+      return { solved, lastAt };
     }),
 
   /** The latest finished lesson, or null. */

@@ -106,19 +106,22 @@ Ogni item ha id permanente, livello, obiettivo, testo in inglese e italiano, cod
 | Dare un suggerimento graduato in pratica | Da solo |
 | Generare una bozza di esercizio (verificata dai test prima dell'uso) | Da solo |
 | Pianificare la prossima sessione | Da solo (regole in codice) |
+| Valutare leggibilità e struttura del progetto finale P4–P5 (la correttezza la decidono i test) | Da solo |
+| Chiamare un modello per il progetto finale AI dello studente | Da solo, entro il tetto per tentativo |
 | Mostrare la soluzione completa di un esercizio di pratica | Chiedi prima ("Vuoi vedere la soluzione? L'esercizio non conterà come risolto.") |
 | Cambiare percorso | Chiedi prima |
 | Attivare, cambiare o disdire un abbonamento | Chiedi prima |
 | Rispondere a un item del test d'ingresso o dell'esame | Mai |
 | Consegnare un esame | Mai |
 | Leggere i test nascosti | Mai |
+| Cancellare l'account | Mai |
 
 Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 
 ## Costi AI
 
 - La correttezza del codice la decidono i test, mai un modello.
-- `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet.
+- `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet, `ai_project` (solo il progetto finale AI, entro il tetto per tentativo) su Haiku basso.
 - Tetti giornalieri per persona: messaggi al tutor, esecuzioni in sandbox server; budget mensile con avviso all'80%.
 - Una riga `[ai-spend]` per chiamata e pagina `/app/admin/spend`.
 - Binario AI: gli esercizi usano un modello simulato (costo zero); solo il progetto finale chiama un modello vero, con un tetto per studente e per tentativo (1 € all'inizio, configurabile dall'admin come la soglia di costo AI, #153).
@@ -128,6 +131,10 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 - Evento di attivazione: prima sessione completata dopo il test d'ingresso.
 - Obiettivo D7: 40% degli attivati con almeno 3 sessioni; D30: 20% con almeno 10 sessioni.
 - Eventi: `placement_completed`, `session_completed`, `exercise_submitted` (esito), `hint_requested`, `exam_started`, `exam_passed`.
+- Eventi del binario «Python per l'AI» (Decisions 8, #21), solo id, conteggi ed esiti, con un contratto stretto in `packages/contracts/src/events.ts` che rifiuta ogni proprietà non prevista:
+  - `track_opened`: una volta per studente, quando apre il ramo, cioè la prima lezione AI che apre (dalla schermata d'apertura, da Percorso o da Oggi).
+  - `ai_lesson_completed`: alla prima conclusione di ogni lezione o progetto del ramo (modulo, posizione, durata).
+  - `ai_project_started`, `ai_project_submitted` (esito, test, chiamate al modello, costo in centesimi) e `ai_exam_passed`: contratto pronto, li registra l'esame AI (#20).
 
 ## Non-goals
 
@@ -156,8 +163,8 @@ Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 3. **Prezzi nascosti.** Nessuna pagina di prezzi, checkout o abbonamento visibile in beta. Chi si registra con un invito riceve subito un diritto gratuito ("beta") che sblocca tutto; il pacchetto `billing` resta nel codice con `PAYMENTS_PROVIDER=none` e la UI di abbonamento dietro un flag spento. I prezzi si decidono quando si apre al pubblico.
 4. **Bande e soglie d'esame** come proposte sopra (P1 10–25, P2 26–42, P3 43–58, P4 59–75, P5 76–90; scrittura 3 esercizi su 4 in P1–P3, 2 su 3 più progetto finale in P4–P5), da tarare con i primi dati.
 5. **Repository GitHub pubblico `lukedj78/pylab`**, con la cartella `~/projects/pylab` come clone locale. Serve per CI (GitHub Actions su runner ubuntu, gratuiti sui repository pubblici) e deploy. Dal 15 dicembre 2026 è un repository nuovo con la storia ripulita da soluzioni, test nascosti ed esami (scelta di Luca); il vecchio, con tutta la storia, le PR e le issue chiuse, resta privato come `lukedj78/pylab-private`.
-6. **Chi decide l'esito della pratica (#50, scelta B; rivista il 15 dicembre 2026, #205).** Nella pratica il browser (Pyodide) fa solo un'anteprima istantanea dei test visibili. Un test visibile fallito decide da solo (falsificare un fallimento danneggia solo chi lo fa e non costa una sandbox). Quando tutti i test visibili passano, il server riesegue **sempre** tutti i test nella sandbox e solo quell'esecuzione registra l'esercizio come risolto: nessun esito del browser conta come "risolto", quindi nessun risultato si può truccare dagli strumenti del browser. Ogni consegna registra il runner (`browser` per i soli fallimenti, `server` per ogni "giusto"); il repository non salva mai come superata una consegna `browser`. Gli esiti `browser` con "superato" registrati prima di questa regola restano nello storico (riepiloghi della settimana) ma non risolvono più un esercizio e, come prima, non contano per l'esame; un vincolo del database vieta nuove righe del genere: la prontezza all'esame legge solo esiti verificati dal server (risposte chiuse, esecuzioni nella sandbox server, `getExamEvidence` in `services`), e l'esame stesso riesegue tutto sul server con test nascosti. Il costo è una sandbox per ogni "giusto": vale il tetto giornaliero `server_run` (200 per persona) e un contatore mensile delle sandbox create (pratica, test d'ingresso, esami) con avviso agli admin all'80% del limite di Vercel Hobby (5.000 al mese), sulla pagina Spesa AI.
-7. **Pratica offline (#54; rivista il 15 dicembre 2026, #205).** Senza rete, "Verifica" gira lo stesso nel browser per gli esercizi senza test nascosti: l'anteprima si vede subito e la consegna resta in coda in questo browser. Quando torna la rete, un fallimento si registra com'è, mentre un'anteprima tutta verde viene riesaminata dal server (decisione 6) e solo allora l'esercizio risulta risolto. Gli esercizi con test nascosti, passare al passo successivo e il tutor aspettano la rete.
+6. **Chi decide l'esito della pratica (#50, scelta B; rivista il 15 dicembre 2026, #6).** Nella pratica il browser (Pyodide) fa solo un'anteprima istantanea dei test visibili. Un test visibile fallito decide da solo (falsificare un fallimento danneggia solo chi lo fa e non costa una sandbox). Quando tutti i test visibili passano, il server riesegue **sempre** tutti i test nella sandbox e solo quell'esecuzione registra l'esercizio come risolto: nessun esito del browser conta come "risolto", quindi nessun risultato si può truccare dagli strumenti del browser. Ogni consegna registra il runner (`browser` per i soli fallimenti, `server` per ogni "giusto"); il repository non salva mai come superata una consegna `browser`. Gli esiti `browser` con "superato" registrati prima di questa regola restano nello storico (riepiloghi della settimana) ma non risolvono più un esercizio e, come prima, non contano per l'esame; un vincolo del database vieta nuove righe del genere: la prontezza all'esame legge solo esiti verificati dal server (risposte chiuse, esecuzioni nella sandbox server, `getExamEvidence` in `services`), e l'esame stesso riesegue tutto sul server con test nascosti. Il costo è una sandbox per ogni "giusto": vale il tetto giornaliero `server_run` (200 per persona) e un contatore mensile delle sandbox create (pratica, test d'ingresso, esami) con avviso agli admin all'80% del limite di Vercel Hobby (5.000 al mese), sulla pagina Spesa AI.
+7. **Pratica offline (#54; rivista il 15 dicembre 2026, #6).** Senza rete, "Verifica" gira lo stesso nel browser per gli esercizi senza test nascosti: l'anteprima si vede subito e la consegna resta in coda in questo browser. Quando torna la rete, un fallimento si registra com'è, mentre un'anteprima tutta verde viene riesaminata dal server (decisione 6) e solo allora l'esercizio risulta risolto. Gli esercizi con test nascosti, passare al passo successivo e il tutor aspettano la rete.
 
 6. **Gamification sobria** (approvata da Luca il 14 dicembre 2026). Tavole G1–G5 nel canvas, issue #69–#73 nello Sprint 3.
    - *Mappa del livello*: su Oggi la barra dei moduli diventa un percorso a tappe (fatto, in corso, prossime, esame), con lo stesso schema nella pagina Percorso.

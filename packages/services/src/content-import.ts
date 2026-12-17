@@ -9,6 +9,13 @@ import {
   rowFingerprint,
 } from "@pylab/curriculum";
 import { contentRepository, type Db, type NewContentDraft } from "@pylab/db";
+import {
+  type ContentCheckReport,
+  type ContentCheckRunner,
+  type ContentProblem,
+  checkContent,
+} from "./content-check.ts";
+import { keepOutcome } from "./content-outcome.ts";
 
 /**
  * The import of the curriculum into the database (issue #207). It is the one door through which the content written in
@@ -20,13 +27,16 @@ import { contentRepository, type Db, type NewContentDraft } from "@pylab/db";
  * - a database that already holds the same content is left alone;
  * - a database that holds different content is changed only with `republish`: a changed or new entry gets the next
  *   version and a new release, an unchanged one is not touched, and what the repository no longer has is reported but
- *   not retired (published versions never change; retiring is the author console's job).
+ *   not retired (published versions never change; retiring is the author console's job);
+ * - with `check` (the CLI always passes one), the release it would write goes through the content checks first (#7):
+ *   any problem refuses the whole publish, with the reasons, and nothing is written.
  *
  * Written without parameter properties and with relative imports of nothing outside the workspace, so the script that
  * calls it runs with Node's type stripping.
  */
 
 export type ImportOutcome =
+  | { readonly action: "refused"; readonly release: number | null; readonly problems: readonly ContentProblem[] }
   | { readonly action: "imported"; readonly release: number; readonly entries: number }
   | { readonly action: "up_to_date"; readonly release: number }
   | { readonly action: "republished"; readonly release: number; readonly entries: number; readonly missing: string[] }
@@ -46,6 +56,11 @@ export type ImportOptions = {
   /** Check and report, write nothing. */
   dryRun?: boolean;
   note?: string;
+  /**
+   * Run the content checks (#7) on the release this import would write, on this runner (the trusted runner), and refuse
+   * it on any problem. The programs of the new and changed entries run; the path rules look at everything.
+   */
+  check?: ContentCheckRunner;
 };
 
 const draftOf = (row: ContentRow, createdBy: string, version: number): NewContentDraft => ({
@@ -66,12 +81,18 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
   buildContent(1, rows);
   const published = await contentRepository.loadPublished(db);
   if (!published) {
+    let checked: ContentCheckReport | null = null;
+    if (options.check) {
+      checked = await checkContent(createCurriculum(buildContent(1, rows)), options.check);
+      if (!checked.ok) return { action: "refused", release: null, problems: checked.problems };
+    }
     if (options.dryRun) return { action: "dry_run", release: null, entries: rows.length, changed: [] };
     const release = await contentRepository.importRelease(db, {
       drafts: rows.map((row) => draftOf(row, publishedBy, 1)),
       publishedBy,
       note: options.note ?? "Release 1: the curriculum as written in the repository",
     });
+    if (checked) await keepOutcome(db, release, "full", checked);
     return { action: "imported", release, entries: rows.length };
   }
   const have = new Map(published.entries.map((entry) => [entry.id, entry]));
@@ -91,10 +112,15 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
   // longer has stay published, so a change that leaves one orphaned (a lesson dropped from its module) is refused here,
   // before anything is written, instead of making the whole release unloadable.
   const replaced = new Set(ids);
-  buildContent(published.release + 1, [
+  const next = buildContent(published.release + 1, [
     ...(published.entries as ContentRow[]).filter((entry) => !replaced.has(entry.id)),
     ...changed,
   ]);
+  let checked: ContentCheckReport | null = null;
+  if (options.check) {
+    checked = await checkContent(createCurriculum(next), options.check, { only: replaced });
+    if (!checked.ok) return { action: "refused", release: published.release, problems: checked.problems };
+  }
   if (options.dryRun) return { action: "dry_run", release: published.release, entries: changed.length, changed: ids };
   if (!options.republish) return { action: "differs", release: published.release, changed: ids, missing };
   const release = await contentRepository.importRelease(db, {
@@ -102,6 +128,7 @@ export async function importContent(db: Db, data: ContentData, options: ImportOp
     publishedBy,
     note: options.note ?? "Changes from the repository",
   });
+  if (checked) await keepOutcome(db, release, "partial", checked);
   return { action: "republished", release, entries: changed.length, missing };
 }
 

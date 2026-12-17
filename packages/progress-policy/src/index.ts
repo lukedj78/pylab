@@ -3,6 +3,7 @@ import type { Curriculum } from "@pylab/curriculum";
 import { lessonPages, type PathCurriculum, type PathStep, pathMap, type StepPlace } from "@pylab/paths";
 import { POLICY } from "./config.ts";
 
+export * from "./ai-track.ts";
 export { POLICY } from "./config.ts";
 export * from "./milestones.ts";
 export * from "./training.ts";

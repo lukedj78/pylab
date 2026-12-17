@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import type { Db } from "@pylab/db";
-import { accountRepository, adminAuditRepository, schema } from "@pylab/db";
+import { accountRepository, adminAuditRepository, codeSubmissionRepository, schema } from "@pylab/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -84,6 +84,14 @@ describe("roles and permissions", () => {
     expect(roleCan("admin", {})).toBe(false);
   });
 
+  it("only an admin publishes exam and placement items and manages the author keys (#8)", () => {
+    expect(roleCan("admin", { itemBank: ["publish-exam"], authorKey: ["manage"] })).toBe(true);
+    for (const role of ["editor", "author", "user", null]) {
+      expect(roleCan(role, { itemBank: ["publish-exam"] })).toBe(false);
+      expect(roleCan(role, { authorKey: ["manage"] })).toBe(false);
+    }
+  });
+
   it("a new account is a user; an address in ADMIN_EMAILS becomes admin when it signs in", async () => {
     const anna = await signIn("anna@pylab.test");
     expect(await roleOf(anna.userId)).toBe("user");
@@ -131,8 +139,26 @@ describe("changing a role", () => {
       action: "set-role",
       actor: { id: luca.userId },
       target: { id: anna.userId, name: "Anna" },
-      detail: { role: "editor" },
+      detail: { role: "editor", from: "user", to: "editor" },
     });
+    await setRole(luca.headers, anna.userId, "user");
+    expect((await adminAuditRepository.recent(db))[0]?.detail).toMatchObject({ from: "editor", to: "user" });
+  });
+
+  it("is for admins only: an author or an editor cannot change anyone's role", async () => {
+    const luca = await signIn(ROOT);
+    const marco = await signIn("marco@pylab.test");
+    const anna = await signIn("anna@pylab.test");
+    await auth.api.setRole({ body: { userId: marco.userId, role: "author" as "admin" }, headers: luca.headers });
+    await expect(setRole(marco.headers, anna.userId, "editor")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(auth.api.banUser({ body: { userId: anna.userId }, headers: marco.headers })).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    await expect(
+      auth.api.revokeUserSessions({ body: { userId: anna.userId }, headers: marco.headers }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(await roleOf(anna.userId)).toBe("user");
+    expect(await getAccess(auth, anna.headers)).not.toBeNull();
   });
 
   it("refuses an unknown role, a change to one's own role, and demoting a root admin", async () => {
@@ -158,13 +184,33 @@ describe("bans", () => {
   it("ends the person's sessions and keeps them out until unbanned; staff cannot be banned", async () => {
     const luca = await signIn(ROOT);
     const anna = await signIn("anna@pylab.test");
+    await codeSubmissionRepository.record(db, anna.userId, {
+      itemId: "p1-ex-001",
+      context: "practice",
+      runner: "browser",
+      code: "print(1)",
+      results: [{ name: "ok", passed: true }],
+    });
     await auth.api.banUser({ body: { userId: anna.userId, banReason: "spam" }, headers: luca.headers });
     expect(await getAccess(auth, anna.headers)).toBeNull();
     await expect(signIn("anna@pylab.test")).rejects.toMatchObject({ body: { code: "BANNED_USER" } });
 
+    // Her data stays: the account and what she did are there, only suspended.
+    expect(await roleOf(anna.userId)).toBe("user");
+    const kept = await accountRepository.exportForUser(db, anna.userId);
+    expect(kept?.adminActions.map((a) => a.action)).toEqual(["ban"]);
+    expect(kept?.data.code_submissions).toHaveLength(1);
+
     await auth.api.unbanUser({ body: { userId: anna.userId }, headers: luca.headers });
     await signIn("anna@pylab.test");
-    expect((await adminAuditRepository.recent(db)).map((e) => e.action)).toEqual(["unban", "ban"]);
+    const [unban, ban] = await adminAuditRepository.recent(db);
+    expect(ban).toMatchObject({
+      action: "ban",
+      actor: { id: luca.userId },
+      target: { id: anna.userId },
+      detail: { from: "active", to: "suspended" },
+    });
+    expect(unban).toMatchObject({ action: "unban", detail: { from: "suspended", to: "active" } });
 
     const eve = await signIn("eve@pylab.test");
     await setRole(luca.headers, eve.userId, "editor");
@@ -173,16 +219,50 @@ describe("bans", () => {
     });
     await expect(auth.api.banUser({ body: { userId: luca.userId }, headers: luca.headers })).rejects.toMatchObject({
       statusCode: 403,
+      body: { code: "CANNOT_BAN_YOURSELF" },
     });
+  });
+
+  it("an admin is suspended only after their role is changed, and never by themselves", async () => {
+    const luca = await signIn(ROOT);
+    const anna = await signIn("anna@pylab.test");
+    await setRole(luca.headers, anna.userId, "admin");
+    // Anna, now an admin, can neither suspend herself nor change her own role.
+    await expect(auth.api.banUser({ body: { userId: anna.userId }, headers: anna.headers })).rejects.toMatchObject({
+      body: { code: "CANNOT_BAN_YOURSELF" },
+    });
+    await expect(setRole(anna.headers, anna.userId, "user")).rejects.toMatchObject({
+      body: { code: "CANNOT_CHANGE_OWN_ROLE" },
+    });
+    // Luca cannot suspend her while she is an admin; once she is a user, he can.
+    await expect(auth.api.banUser({ body: { userId: anna.userId }, headers: luca.headers })).rejects.toMatchObject({
+      body: { code: "CANNOT_BAN_STAFF" },
+    });
+    await setRole(luca.headers, anna.userId, "user");
+    await auth.api.banUser({ body: { userId: anna.userId }, headers: luca.headers });
+    expect(await getAccess(auth, anna.headers)).toBeNull();
+    // And a suspended person cannot become staff until reactivated.
+    await expect(setRole(luca.headers, anna.userId, "admin")).rejects.toMatchObject({
+      body: { code: "SUSPENDED_STAFF" },
+    });
+    expect(await roleOf(anna.userId)).toBe("user");
+    expect((await adminAuditRepository.recent(db)).map((e) => e.action)).toEqual(["ban", "set-role", "set-role"]);
   });
 
   it("closes all of a person's sessions on request, recorded", async () => {
     const luca = await signIn(ROOT);
     const anna = await signIn("anna@pylab.test");
+    const second = await signIn("anna@pylab.test");
     await auth.api.revokeUserSessions({ body: { userId: anna.userId }, headers: luca.headers });
     expect(await getAccess(auth, anna.headers)).toBeNull();
+    expect(await getAccess(auth, second.headers)).toBeNull();
     expect(await getAccess(auth, luca.headers)).not.toBeNull();
-    expect((await adminAuditRepository.recent(db))[0]).toMatchObject({ action: "revoke-sessions" });
+    expect((await adminAuditRepository.recent(db))[0]).toMatchObject({
+      action: "revoke-sessions",
+      actor: { id: luca.userId },
+      target: { id: anna.userId },
+      detail: { from: 2, to: 0 },
+    });
   });
 });
 

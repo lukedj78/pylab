@@ -37,8 +37,8 @@ import {
 import { fake, seedCurriculum, withProjectExam } from "./support.ts";
 
 /**
- * #166, the final project as the exam's fourth part, with a P4 exam made for the test (no P4 exam is written yet,
- * #167): the P1 exam's items, three exercises to write as P4 asks, and a project of its own whose tests run in the
+ * #166, the final project as the exam's fourth part, with a P4 exam made for the test (the real one is content, never
+ * in the repository, #2): the P1 exam's items, three exercises to write as P4 asks, and a project of its own whose tests run in the
  * local sandbox. The assessor is a fake.
  */
 const PROJECT_ID = "ex-p4-901";

@@ -12,6 +12,7 @@ import {
   explainError,
   getModuleDone,
   giveHint,
+  openTrackLesson,
   PracticeError,
   revealSolution,
   runOnServer,
@@ -42,6 +43,17 @@ async function guarded<T>(fn: (learner: { userId: string }) => Promise<T>): Prom
 export async function advanceAction(lessonId: string, toStep: number) {
   const result = await guarded((learner) => advanceLesson(learner, lessonId, toStep));
   if (result.ok && result.value.completed) revalidatePath("/[locale]/app", "page");
+  return result;
+}
+
+/**
+ * The lesson is on screen: for a lesson of the AI track this opens the track (once, with `track_opened`). Called by the
+ * page after it mounts, never while it is drawn, so a prefetched link opens nothing. Today shows the branch as started
+ * from the next visit.
+ */
+export async function openLessonAction(lessonId: string) {
+  const result = await guarded((learner) => openTrackLesson(learner, lessonId));
+  if (result.ok && result.value) revalidatePath("/[locale]/app", "page");
   return result;
 }
 

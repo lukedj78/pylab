@@ -47,7 +47,7 @@ export const codeSubmissions = pgTable(
     ),
     check("code_submissions_passed_check", sql`not ${t.passed} or ${t.testsPassed} = ${t.testsTotal}`),
     // Only the server's run can pass (PRD Decisions 6). Added NOT VALID in 0017: rows stored from a browser report before
-    // #205 stay as history (and count for the week's summaries, never as a solved item).
+    // #6 stay as history (and count for the week's summaries, never as a solved item).
     check("code_submissions_server_pass_check", sql`not ${t.passed} or ${t.runner} = 'server'`),
   ],
 );

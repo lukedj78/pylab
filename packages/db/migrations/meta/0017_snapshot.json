@@ -1,5 +1,5 @@
 {
-  "id": "2511621a-9ac4-4f86-8e00-96042039de6c",
+  "id": "9d53c166-e4fa-4ccf-b70b-5010a92d620c",
   "prevId": "ff209952-e711-48c1-bbc4-1dbe51a9d913",
   "version": "7",
   "dialect": "postgresql",
@@ -2707,41 +2707,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.sandbox_usage": {
-      "name": "sandbox_usage",
-      "schema": "",
-      "columns": {
-        "month": {
-          "name": "month",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "count": {
-          "name": "count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sandbox_usage_count_check": {
-          "name": "sandbox_usage_count_check",
-          "value": "\"sandbox_usage\".\"count\" >= 0"
-        },
-        "sandbox_usage_month_check": {
-          "name": "sandbox_usage_month_check",
-          "value": "\"sandbox_usage\".\"month\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.app_settings": {
       "name": "app_settings",
       "schema": "",
@@ -2956,10 +2921,6 @@
         "code_submissions_passed_check": {
           "name": "code_submissions_passed_check",
           "value": "not \"code_submissions\".\"passed\" or \"code_submissions\".\"tests_passed\" = \"code_submissions\".\"tests_total\""
-        },
-        "code_submissions_server_pass_check": {
-          "name": "code_submissions_server_pass_check",
-          "value": "not \"code_submissions\".\"passed\" or \"code_submissions\".\"runner\" = 'server'"
         }
       },
       "isRLSEnabled": false
@@ -3018,6 +2979,70 @@
         "daily_usage_count_check": {
           "name": "daily_usage_count_check",
           "value": "\"daily_usage\".\"count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.track_progress": {
+      "name": "track_progress",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "track": {
+          "name": "track",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intro_seen_at": {
+          "name": "intro_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "track_progress_user_id_user_id_fk": {
+          "name": "track_progress_user_id_user_id_fk",
+          "tableFrom": "track_progress",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "track_progress_user_id_track_pk": {
+          "name": "track_progress_user_id_track_pk",
+          "columns": ["user_id", "track"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "track_progress_track_check": {
+          "name": "track_progress_track_check",
+          "value": "\"track_progress\".\"track\" in ('ai')"
         }
       },
       "isRLSEnabled": false

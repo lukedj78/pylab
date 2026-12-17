@@ -1,4 +1,4 @@
-// Measures how long the server takes to confirm a "right" in practice (#205): every reference solution of the item bank,
+// Measures how long the server takes to confirm a "right" in practice (#6): every reference solution of the item bank,
 // one after the other (as one learner would send them), through the same runner production uses. Prints the p50, p95 and
 // worst time of a whole confirmation (`durationMs`: the sandbox start, the files, the run) and of the sandbox start alone.
 //

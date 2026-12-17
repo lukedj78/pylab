@@ -11,25 +11,44 @@ export {
   adminAuditRepository,
   type NewAdminAuditRow,
 } from "./repositories/admin-audit.ts";
-export { type AdminUserRow, adminUsersRepository } from "./repositories/admin-users.ts";
+export {
+  ADMIN_USER_FILTERS,
+  type AdminUserAccess,
+  type AdminUserFilter,
+  type AdminUserRow,
+  adminUsersRepository,
+} from "./repositories/admin-users.ts";
 export {
   type AiUsageDay,
   type AiUsageGroup,
   type AiUsageMonth,
   type AiUsageRow,
+  type AiUsageWeek,
   aiUsageRepository,
   monthBounds,
   type NewAiUsageRow,
 } from "./repositories/ai-usage.ts";
+export { type AuthorKeyRow, authorKeyRepository } from "./repositories/author-keys.ts";
 export { billingRepository, type SubscriptionRow, type SubscriptionSync } from "./repositories/billing.ts";
 export {
+  type AuthorDraft,
   ContentPublishError,
   type ContentRow,
   contentRepository,
+  type DraftRow,
   type NewContentDraft,
   type PublishedContent,
 } from "./repositories/content.ts";
 export {
+  type ContentCheckRunRow,
+  contentCheckRepository,
+  type NewContentCheckRun,
+} from "./repositories/content-checks.ts";
+export {
+  type AiProjectCallRow,
+  type AiProjectReservation,
+  type AiProjectRunSummary,
+  aiProjectCallRepository,
   type ExamAttemptRow,
   ExamConflictError,
   type ExamGrade,
@@ -93,8 +112,11 @@ export {
   codeSubmissionRepository,
   type NewCodeSubmission,
 } from "./repositories/submissions.ts";
+export { type TrackProgressRow, trackProgressRepository } from "./repositories/tracks.ts";
 export { dailyUsageRepository, usageDay } from "./repositories/usage.ts";
 export type { ContentStatus, ContentType } from "./schema/content.ts";
 export type { SubmissionContext, SubmissionRunner } from "./schema/enums.ts";
+export type { AiProjectCallStatus, ExamTrack } from "./schema/exam.ts";
 export * as schema from "./schema/index.ts";
 export type { SubmissionTestResult } from "./schema/submissions.ts";
+export type { BranchTrack } from "./schema/tracks.ts";

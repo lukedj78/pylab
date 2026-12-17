@@ -7,13 +7,6 @@
     "back": "Back to the home page"
   },
   "Dev": {
-    "title": "Design system",
-    "intro": "Every primitive PyLab uses, in every state, in the PyLab theme. Development only.",
-    "colors": "Colours",
-    "colorsHint": "One filled action per view. Green and red only for test outcomes.",
-    "type": "Type",
-    "typeSample": "Learn Python one step at a time",
-    "codeSample": "for n in numbers: if n % 2 == 0:",
     "buttons": "Buttons",
     "run": "Run",
     "check": "Check",
@@ -330,83 +323,141 @@
       "invites": "Invites",
       "spend": "AI spend",
       "items": "Exercises",
-      "metrics": "Measures"
+      "metrics": "Measures",
+      "overview": "Overview"
     },
-    "backToApp": "Back to the app"
+    "backToApp": "Back to the app",
+    "devTools": "Dev tools",
+    "groups": {
+      "people": "People",
+      "content": "Content",
+      "costs": "Costs and measures"
+    },
+    "expiring": "{count, plural, one {# invite expires within 3 days} other {# invites expire within 3 days}}",
+    "menu": "Open the admin menu",
+    "menuTitle": "Admin",
+    "menuDescription": "The admin sections",
+    "close": "Close",
+    "collapse": "Collapse the sidebar",
+    "expand": "Expand the sidebar",
+    "breadcrumb": "You are here",
+    "root": "Admin"
   },
   "AdminUsers": {
     "title": "Users",
     "titleCount": "Users · {count}",
-    "search": "Search by email…",
+    "search": "Search by name or email…",
+    "invite": "Invite a user",
     "never": "never",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "admin": "Admins",
+      "author": "Authors",
+      "suspended": "Suspended"
+    },
     "columns": {
-      "email": "Email",
+      "user": "User",
       "role": "Role",
       "where": "Where they are",
       "lastSeen": "Last seen",
       "status": "Status",
-      "actions": "Actions"
+      "open": "Open"
     },
     "status": {
       "active": "active",
       "suspended": "suspended"
     },
+    "open": "Open the page of {name}",
+    "rowHint": "Open a row to see the person's page.",
+    "place": {
+      "lesson": "{band} · {module}",
+      "exam": "{path} · exam",
+      "none": "—"
+    },
     "empty": {
       "title": "Nobody here yet",
       "body": "People appear here once they sign in with an invite.",
       "searchTitle": "No match",
-      "searchBody": "Nobody's email or name contains “{query}”."
+      "searchBody": "Nobody's email or name contains “{query}”.",
+      "filterTitle": "Nobody in this list",
+      "filterBody": "No one matches this filter right now."
+    },
+    "detail": {
+      "back": "All users",
+      "profile": "Profile and sign-in",
+      "joined": "Joined",
+      "lastSeen": "Last seen",
+      "passkeys": "Passkeys",
+      "passkeysNone": "none",
+      "sessions": "Open sessions",
+      "endAll": "End all",
+      "path": "Path",
+      "level": "Level (estimate)",
+      "levelNone": "not yet",
+      "where": "Where they are",
+      "lessonOf": "{module} · lesson {position} of {of}",
+      "projectOf": "{module} · project",
+      "examReady": "{path} · ready for the exam",
+      "solved": "Exercises solved",
+      "lastPractice": "Last practice",
+      "roleAndStatus": "Role and status",
+      "roleLabel": "Role",
+      "active": "Account active",
+      "activeBody": "If suspended, they can no longer sign in; their data stays.",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "self": "This is your account: another admin can change your role or suspend you.",
+      "rootAdmin": "This admin is set in ADMIN_EMAILS: the role is changed there.",
+      "staffNote": "An admin or an editor is suspended only after their role is changed.",
+      "exam": "Exam",
+      "examBody": "If the review of their final project is stuck, ask it again."
     },
     "roles": {
-      "user": "user: learns",
-      "editor": "editor: reads the item bank",
-      "author": "author: writes and tests items",
-      "admin": "admin: everything"
+      "user": {
+        "title": "User",
+        "body": "Learns: lessons, exams, review."
+      },
+      "author": {
+        "title": "Author",
+        "body": "Can write and test exercises."
+      },
+      "editor": {
+        "title": "Editor",
+        "body": "Reads the item bank."
+      },
+      "admin": {
+        "title": "Admin",
+        "body": "Sees and manages the whole admin area."
+      }
     },
     "actions": {
-      "menu": "Actions for {email}",
-      "role": "Change role",
-      "revoke": "Sign out everywhere",
-      "ban": "Suspend",
-      "unban": "Reactivate",
       "reassess": "Resume the exam's assessment"
     },
     "dialogs": {
-      "role": {
-        "title": "Change the role of {email}",
-        "body": "The new role applies from their next page.",
-        "confirm": "Change role"
-      },
       "revoke": {
-        "title": "Sign {email} out everywhere?",
-        "body": "Every open session ends. They can sign in again with a code or a passkey.",
-        "confirm": "Sign out"
-      },
-      "ban": {
-        "title": "Suspend {email}?",
-        "body": "They are signed out and cannot sign in until you reactivate them. Their data stays.",
-        "confirm": "Suspend"
-      },
-      "unban": {
-        "title": "Reactivate {email}?",
-        "body": "They can sign in again.",
-        "confirm": "Reactivate"
+        "title": "Sign {email} out of every device?",
+        "body": "Every open session ends. They can come back in with a code or a passkey.",
+        "confirm": "End all"
       },
       "reassess": {
-        "title": "Resume the exam's assessment for {email}?",
-        "body": "When the review of their final project is stuck, it is asked again from the run that failed. The action is recorded.",
+        "title": "Resume the assessment of {email}'s exam?",
+        "body": "If the review of their final project is stuck, it is asked again from the run that failed. The action is recorded.",
         "confirm": "Resume"
       }
     },
     "errors": {
       "CANNOT_CHANGE_OWN_ROLE": "You cannot change your own role: ask another admin.",
+      "CANNOT_BAN_YOURSELF": "You cannot suspend yourself: ask another admin.",
       "ROOT_ADMIN": "This admin is set in ADMIN_EMAILS: change it there.",
       "CANNOT_BAN_STAFF": "An admin or an editor cannot be suspended: change the role first.",
-      "generic": "That did not work. Try again."
+      "generic": "That did not work. Try again.",
+      "SUSPENDED_STAFF": "A suspended account cannot become an admin or an editor: reactivate it first."
     },
     "cancel": "Cancel",
     "reassess": {
-      "resumed": "Resumed: the result will be on their exam page in a minute or two.",
+      "resumed": "Resumed: the result will be on their exam page within a couple of minutes.",
       "none": "This person has no exam being assessed.",
       "running": "The review is running right now: try again in a few minutes if it does not end."
     }
@@ -430,7 +481,8 @@
       "email": "Email",
       "created": "Created",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "expires": "Expires"
     },
     "status": {
       "active": "pending",
@@ -442,13 +494,14 @@
     "empty": {
       "title": "No invites yet",
       "body": "Enter a colleague's email: we send them the invite link. Each link works for one sign-up and expires after 14 days."
-    }
+    },
+    "copyLink": "Copy link"
   },
   "AdminItems": {
     "title": "Exercises",
     "titleCount": "Exercises · {count}",
     "search": "Search an exercise…",
-    "note": "Exercises are written in the repository, one batch per pull request. Here they are only checked.",
+    "note": "Write a draft here or with an author key, check it in the sandbox, then publish it: no deploy. Practice content is published by authors, exam and placement items only by an admin.",
     "columns": {
       "id": "Id",
       "title": "Title",
@@ -468,11 +521,13 @@
     "pick": "Pick an exercise by its id to run its reference solution against the tests.",
     "empty": {
       "title": "No exercise found",
-      "body": "No exercise has “{query}” in its id or title."
+      "body": "No exercise has “{query}” in its id or title.",
+      "noCheck": "“Tests failed” comes from “Check everything”, which has not run yet.",
+      "filtered": "No exercise matches these filters."
     },
     "console": {
       "eyebrow": "Test console · {id}",
-      "intro": "The reference solution runs against all the tests, the hidden ones too, in the sandbox.",
+      "intro": "The reference solution runs against every test, hidden ones included, on our own server (no sandbox: it is our code).",
       "run": "Run",
       "runAgain": "Run again",
       "running": "Running…",
@@ -490,7 +545,131 @@
         "timeout": "The solution ran out of time",
         "memory": "The solution ran out of memory",
         "crashed": "The sandbox did not answer"
+      },
+      "newVersion": "New version",
+      "solution": "Reference solution"
+    },
+    "check": {
+      "eyebrow": "Content check",
+      "intro": "Runs the published release's reference solutions, starting code, predicted outputs and lesson examples, exams and placement included, and checks that the path stays linear. It runs on our own server, without the sandbox, in about a minute.",
+      "run": "Check everything",
+      "runAgain": "Check again",
+      "running": "Checking…",
+      "ok": "All good in release {release}",
+      "okDetail": "{runs} programs run and {scanned} scanned in {seconds} s.",
+      "problems": "{count, plural, one {# problem} other {# problems}} in release {release}",
+      "failed": "The check did not finish. Try again.",
+      "columns": {
+        "id": "Id",
+        "check": "Check",
+        "detail": "Detail"
+      },
+      "checks": {
+        "reference_passes": "The reference solution passes every test",
+        "start_fails": "The starting code fails at least one test",
+        "small_fix": "The fix changes 1 to 4 lines",
+        "predicted_output": "The key is the real output, and only it",
+        "lesson_example": "The example prints what the lesson says",
+        "linear_path": "Nothing before the lesson that introduces it",
+        "requires_teeth": "The starting code does not already use what is required",
+        "file_requires": "An exam file exercise requires open and with",
+        "valid_content": "The entry fits its schema and finds what it refers to"
       }
+    },
+    "newDraft": "New draft",
+    "drafts": {
+      "eyebrow": "Drafts · {count}",
+      "none": "No open drafts.",
+      "saved": "Draft {id} saved. Check it below, then publish it.",
+      "byKey": "{name} (key)",
+      "columns": {
+        "id": "Id",
+        "title": "Title",
+        "type": "Type",
+        "author": "Author",
+        "state": "Check",
+        "actions": "Actions"
+      },
+      "states": {
+        "unchecked": "not checked",
+        "ok": "all green",
+        "problems": "problems",
+        "changed": "changed since the check",
+        "stale": "check again: a release came out"
+      },
+      "types": {
+        "item": "Practice item",
+        "exam_item": "Exam item",
+        "placement_item": "Placement item",
+        "exam_form": "Exam form",
+        "lesson": "Lesson",
+        "module": "Module",
+        "objective": "Objective",
+        "mistake": "Beginner mistake"
+      },
+      "check": "Check",
+      "checking": "Checking…",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "delete": "Delete",
+      "errors": {
+        "not_ready": "Check it again first: it changed, or a release came out since.",
+        "not_found": "This draft is gone.",
+        "generic": "That did not work. Try again."
+      },
+      "problemsOf": "Problems · {id}",
+      "you": "You"
+    },
+    "editor": {
+      "title": "Draft",
+      "intro": "An entry in two parts, in JSON: what a learner may see, and the secret part (solution, hidden tests, right option and why). Saving makes the next version as a draft, or updates your open one; nothing is published until its check is green and someone publishes it.",
+      "open": "Open",
+      "openPlaceholder": "An id, e.g. ex-p1-07",
+      "back": "Back to the exercises",
+      "new": "{id} does not exist yet: this will be its first version.",
+      "fromDraft": "Your open draft, version {version}.",
+      "fields": {
+        "id": "Id",
+        "type": "Type",
+        "band": "Level",
+        "position": "Position",
+        "public": "Public part",
+        "secret": "Secret part"
+      },
+      "noBand": "None",
+      "publicHelp": "Titles, prompt, starting code, visible tests, options: what the page shows.",
+      "secretHelp": "Exercises only: never sent to the browser. Leave empty for a lesson or a module.",
+      "badJson": "The {part, select, secret {secret part} other {public part}} is not valid JSON.",
+      "invalid": "{count, plural, one {# problem} other {# problems}}: nothing was saved.",
+      "failed": "The draft was not saved. Try again.",
+      "save": "Save draft"
+    },
+    "keys": {
+      "eyebrow": "Author keys",
+      "intro": "A key lets Claude or a script write drafts and run their checks through the author API, and nothing else: no code, no deploy, no learner data. A practice item it writes goes out by itself when every check is green; exam and placement items wait for an admin. Everything it does goes to the admin record.",
+      "name": "Name",
+      "placeholder": "e.g. Claude, content thread",
+      "create": "Create key",
+      "nameMissing": "Give the key a name.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "once": "The key for {name}: copy it now, it is not shown again.",
+      "failed": "The key was not made. Try again.",
+      "made": "made {date}",
+      "used": "last used {date}",
+      "revoked": "Revoked",
+      "revoke": "Revoke"
+    },
+    "filters": {
+      "band": "Level",
+      "allBands": "All levels",
+      "status": "Status",
+      "allStatus": "All exercises",
+      "failing": "Tests failed",
+      "apply": "Filter",
+      "failingBadge": "Tests failed",
+      "checkedAt": "Tests failed as of the check of {date}.",
+      "neverChecked": "No full check has run yet: “Tests failed” is empty until “Check everything” runs."
     }
   },
   "AdminSpend": {
@@ -711,7 +890,18 @@
     "examSoonText": "Today will offer it as soon as it is ready.",
     "trainingNext": "Session {number}: {lesson}",
     "examCompletedTitle": "You completed {band}: the whole scale is behind you",
-    "examCompletedText": "There is no level above this one. Practice and review stay open whenever you want them."
+    "examCompletedText": "There is no level above this one. Practice and review stay open whenever you want them.",
+    "ai": {
+      "eyebrow": "Python for AI · branch from P3 · {module}",
+      "lesson": "lesson {position} of {of}",
+      "last": "last time {when}",
+      "continue": "Continue AI",
+      "start": "Start with {module}",
+      "startFirst": "Start with data (A1)",
+      "examEyebrow": "Python for AI · A1–A4 done",
+      "examTitle": "The AI exam, with a project that calls a real model",
+      "examOpen": "See the AI exam"
+    }
   },
   "Path": {
     "title": "Path",
@@ -765,7 +955,48 @@
     "trainingSession": "Session {number} · {focus}",
     "trainingNote": "Added after the exam, on the objectives you missed. A day of practice on them counts as one session.",
     "retake": "Want to measure your progress? <link>Take the placement test again</link>: it is an estimate and never lowers a level earned by exam.",
-    "examCompleted": "Passed: you completed {band}."
+    "examCompleted": "Passed: you completed {band}.",
+    "track": {
+      "list": "Map of the path: Python and the branch for AI",
+      "mainEyebrow": "Track 1 · main line",
+      "mainTitle": "Python",
+      "mainScale": "P1–P5 scale · your level: {band}",
+      "aiEyebrow": "Track 2 · branch from P3",
+      "aiTitle": "Python for AI",
+      "aiMeta": "{count, plural, one {# module} other {# modules}} and an exam with a project · 10-minute lessons",
+      "aiClosed": "closed",
+      "aiOpen": "open",
+      "howEyebrow": "How to read the map",
+      "howClosed": "The main line is the <b>Python</b> scale. At <b>P3</b> a branch leaves it, <ai>Python for AI</ai>: you can already see it, but it opens only after the P3 exam.",
+      "howOpen": "The <ai>Python for AI</ai> branch has left <b>P3</b> and now runs alongside. You follow both: each day, pick on Today which one to continue. The week's goal counts both.",
+      "shortClosed": "The <ai>Python for AI</ai> branch starts at P3 and opens after the P3 exam.",
+      "shortOpen": "The <ai>Python for AI</ai> branch opened with P3: you follow both.",
+      "toOpen": "To open it: finish P3 <count>{done} of {total} modules</count> and pass the P3 exam.",
+      "toOpenExam": "To open it: pass the P3 exam.",
+      "fork": "opens the AI track",
+      "bandDone": "done",
+      "bandCurrent": "in progress",
+      "bandPassed": "Exam passed",
+      "bandPlaced": "Skipped with the placement test",
+      "bandNow": "{done} of {total} modules · now: {module}",
+      "bandExam": "Modules finished · now: the {band} exam",
+      "moduleDone": "done",
+      "moduleStart": "to start",
+      "moduleLesson": "lesson {position} of {of}",
+      "moduleWaiting": "more lessons on the way",
+      "moduleUpcoming": "after the previous module",
+      "modulePreparing": "in preparation",
+      "moduleLocked": "locked",
+      "optional": "optional",
+      "examCode": "E",
+      "examAfter": "after {module}",
+      "examSoon": "in preparation",
+      "bandLevel": "your level",
+      "bandUpcoming": "ahead",
+      "moduleCurrent": "in progress, lesson {position} of {of}",
+      "examOpen": "open",
+      "examPassed": "passed"
+    }
   },
   "Lesson": {
     "finish": "Finish the lesson",
@@ -783,6 +1014,8 @@
     "offlineText": "Your code stays here and checks still run in this browser; they are saved, and the tutor comes back, when the network does.",
     "outline": "Lesson outline",
     "done": "done",
+    "docsTitle": "Learn more",
+    "docsNewTab": "(opens in a new tab)",
     "conceptEyebrow": "Concept",
     "toProject": "Go to the project",
     "understood": "Got it, let's practise",
@@ -1149,7 +1382,8 @@
     "problem": {
       "failed": "The answer was not saved. Try again.",
       "stale": "This item was already answered: here is the next one.",
-      "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow."
+      "limit": "Today's limit of code runs is reached. Your exam stays open: come back tomorrow.",
+      "unavailable": "The model service didn't answer during the hand-in: nothing was saved and nothing was charged. Hand in again."
     },
     "projectTitle": "The final project",
     "projectText": "Writing code passes with {required} exercises of {of} and the project. The tests decide whether the program is right; the review looks only at names, functions, repetition, handled errors and type hints, and asks for at least {rubric} of {criteria}.",
@@ -1215,8 +1449,10 @@
       "single_purpose_functions": "Functions with one job",
       "no_repetition": "No repeated code",
       "targeted_exceptions": "Errors handled with targeted exceptions",
-      "public_type_hints": "Type hints on public functions"
-    }
+      "public_type_hints": "Type hints on public functions",
+      "checked_model_answers": "Model answers checked before use"
+    },
+    "seeAiBranch": "Discover the AI branch"
   },
   "ExamAssessment": {
     "header": "Exam {band} · Handed in",
@@ -1497,6 +1733,119 @@
     "week": "{done} of {goal} days of practice this week",
     "nextLesson": "Next lesson",
     "startExam": "See the exam",
-    "enough": "That's enough for today"
+    "enough": "That's enough for today",
+    "examNextAi": "Next: the AI exam"
+  },
+  "AiOpening": {
+    "title": "The AI branch opens",
+    "eyebrow": "P3 exam passed · a branch has opened",
+    "heading": "Now you can learn Python for AI",
+    "why": "You finished P3: you can write functions and classes, read files and handle errors. That is all you need to work with artificial intelligence. You don't have to wait for P4 and P5: a branch leaves P3 and the two tracks go on together.",
+    "graph": "The map: the Python for AI branch leaves P3 and runs alongside P4 and P5, with A1–A5 and the AI exam.",
+    "short": {
+      "a1": "Data",
+      "a2": "Model",
+      "a3": "Tools",
+      "a4": "Agent",
+      "a5": "Training",
+      "exam": "AI exam"
+    },
+    "learnTitle": "What you will learn",
+    "optional": "optional",
+    "howTitle": "How it works",
+    "how1": "<b>10-minute lessons</b>, as in Python: an explanation, exercises checked by tests, a check.",
+    "how2": "<b>In the exercises the model is simulated</b>: it costs nothing and the marking is exact.",
+    "how3": "<b>Only in the final project</b> is a real model used, with a spending cap of {cap} per attempt.",
+    "startA1": "Start with data (A1)",
+    "start": "Start with {module}",
+    "toPath": "See the branch on the Path page",
+    "stay": "Stay on Python for now",
+    "stayNote": "You'll always find it on the Path page."
+  },
+  "AdminOverview": {
+    "title": "Overview",
+    "range": {
+      "label": "Period",
+      "7d": "7 days",
+      "30d": "30 days",
+      "all": "All"
+    },
+    "todo": {
+      "title": "To do",
+      "none": "Nothing needs you right now.",
+      "invites": "{count, plural, one {# invite runs out within 3 days} other {# invites run out within 3 days}}",
+      "items": "{count, plural, one {# exercise fails its reference tests} other {# exercises fail their reference tests}}",
+      "suspended": "{count, plural, one {# person suspended for over 2 weeks} other {# people suspended for over 2 weeks}}"
+    },
+    "figures": {
+      "firstSession": "First session",
+      "firstSessionNone": "No one has finished a first session yet.",
+      "firstSessionSub": "{within} of {count} within {minutes} min",
+      "open": "No one's {days}-day window is over yet.",
+      "retentionSub": "{met} of {eligible} reached it",
+      "reached": "Goal {value} reached",
+      "below": "Below the {value} goal",
+      "cost": "AI cost per active user",
+      "costNone": "Not readable.",
+      "costSub": "{count, plural, one {# active user} other {# active users}} this month · target {limit}",
+      "costReached": "Target reached",
+      "costOk": "Within the target"
+    },
+    "charts": {
+      "goal": "goal {value}",
+      "retention": {
+        "title": "Activation and retention",
+        "activated": "Activated · {month}",
+        "open": "window open",
+        "summary": "D7 is {d7} and D30 is {d30} across the months shown.",
+        "summaryOpen": "No retention window is over yet."
+      },
+      "cost": {
+        "title": "AI cost per active user, by week",
+        "week": "Week of {date}",
+        "summary": "{over} of {weeks} weeks above the weekly share of the target.",
+        "summaryNoGoal": "No target is set."
+      },
+      "items": {
+        "title": "Exercises by band",
+        "row": "{published} published",
+        "summary": "{count, plural, one {# published exercise} other {# published exercises}}.",
+        "pending": "Run “Check everything” on the Exercises page to see the failing tests here.",
+        "rowChecked": "{published} published · {failing} failing",
+        "checked": "Last full check: {date}.",
+        "checkedStale": "Last full check: {date}; something was published since."
+      },
+      "exams": {
+        "title": "Exams this month",
+        "none": "No exam finished this month.",
+        "summary": "{passed} of {count, plural, one {# attempt} other {# attempts}} passed.",
+        "row": "{passed} passed · {failed} not"
+      }
+    },
+    "empty": {
+      "title": "No data yet",
+      "body": "The figures appear once people sign up with an invite."
+    },
+    "note": "Counts and percentages only; admins are left out. Days are counted in {zone}."
+  },
+  "ExamAi": {
+    "eyebrow": "Python for AI exam",
+    "title": "Python for AI · the branch exam",
+    "projectTitle": "The final project, with a real model",
+    "projectCap": "Your program calls a real model through PyLab. One attempt can spend up to {cap} on it: your Runs use at most {runs}, the rest is kept for the hand-in. The tests check what your program does with the answers, never the model's exact words.",
+    "notReady": "The AI exam opens when you have finished modules A1–A4. A5 is optional.",
+    "noExamTitle": "The Python for AI exam is not ready yet",
+    "noExamText": "The exam of the AI branch is being written. Keep practising: it will open here.",
+    "passedTitle": "Python for AI completed",
+    "passedText": "You passed the AI branch's exam: the branch is complete. Your Python level stays as it was.",
+    "resultEyebrow": "Python for AI exam · result",
+    "resultLead": "You passed every part, the project with a real model included. Your Python level stays as it was.",
+    "seePath": "Go to Path",
+    "notPassedTitle": "Not passed this time: Python for AI exam",
+    "budget": "Model spend in this attempt: {spent} of {cap}",
+    "runOnServer": "Run tries your program on the example with the real model",
+    "capReached": "This attempt reached its spend cap: the model can't be called again in this attempt. Hand in the project as it is.",
+    "runCapReached": "Your Runs used their share of the cap ({runs}): the rest is kept for the hand-in's tests. Hand in when you're ready.",
+    "unavailable": "The model service didn't answer. Nothing was charged and no result was made up: try again."
   }
 }

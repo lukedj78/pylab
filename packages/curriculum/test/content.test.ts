@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AI_EXAM_FORMS,
   CONTENT_DATA,
   EXAM_FORMS,
   EXAM_ITEMS,
@@ -115,7 +116,7 @@ describe("buildContent", () => {
     expect(content.items).toEqual(ITEMS.map(normalized));
     expect(content.examItems).toEqual(EXAM_ITEMS.map(normalized));
     expect(content.placementItems).toEqual(PLACEMENT_ITEMS.map(normalized));
-    expect(content.examForms).toEqual(Object.values(EXAM_FORMS).flat());
+    expect(content.examForms).toEqual([...Object.values(EXAM_FORMS).flat(), ...AI_EXAM_FORMS]);
     expect(content.versions.get(ITEMS[0]?.id ?? "")).toBe(1);
   });
 
@@ -294,9 +295,11 @@ describe("the Curriculum lookups", () => {
     expect(curriculum.nextStep("p1-m1-l1")?.id).toBe("p1-m1-l2");
     expect(curriculum.nextStep(curriculum.pathSteps().at(-1)?.id ?? "")).toBeUndefined();
     expect(curriculum.examForm("P1", 2)?.version).toBe(2);
-    expect(curriculum.examForm("P4", 1)).toBeUndefined();
+    expect(curriculum.examForm("P1", 4)).toBeUndefined();
     expect(curriculum.hasExam("P3")).toBe(true);
-    expect(curriculum.hasExam("P5")).toBe(false);
+    // The real content gains the P4 and P5 exams (#2, #3); an exam exists exactly when a form names its band.
+    for (const band of ["P4", "P5"] as const)
+      expect(curriculum.hasExam(band)).toBe(CONTENT_DATA.examForms.some((form) => form.band === band));
   });
 
   it("note the version of each entry, for what an attempt or a submission stores", () => {

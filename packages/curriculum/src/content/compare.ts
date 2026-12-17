@@ -52,6 +52,19 @@ function sections(data: ContentData): Section[] {
       name: "lessons",
       entries: data.modules.flatMap((m) => [...m.lessons, m.project].map((l) => ({ id: l.id, value: l }))),
     },
+    {
+      name: "AI modules",
+      entries: (data.aiModules ?? []).map((m) => ({
+        id: m.id,
+        value: { ...m, lessons: m.lessons.map((l) => l.id), project: m.project?.id ?? null },
+      })),
+    },
+    {
+      name: "AI lessons",
+      entries: (data.aiModules ?? []).flatMap((m) =>
+        [...m.lessons, ...(m.project ? [m.project] : [])].map((l) => ({ id: l.id, value: l })),
+      ),
+    },
     { name: "items", entries: items(data.items) },
     { name: "exam items", entries: items(data.examItems) },
     { name: "placement items", entries: items(data.placementItems) },

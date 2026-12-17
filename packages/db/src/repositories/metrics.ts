@@ -60,6 +60,8 @@ export const metricsRepository = {
         .where(
           and(
             eq(examAttempts.userId, userId),
+            // The level metrics are the Python ladder's: the AI track's exam earns no band (#20).
+            eq(examAttempts.track, "python"),
             isNotNull(examAttempts.finishedAt),
             gte(examAttempts.finishedAt, examsSince),
           ),

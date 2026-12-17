@@ -1,6 +1,6 @@
 import { roleCan } from "@pylab/auth/access";
 import { type Db, getDb, sandboxMonth, sandboxUsageRepository } from "@pylab/db";
-import type { RunOptions, RunRequest, RunResult, SandboxRunner } from "@pylab/sandbox";
+import type { SandboxClient } from "@pylab/sandbox/server";
 import { NotAdminError } from "./ai-spend.ts";
 
 /**
@@ -54,15 +54,14 @@ export async function recordSandboxCreation(options: SandboxUsageOptions = {}): 
   }
 }
 
-/** A runner that counts every sandbox it creates (one per run, graded or not) before it runs. */
-export function countingRunner(inner: SandboxRunner, count: () => Promise<void>): SandboxRunner {
+/** A sandbox client that counts every sandbox it creates, just before it creates it. */
+export function countingClient(inner: SandboxClient, count: () => Promise<void>): SandboxClient {
   return {
     kind: inner.kind,
-    async run(request: RunRequest, options?: RunOptions): Promise<RunResult> {
+    async create(params, signal) {
       await count();
-      return inner.run(request, options);
+      return inner.create(params, signal);
     },
-    dispose: () => inner.dispose(),
   };
 }
 

@@ -1,5 +1,6 @@
 export { normalizeOutput, normalizeRequest, outputsMatch, toPublicResult } from "./core.ts";
 export type {
+  AiGateway,
   PublicRunResult,
   PythonError,
   RunnerKind,

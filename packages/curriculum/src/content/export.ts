@@ -1,8 +1,13 @@
 import type { ContentRow, CurriculumContent } from "./loader.ts";
 import { examFormId, splitItem } from "./schema.ts";
 
-/** The content of a curriculum without a release or versions: what the import writes and what a fixture holds. */
-export type ContentData = Omit<CurriculumContent, "release" | "versions">;
+/**
+ * The content of a curriculum without a release or versions: what the import writes and what a fixture holds. An
+ * export written before the AI track has no `aiModules`: it reads as none.
+ */
+export type ContentData = Omit<CurriculumContent, "release" | "versions" | "aiModules"> & {
+  readonly aiModules?: CurriculumContent["aiModules"];
+};
 
 /**
  * A curriculum as database rows (content_entries with their content_keys), the way the import script writes them:
@@ -42,6 +47,20 @@ export function contentRowsOf(data: ContentData, version = 1): ContentRow[] {
       public: { ...rest, lessons: lessons.map((l) => l.id), project: project.id },
     });
     for (const lesson of [...lessons, project]) {
+      add({ id: lesson.id, type: "lesson", band: module.band, position: step++, public: lesson });
+    }
+  }
+  // The AI track's modules come after the Python ones, as `module` entries of the band it branches from.
+  for (const [index, module] of (data.aiModules ?? []).entries()) {
+    const { lessons, project, ...rest } = module;
+    add({
+      id: module.id,
+      type: "module",
+      band: module.band,
+      position: data.modules.length + index,
+      public: { ...rest, lessons: lessons.map((l) => l.id), project: project?.id ?? null },
+    });
+    for (const lesson of [...lessons, ...(project ? [project] : [])]) {
       add({ id: lesson.id, type: "lesson", band: module.band, position: step++, public: lesson });
     }
   }

@@ -16,16 +16,16 @@ export async function seedFakeContent(owner: unknown): Promise<void> {
 
 /** Publishes a curriculum other than the fake one (see `withProjectExam`) as release 1. */
 export async function seedCurriculum(owner: unknown, curriculum: Curriculum): Promise<void> {
-  const { objectives, mistakes, modules, items, examItems, placementItems, examForms } = curriculum;
+  const { objectives, mistakes, modules, aiModules, items, examItems, placementItems, examForms } = curriculum;
   await importContent(
     owner as Db,
-    { objectives, mistakes, modules, items, examItems, placementItems, examForms },
+    { objectives, mistakes, modules, aiModules, items, examItems, placementItems, examForms },
     { publishedBy: "test" },
   );
 }
 
 /**
- * The fake curriculum plus a P4 exam made for a test: no P4 exam is written yet (#167). Its forms reuse the P1 exam's
+ * The fake curriculum plus a P4 exam made for a test (the fake has none; the real one is content, #2). Its forms reuse the P1 exam's
  * items, with three exercises to write as P4 asks, and end with `project`, a final project of the test's own.
  */
 export function withProjectExam(project: Item): Curriculum {

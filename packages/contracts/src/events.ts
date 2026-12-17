@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PlanId, SubscriptionStatus } from "./billing.ts";
 import type { Band, ItemKind, Skill } from "./levels.ts";
+import { aiModuleIdSchema } from "./track.ts";
 
 /**
  * Product events (PRD §Measurement): the activation funnel (placement → first session), retention (D7, D30) and the
@@ -38,7 +39,44 @@ export type ProductEvents = {
   subscription_cancelled: { plan: PlanId; trial: boolean; atPeriodEnd: boolean; status: SubscriptionStatus };
   /** Traffic: a page seen in the browser. The path only, with ids replaced, never the query string. */
   page_view: ClientEvent["properties"];
-};
+} & AiTrackEvents;
+
+const id = z.string().min(1).max(64);
+const count = z.number().int().min(0);
+
+/**
+ * The "Python for AI" track's events (PRD §Measurement, Decisions 8, #21): ids, counts and outcomes only, never an
+ * item's text, the learner's code or the model's words. Strict, so a property nobody planned is refused by name.
+ */
+export const aiTrackEventSchemas = {
+  /** The learner opens the track for the first time (a lesson of it, from the opening screen, Percorso or Today). Once per learner. */
+  track_opened: z.strictObject({ track: z.literal("ai"), lessonId: id }),
+  /** A lesson or project of the track is finished for the first time. */
+  ai_lesson_completed: z.strictObject({
+    lessonId: id,
+    moduleId: aiModuleIdSchema,
+    /** 1-based place in the module, out of its planned steps. */
+    position: count,
+    of: count,
+    project: z.boolean(),
+    seconds: count,
+  }),
+  /** An attempt at the AI exam's final project starts (#20). */
+  ai_project_started: z.strictObject({ attemptId: id, retake: z.boolean() }),
+  /** The final project is handed in and graded by its tests (#20); `costCents` is the real model's spend, in euro cents. */
+  ai_project_submitted: z.strictObject({
+    attemptId: id,
+    passed: z.boolean(),
+    testsPassed: count,
+    testsTotal: count,
+    modelCalls: count,
+    costCents: count,
+  }),
+  /** The AI exam is passed (#20). */
+  ai_exam_passed: z.strictObject({ attemptId: id, retake: z.boolean(), duration_seconds: count }),
+} as const;
+
+export type AiTrackEvents = { [E in keyof typeof aiTrackEventSchemas]: z.infer<(typeof aiTrackEventSchemas)[E]> };
 
 export type ProductEventName = keyof ProductEvents;
 
