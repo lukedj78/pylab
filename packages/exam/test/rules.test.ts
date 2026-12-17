@@ -2,6 +2,7 @@ import type { Band } from "@pylab/contracts";
 import { describe, expect, it } from "vitest";
 import {
   AI_EXAM_RULES,
+  AI_RUBRIC_CRITERIA,
   carriedSkills,
   EXAM_RULES,
   EXAM_RULES_VERSION,
@@ -9,6 +10,8 @@ import {
   examRules,
   gradeExam,
   pickVersion,
+  RUBRIC_AI_V1,
+  RUBRIC_V1,
   retakeStatus,
   rubricVerdict,
   skillsToRepeat,
@@ -181,8 +184,13 @@ describe("grading", () => {
       versions: EXAM_RULES.P4.versions,
       finalProject: true,
       writeCode: EXAM_RULES.P4.writeCode,
-      rubric: EXAM_RULES.P4.rubric,
+      rubric: RUBRIC_AI_V1,
     });
+    // Its rubric asks only for what the track teaches: no type hints (P4), the model's answers checked instead (#24).
+    expect(RUBRIC_AI_V1.criteria.map((c) => c.id)).toEqual([...AI_RUBRIC_CRITERIA]);
+    expect(AI_RUBRIC_CRITERIA).not.toContain("public_type_hints");
+    expect(RUBRIC_AI_V1.criteria.slice(0, 4)).toEqual(RUBRIC_V1.criteria.slice(0, 4));
+    expect(RUBRIC_AI_V1.required).toBe(RUBRIC_V1.required);
     expect(examRules("P3", EXAM_RULES_VERSION)).toBe(EXAM_RULES.P3);
     expect(EXAM_RULES.P3.finalProject).toBe(false);
     expect(() => examRules("P3", "1999-01-01.1", "ai")).toThrow(/no AI exam rules/);

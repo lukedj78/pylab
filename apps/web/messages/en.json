@@ -1440,7 +1440,8 @@
       "single_purpose_functions": "Functions with one job",
       "no_repetition": "No repeated code",
       "targeted_exceptions": "Errors handled with targeted exceptions",
-      "public_type_hints": "Type hints on public functions"
+      "public_type_hints": "Type hints on public functions",
+      "checked_model_answers": "Model answers checked before use"
     },
     "seeAiBranch": "Discover the AI branch"
   },

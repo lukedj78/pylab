@@ -12,7 +12,7 @@ import {
   profileRepository,
   schema,
 } from "@pylab/db";
-import { EXAM_RULES_VERSION, RUBRIC_CRITERIA } from "@pylab/exam";
+import { AI_RUBRIC_CRITERIA, EXAM_RULES_VERSION } from "@pylab/exam";
 import { aiModuleSteps } from "@pylab/paths";
 import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { APICallError } from "ai";
@@ -183,7 +183,7 @@ async function toProject() {
 }
 
 const MET = {
-  criteria: RUBRIC_CRITERIA.map((criterion) => ({
+  criteria: AI_RUBRIC_CRITERIA.map((criterion) => ({
     criterion,
     met: true,
     line: 3,

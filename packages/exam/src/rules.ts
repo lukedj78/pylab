@@ -1,5 +1,5 @@
 import { AI_TRACK_BRANCHES_FROM, type Band, type Skill, type Track } from "@pylab/contracts";
-import { RUBRIC_V1, type RubricRules } from "./rubric.ts";
+import { RUBRIC_AI_V1, RUBRIC_V1, type RubricRules } from "./rubric.ts";
 
 /**
  * The level-up exam's rules (PRD §Regole dell'esame, Decisions 4), fixed and written down before anyone sits the
@@ -105,7 +105,8 @@ export const AI_EXAM_RULES: ExamRules = {
   band: AI_TRACK_BRANCHES_FROM,
   writeCode: { required: 2, of: 3 },
   finalProject: true,
-  rubric: RUBRIC_V1,
+  // Not RUBRIC_V1: its type hints are taught in P4, after the track's branch (#24). No AI attempt ran on RUBRIC_V1.
+  rubric: RUBRIC_AI_V1,
 };
 
 /** The AI exam's rules by version, kept like the bands' (an older version never had an AI exam). */

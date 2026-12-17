@@ -1440,7 +1440,8 @@
       "single_purpose_functions": "Funzioni con un compito solo",
       "no_repetition": "Niente codice ripetuto",
       "targeted_exceptions": "Errori gestiti con eccezioni mirate",
-      "public_type_hints": "Type hint sulle funzioni pubbliche"
+      "public_type_hints": "Type hint sulle funzioni pubbliche",
+      "checked_model_answers": "Risposte del modello controllate prima di usarle"
     },
     "seeAiBranch": "Scopri il ramo AI"
   },
