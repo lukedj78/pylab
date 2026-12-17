@@ -49,7 +49,7 @@ function NumberedStep({ number, title, headingLevel = 3, className, children, ..
         variant="info"
         shape="square"
         aria-hidden="true"
-        className="size-9 justify-center p-0 font-mono text-sm font-(--font-weight-heading)"
+        className="size-9 animate-none justify-center p-0 font-mono text-sm font-(--font-weight-heading)"
       >
         {String(number).padStart(2, '0')}
       </Badge>

@@ -217,7 +217,7 @@ export async function LevelGraph() {
 
   const start = (
     <Card
-      className="home-card h-full animate-none gap-2 border-dashed border-border px-6 py-5"
+      className="home-card h-full animate-none gap-2 border-dashed border-border bg-transparent px-6 py-5"
       style={{ "--row": 3 } as CSSProperties}
     >
       <div className="font-mono text-[11px] font-medium tracking-[0.1em] text-muted-foreground uppercase">

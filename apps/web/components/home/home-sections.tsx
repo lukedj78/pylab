@@ -89,7 +89,7 @@ export async function HomeHero() {
           <Badge
             variant="outline"
             shape="round"
-            className="home-rise gap-2 self-start border-border-muted py-1 font-mono text-[11px] font-medium tracking-(--tracking-eyebrow) text-link [text-transform:uppercase] sm:text-caption"
+            className="home-rise gap-2 self-start border-border-muted py-1 font-mono text-[11px] font-medium tracking-[0.06em] text-link [text-transform:uppercase] sm:text-caption"
           >
             <BadgeDot className="text-brand after:hidden" />
             {t("eyebrow")}
@@ -111,7 +111,12 @@ export async function HomeHero() {
               {t("haveInvite")}
               <Arrow />
             </LinkButton>
-            <LinkButton href="/sign-in" variant="secondary" size="lg" className="w-full sm:w-auto">
+            <LinkButton
+              href="/sign-in"
+              variant="secondary"
+              size="lg"
+              className="w-full bg-transparent not-data-disabled:hover:bg-card sm:w-auto"
+            >
               {t("signIn")}
             </LinkButton>
           </div>
@@ -191,7 +196,12 @@ export async function HomeCta() {
             {t("haveInvite")}
             <Arrow />
           </LinkButton>
-          <LinkButton href="/sign-in" variant="secondary" size="lg" className="w-full sm:w-auto">
+          <LinkButton
+            href="/sign-in"
+            variant="secondary"
+            size="lg"
+            className="w-full bg-transparent not-data-disabled:hover:bg-card sm:w-auto"
+          >
             {t("signIn")}
           </LinkButton>
         </div>
