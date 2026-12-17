@@ -106,19 +106,22 @@ Ogni item ha id permanente, livello, obiettivo, testo in inglese e italiano, cod
 | Dare un suggerimento graduato in pratica | Da solo |
 | Generare una bozza di esercizio (verificata dai test prima dell'uso) | Da solo |
 | Pianificare la prossima sessione | Da solo (regole in codice) |
+| Valutare leggibilità e struttura del progetto finale P4–P5 (la correttezza la decidono i test) | Da solo |
+| Chiamare un modello per il progetto finale AI dello studente | Da solo, entro il tetto per tentativo |
 | Mostrare la soluzione completa di un esercizio di pratica | Chiedi prima ("Vuoi vedere la soluzione? L'esercizio non conterà come risolto.") |
 | Cambiare percorso | Chiedi prima |
 | Attivare, cambiare o disdire un abbonamento | Chiedi prima |
 | Rispondere a un item del test d'ingresso o dell'esame | Mai |
 | Consegnare un esame | Mai |
 | Leggere i test nascosti | Mai |
+| Cancellare l'account | Mai |
 
 Un tool per un'azione "mai" non si può registrare (contratto in `contracts`).
 
 ## Costi AI
 
 - La correttezza del codice la decidono i test, mai un modello.
-- `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet.
+- `AI_CALLS` con sforzo esplicito per ogni funzione: `hint` e `traceback_explain` su Haiku basso, `exercise_draft` su Haiku medio, `code_review` (solo progetto finale) su Sonnet, `ai_project` (solo il progetto finale AI, entro il tetto per tentativo) su Haiku basso.
 - Tetti giornalieri per persona: messaggi al tutor, esecuzioni in sandbox server; budget mensile con avviso all'80%.
 - Una riga `[ai-spend]` per chiamata e pagina `/app/admin/spend`.
 - Binario AI: gli esercizi usano un modello simulato (costo zero); solo il progetto finale chiama un modello vero, con un tetto per studente e per tentativo (1 € all'inizio, configurabile dall'admin come la soglia di costo AI, #153).
