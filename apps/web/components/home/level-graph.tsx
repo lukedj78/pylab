@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
+import { Card } from "@/components/ui/card";
+import { LevelCard } from "@/components/ui/level-card";
 import { cn } from "@/lib/cn";
 import { Reveal } from "./reveal";
 
@@ -40,8 +42,8 @@ function Rail(props: {
     >
       {main[0] && <span className="home-line home-line-top left-(--lane-main) bg-brand" />}
       {main[1] && <span className="home-line home-line-bottom left-(--lane-main) bg-brand" />}
-      {branch[0] && <span className="home-line home-line-top home-branch left-(--lane-branch) bg-[#8e51ff]" />}
-      {branch[1] && <span className="home-line home-line-bottom home-branch left-(--lane-branch) bg-[#8e51ff]" />}
+      {branch[0] && <span className="home-line home-line-top home-branch left-(--lane-branch) bg-violet-line" />}
+      {branch[1] && <span className="home-line home-line-bottom home-branch left-(--lane-branch) bg-violet-line" />}
       {fork && <span className="home-fork home-branch" />}
       {node && <GraphNode kind={node} lane="main" />}
       {branchNode && <GraphNode kind={branchNode} lane="branch" />}
@@ -64,7 +66,7 @@ function Lane(props: {
   node?: NodeKind;
 }) {
   const { col, tone, left, right, down, elbow, node } = props;
-  const color = tone === "main" ? "bg-brand" : "bg-[#8e51ff]";
+  const color = tone === "main" ? "bg-brand" : "bg-violet-line";
   // The branch is drawn after the main line has passed P3.
   const row = tone === "main" ? col : col + 2;
   return (
@@ -74,7 +76,7 @@ function Lane(props: {
     >
       {left && <span className={cn("home-hline home-hline-left", color, tone === "branch" && "home-branch")} />}
       {right && <span className={cn("home-hline home-hline-right", color, tone === "branch" && "home-branch")} />}
-      {down && <span className="home-line home-line-bottom home-branch left-1/2 bg-[#8e51ff]" />}
+      {down && <span className="home-line home-line-bottom home-branch left-1/2 bg-violet-line" />}
       {elbow && <span className="home-elbow home-branch" />}
       {node && <GraphNode kind={node} lane={tone === "main" ? "main" : "branch"} />}
     </div>
@@ -89,8 +91,8 @@ function GraphNode({ kind, lane }: { kind: NodeKind; lane: "main" | "branch" }) 
         lane === "main" ? "left-[calc(var(--lane-main)-14px)]" : "left-[calc(var(--lane-branch)-14px)]",
         kind === "main" && "border-[3px] border-brand",
         kind === "fork" && "border-[3px] border-brand bg-brand shadow-[0_0_0_4px_var(--violet-soft)]",
-        kind === "branch" && "border-[3px] border-[#8e51ff]",
-        kind === "exam" && "border-2 border-dashed border-[#8e51ff] text-violet",
+        kind === "branch" && "border-[3px] border-violet-line",
+        kind === "exam" && "border-2 border-dashed border-violet-line text-violet",
       )}
     >
       {kind === "exam" && (
@@ -111,19 +113,6 @@ function GraphNode({ kind, lane }: { kind: NodeKind; lane: "main" | "branch" }) 
   );
 }
 
-function Tag({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "violet" }) {
-  return (
-    <span
-      className={cn(
-        "flex-none self-start rounded-sm px-2 py-0.5 font-mono text-[12px] font-medium sm:self-center",
-        tone === "violet" ? "bg-violet-soft text-violet" : "bg-page text-muted-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 /**
  * The levels as a GitHub-style graph: on a wide screen it runs left to right (the Python line on top, the AI branch
  * leaving P3 and running below it); on a phone or tablet it runs top to bottom, the two tracks interleaved (N2 phone).
@@ -131,66 +120,37 @@ function Tag({ children, tone = "plain" }: { children: ReactNode; tone?: "plain"
 export async function LevelGraph() {
   const t = await getTranslations("Landing.levels");
 
-  const levelCard = (level: Level, row: number, phone: boolean) => {
-    const fork = level === "P3";
-    return (
-      <article
-        className={cn(
-          "home-card flex gap-3 rounded-xl border bg-card sm:items-center sm:gap-3.5",
-          phone ? "flex-row px-4 py-3.5" : "h-[88px] px-5",
-          fork ? "border-[#8e51ff]" : "border-border-muted",
-        )}
-        style={{ "--row": row } as CSSProperties}
-      >
-        <span className="mt-0.5 w-[26px] flex-none font-mono text-[12px] font-bold text-link sm:mt-0">{level}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3.5">
-          <div className="min-w-0 flex-1">
-            <h3 className="m-0 text-[16px] leading-[1.3] font-bold text-foreground sm:text-[17px]">
-              {t(`p.${level}.name`)}
-            </h3>
-            <p className="m-0 mt-0.5 text-[13px] leading-[1.4] text-muted-foreground">{t(`p.${level}.topics`)}</p>
-          </div>
-          {fork ? (
-            <Tag tone="violet">{phone ? t("forkLong") : t("fork")}</Tag>
-          ) : (
-            <Tag>{t("band", { range: t(`p.${level}.range`) })}</Tag>
-          )}
-        </div>
-      </article>
-    );
-  };
+  const levelCard = (level: Level, row: number) => (
+    <LevelCard
+      layout="row"
+      edge={level === "P3" ? "fork" : "plain"}
+      code={level}
+      name={t(`p.${level}.name`)}
+      topics={t(`p.${level}.topics`)}
+      tag={level === "P3" ? t("forkLong") : t("band", { range: t(`p.${level}.range`) })}
+      tagTone={level === "P3" ? "violet" : "plain"}
+      className="home-card"
+      style={{ "--row": row } as CSSProperties}
+    />
+  );
 
-  const moduleCard = (module: Module, row: number, phone: boolean) => {
-    const exam = module === "E";
-    return (
-      <article
-        className={cn(
-          "home-card flex gap-3 rounded-xl border sm:items-center sm:gap-3.5",
-          phone ? "px-4 py-3.5" : "h-[88px] px-5",
-          exam ? "border-dashed border-[#c4b4ff] bg-violet-soft" : "border-[#ddd6ff] bg-card dark:border-[#4d179a]",
-        )}
-        style={{ "--row": row } as CSSProperties}
-      >
-        <span className="mt-0.5 w-[26px] flex-none font-mono text-[12px] font-bold text-violet sm:mt-0">{module}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3.5">
-          <div className="min-w-0 flex-1">
-            <h3 className="m-0 text-[16px] leading-[1.3] font-bold text-foreground sm:text-[17px]">
-              {t(`a.${module}.name`)}
-            </h3>
-            <p className="m-0 mt-0.5 text-[13px] leading-[1.4] text-muted-foreground">{t(`a.${module}.desc`)}</p>
-          </div>
-          {module === "A5" && <Tag>{t("optional")}</Tag>}
-        </div>
-      </article>
-    );
-  };
+  const moduleCard = (module: Module, row: number) => (
+    <LevelCard
+      layout="row"
+      tone="branch"
+      edge={module === "E" ? "dashed" : "plain"}
+      code={module}
+      name={t(`a.${module}.name`)}
+      topics={t(`a.${module}.desc`)}
+      tag={module === "A5" ? t("optional") : undefined}
+      className="home-card"
+      style={{ "--row": row } as CSSProperties}
+    />
+  );
 
-  const aiHead = (row: number, phone: boolean) => (
-    <div
-      className={cn(
-        "home-card flex flex-col justify-center gap-1 rounded-xl border border-[#8e51ff] bg-violet-soft",
-        phone ? "p-4" : "min-h-[88px] px-5 py-3",
-      )}
+  const aiHead = (row: number) => (
+    <Card
+      className="home-card animate-none justify-center gap-1 border-violet-line bg-violet-soft p-4"
       style={{ "--row": row } as CSSProperties}
     >
       <div className="font-mono text-[11px] font-medium tracking-[0.1em] text-violet uppercase">{t("aiEyebrow")}</div>
@@ -198,64 +158,41 @@ export async function LevelGraph() {
         {t("aiTitle")}
       </h3>
       <p className="m-0 text-[13px] text-muted-foreground">{t("aiMeta")}</p>
-    </div>
+    </Card>
   );
 
   // The horizontal graph's tiles: one column each, the code and tag on top, then the name and what it covers.
-  const levelTile = (level: Level, col: number) => {
-    const fork = level === "P3";
-    return (
-      <article
-        className={cn(
-          "home-card flex h-full flex-col gap-1.5 rounded-xl border bg-card p-3.5",
-          fork ? "border-[#8e51ff]" : "border-border-muted",
-        )}
-        style={{ "--row": col } as CSSProperties}
-      >
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="font-mono text-[12px] font-bold text-link">{level}</span>
-          <span
-            className={cn(
-              "rounded-sm px-1.5 py-0.5 font-mono text-[11px] font-medium",
-              fork ? "bg-violet-soft text-violet" : "bg-page text-muted-foreground",
-            )}
-          >
-            {fork ? t("fork") : t(`p.${level}.range`)}
-          </span>
-        </div>
-        <h3 className="m-0 text-[16px] leading-[1.25] font-bold text-foreground">{t(`p.${level}.name`)}</h3>
-        <p className="m-0 text-[12.5px] leading-[1.4] text-muted-foreground">{t(`p.${level}.topics`)}</p>
-      </article>
-    );
-  };
+  const levelTile = (level: Level, col: number) => (
+    <LevelCard
+      layout="tile"
+      edge={level === "P3" ? "fork" : "plain"}
+      code={level}
+      name={t(`p.${level}.name`)}
+      topics={t(`p.${level}.topics`)}
+      tag={level === "P3" ? t("fork") : t(`p.${level}.range`)}
+      tagTone={level === "P3" ? "violet" : "plain"}
+      className="home-card"
+      style={{ "--row": col } as CSSProperties}
+    />
+  );
 
-  const moduleTile = (module: Module, col: number) => {
-    const exam = module === "E";
-    return (
-      <article
-        className={cn(
-          "home-card flex h-full flex-col gap-1.5 rounded-xl border p-3.5",
-          exam ? "border-dashed border-[#c4b4ff] bg-violet-soft" : "border-[#ddd6ff] bg-card dark:border-[#4d179a]",
-        )}
-        style={{ "--row": col } as CSSProperties}
-      >
-        <span className="font-mono text-[12px] font-bold text-violet">{module}</span>
-        <h3 className="m-0 text-[15px] leading-[1.25] font-bold text-foreground">{t(`a.${module}.name`)}</h3>
-        <p className="m-0 text-[12.5px] leading-[1.4] text-muted-foreground">{t(`a.${module}.desc`)}</p>
-        {module === "A5" && (
-          <span className="self-start rounded-sm bg-page px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
-            {t("optional")}
-          </span>
-        )}
-      </article>
-    );
-  };
+  const moduleTile = (module: Module, col: number) => (
+    <LevelCard
+      layout="tile"
+      tone="branch"
+      edge={module === "E" ? "dashed" : "plain"}
+      code={module}
+      name={t(`a.${module}.name`)}
+      topics={t(`a.${module}.desc`)}
+      tag={module === "A5" ? t("optional") : undefined}
+      tagAt="bottom"
+      className="home-card"
+      style={{ "--row": col } as CSSProperties}
+    />
+  );
 
   const explain = (
-    <div
-      className="home-card flex h-full flex-col gap-2.5 rounded-xl border border-border-muted bg-card px-6 py-5"
-      style={{ "--row": 0 } as CSSProperties}
-    >
+    <Card className="home-card h-full animate-none gap-2.5 px-6 py-5" style={{ "--row": 0 } as CSSProperties}>
       <div className="font-mono text-[11px] font-medium tracking-[0.1em] text-muted-foreground uppercase">
         {t("explainEyebrow")}
       </div>
@@ -271,16 +208,16 @@ export async function LevelGraph() {
           {t("legendMain")}
         </span>
         <span className="flex items-center gap-1.5 text-violet">
-          <span className="h-[3px] w-[18px] bg-[#8e51ff]" />
+          <span className="h-[3px] w-[18px] bg-violet-line" />
           {t("legendAi")}
         </span>
       </div>
-    </div>
+    </Card>
   );
 
   const start = (
-    <div
-      className="home-card flex h-full flex-col gap-2 rounded-xl border border-dashed border-border px-6 py-5"
+    <Card
+      className="home-card h-full animate-none gap-2 border-dashed border-border px-6 py-5"
       style={{ "--row": 3 } as CSSProperties}
     >
       <div className="font-mono text-[11px] font-medium tracking-[0.1em] text-muted-foreground uppercase">
@@ -288,26 +225,26 @@ export async function LevelGraph() {
       </div>
       <h3 className="m-0 text-[18px] leading-[1.3] font-bold text-foreground">{t("startTitle")}</h3>
       <p className="m-0 text-[14px] leading-[1.55] text-muted-foreground">{t("start")}</p>
-    </div>
+    </Card>
   );
 
   // The phone's single column: the two tracks interleaved as they run side by side (N2 phone).
   const phoneRows: { card: ReactNode; rail: Parameters<typeof Rail>[0] }[] = [
-    { card: levelCard("P1", 0, true), rail: { row: 0, main: [false, true], node: "main" } },
-    { card: levelCard("P2", 1, true), rail: { row: 1, main: [true, true], node: "main" } },
-    { card: levelCard("P3", 2, true), rail: { row: 2, main: [true, true], node: "fork", fork: true } },
-    { card: aiHead(3, true), rail: { row: 3, main: [true, true], branch: [true, true] } },
-    { card: levelCard("P4", 4, true), rail: { row: 4, main: [true, true], branch: [true, true], node: "main" } },
+    { card: levelCard("P1", 0), rail: { row: 0, main: [false, true], node: "main" } },
+    { card: levelCard("P2", 1), rail: { row: 1, main: [true, true], node: "main" } },
+    { card: levelCard("P3", 2), rail: { row: 2, main: [true, true], node: "fork", fork: true } },
+    { card: aiHead(3), rail: { row: 3, main: [true, true], branch: [true, true] } },
+    { card: levelCard("P4", 4), rail: { row: 4, main: [true, true], branch: [true, true], node: "main" } },
     {
-      card: moduleCard("A1", 5, true),
+      card: moduleCard("A1", 5),
       rail: { row: 5, main: [true, true], branch: [true, true], branchNode: "branch" },
     },
-    { card: levelCard("P5", 6, true), rail: { row: 6, main: [true, false], branch: [true, true], node: "main" } },
-    { card: moduleCard("A2", 7, true), rail: { row: 7, branch: [true, true], branchNode: "branch" } },
-    { card: moduleCard("A3", 8, true), rail: { row: 8, branch: [true, true], branchNode: "branch" } },
-    { card: moduleCard("A4", 9, true), rail: { row: 9, branch: [true, true], branchNode: "branch" } },
-    { card: moduleCard("A5", 10, true), rail: { row: 10, branch: [true, true], branchNode: "branch" } },
-    { card: moduleCard("E", 11, true), rail: { row: 11, branch: [true, false], branchNode: "exam" } },
+    { card: levelCard("P5", 6), rail: { row: 6, main: [true, false], branch: [true, true], node: "main" } },
+    { card: moduleCard("A2", 7), rail: { row: 7, branch: [true, true], branchNode: "branch" } },
+    { card: moduleCard("A3", 8), rail: { row: 8, branch: [true, true], branchNode: "branch" } },
+    { card: moduleCard("A4", 9), rail: { row: 9, branch: [true, true], branchNode: "branch" } },
+    { card: moduleCard("A5", 10), rail: { row: 10, branch: [true, true], branchNode: "branch" } },
+    { card: moduleCard("E", 11), rail: { row: 11, branch: [true, false], branchNode: "exam" } },
   ];
 
   return (
