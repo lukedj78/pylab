@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { baseURL } from "../playwright.config";
 import { expect, test } from "./coverage";
 import { freshEmail, say, signUpWithInvite } from "./invitee";
 
@@ -6,7 +7,9 @@ import { freshEmail, say, signUpWithInvite } from "./invitee";
  * The phone's bottom bar (#173, boards C1-phone, C6-phone, D1-phone): from Today the learner reaches Path, Review and
  * Account through it, the current one is marked, and axe is clean. On the desktop project the bar is not drawn.
  */
-test("the phone bottom bar moves between Today, Path, Review and Account", async ({ page, isMobile }) => {
+test("the phone bottom bar moves between Today, Path, Review and Account", async ({ page, context, isMobile }) => {
+  // "Later" on the passkey offer (A5) is already answered, so that its dialog is not on Today under the bar.
+  await context.addCookies([{ name: "pylab-passkey-later", value: "1", url: baseURL }]);
   await signUpWithInvite(page, "en", freshEmail("tabbar"));
   const bar = page.getByRole("navigation", { name: say("en", "App.tabs") });
   if (!isMobile) {
