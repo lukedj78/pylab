@@ -89,6 +89,9 @@ export function CodeItem({
   const [checked, setChecked] = useState<Checked | null>(null);
   const [busy, setBusy] = useState<"run" | "check" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // What is on screen now, for the confirmation listener: it decides from the current check, not a stale one.
+  const checkedNow = useRef(checked);
+  checkedNow.current = checked;
   const ready = context.serverMode || context.python.state === "ready";
   // Offline, Python in the browser still checks the visible tests; only the server can check hidden ones.
   const canCheck = context.online || (!context.serverMode && item.hiddenTests === 0);
@@ -103,12 +106,17 @@ export function CodeItem({
     const confirmed = (event: Event) => {
       const { itemId, code: sent, outcome, error } = (event as CustomEvent<CheckConfirmed>).detail;
       if (itemId !== item.id) return;
-      setChecked((current) => {
-        if (!current?.queued || current.code !== sent) return current;
-        return outcome ? { ...current, outcome, queued: false, error: outcome.server?.error ?? current.error } : null;
-      });
-      if (!outcome) setProblem(t(error === "limit" ? "limitReached" : "checkFailed"));
-      else if (outcome.passed) context.onMilestones(outcome.newMilestones);
+      if (outcome?.passed) context.onMilestones(outcome.newMilestones);
+      // Only the queued check on screen is replaced: a late answer for an older one changes nothing here.
+      const current = checkedNow.current;
+      if (!current?.queued || current.code !== sent) return;
+      if (outcome) {
+        setChecked({ ...current, outcome, queued: false, error: outcome.server?.error ?? current.error });
+        return;
+      }
+      // No answer from the server: a green preview leaves the screen (it never counted); a failed one stays as it is.
+      if (current.outcome.passed) setChecked(null);
+      setProblem(t(error === "limit" ? "limitReached" : "checkFailed"));
     };
     window.addEventListener(CHECK_CONFIRMED, confirmed);
     return () => window.removeEventListener(CHECK_CONFIRMED, confirmed);
@@ -189,8 +197,17 @@ export function CodeItem({
     // Every visible test green: show it at once, and let the server confirm it before it counts.
     const preview = browser ? previewOf(browser) : null;
     if (preview?.passed) setChecked({ outcome: preview, received, error, code, verifying: true });
-    const response = await checkCodeAction(context.lessonId, item.id, code, browser);
+    const response = await checkCodeAction(context.lessonId, item.id, code, browser).catch(() => null);
     setBusy(null);
+    if (!response) {
+      // The network dropped on the way: a check Python ran here waits in the queue, like one made offline.
+      if (browser && !context.serverMode && item.hiddenTests === 0) {
+        queueCheck({ learnerId: context.learnerId, lessonId: context.lessonId, itemId: item.id, code, browser });
+        return setChecked({ outcome: previewOf(browser), received, error, code, queued: true });
+      }
+      setChecked((current) => (current?.verifying ? before : current));
+      return setProblem(t("checkFailed"));
+    }
     if (!response.ok) {
       // The preview was not confirmed: it stays off the screen, so a result never shows that the server did not give.
       setChecked((current) => (current?.verifying ? before : current));

@@ -46,8 +46,10 @@ export const codeSubmissions = pgTable(
       sql`${t.testsTotal} >= 0 and ${t.testsPassed} >= 0 and ${t.testsPassed} <= ${t.testsTotal}`,
     ),
     check("code_submissions_passed_check", sql`not ${t.passed} or ${t.testsPassed} = ${t.testsTotal}`),
-    // Only the server's run can pass (PRD Decisions 6). Added NOT VALID in 0017: rows stored from a browser report before
-    // #6 stay as history (and count for the week's summaries, never as a solved item).
-    check("code_submissions_server_pass_check", sql`not ${t.passed} or ${t.runner} = 'server'`),
+    // Only the server's run can pass (PRD Decisions 6). Added NOT VALID in 0021: rows stored from a browser report before
+    // #6 stay as history (and count for the week's summaries, never as a solved item). Postgres checks a NOT VALID
+    // constraint again on every update of an old row, so a row without code passes: the daily retention job clears
+    // the code of those old rows (retention.ts), and every new row stores its code.
+    check("code_submissions_server_pass_check", sql`not ${t.passed} or ${t.runner} = 'server' or ${t.code} is null`),
   ],
 );

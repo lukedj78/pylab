@@ -73,10 +73,14 @@ export function LessonFlow({ view, learnerId, lang }: { view: LessonView; learne
           return "stop";
         }
         // Refused: the server will never take this one (an item no longer in the lesson…), so it is dropped. A
-        // failure or the daily cap: kept for the next time, the others still go.
-        if (result.error === "limit" || result.error === "failed") {
-          announceConfirmed({ itemId: check.itemId, code: check.code, outcome: null, error: result.error });
-        }
+        // failure or the daily cap: kept for the next time, the others still go. Either way the preview on screen
+        // learns that no answer came.
+        announceConfirmed({
+          itemId: check.itemId,
+          code: check.code,
+          outcome: null,
+          error: result.error === "limit" ? "limit" : "failed",
+        });
         return result.error === "refused" ? "saved" : "skip";
       }
       announceConfirmed({ itemId: check.itemId, code: check.code, outcome: result.value, error: null });

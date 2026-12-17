@@ -101,8 +101,8 @@ describe("practice history", () => {
       pg.transaction(async (tx) => {
         await tx.query(`select set_config('app.user', '${USER_A}', true)`);
         await tx.query(
-          `insert into code_submissions (user_id, item_id, context, runner, passed, tests_passed, tests_total)
-           values ('${USER_A}', 'ex-p1-01', 'practice', 'browser', true, 1, 1)`,
+          `insert into code_submissions (user_id, item_id, context, runner, code, passed, tests_passed, tests_total)
+           values ('${USER_A}', 'ex-p1-01', 'practice', 'browser', 'print(1)', true, 1, 1)`,
         );
       }),
     ).rejects.toThrow(/code_submissions_server_pass_check/);

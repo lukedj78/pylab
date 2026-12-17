@@ -5,7 +5,7 @@ import { check, integer, pgTable, text } from "drizzle-orm/pg-core";
  * How many server sandboxes the app created in each UTC calendar month (practice confirmations, the placement test,
  * exams and the author console): one counter per month, never per person, because the limit it watches is the hosting
  * plan's (Vercel Hobby, 5,000 creations a month), not a person's. It holds counts only, no user id and no content, so it
- * has no row-level security; the application role may add and update it, never delete (0017).
+ * has no row-level security; the application role may add and update it, never delete (0021).
  */
 export const sandboxUsage = pgTable(
   "sandbox_usage",
