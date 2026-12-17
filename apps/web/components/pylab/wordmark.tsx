@@ -1,8 +1,20 @@
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 
-/** The PyLab mark: a prompt (`>_`) on a night-ink tile, and the name. Links home unless told otherwise. */
-export function Wordmark({ href = "/", className }: { href?: string; className?: string }) {
+/**
+ * The PyLab mark: a prompt (`>_`) on a tile, and the name. Links home unless told otherwise. `tile="ink"` (the
+ * default) is the night-ink tile with the prompt in cyan, for a light page; `tile="brand"` the cyan tile with the
+ * prompt in night ink, for a night band (the public home).
+ */
+export function Wordmark({
+  href = "/",
+  tile = "ink",
+  className,
+}: {
+  href?: string;
+  tile?: "ink" | "brand";
+  className?: string;
+}) {
   return (
     <Link
       href={href}
@@ -11,7 +23,10 @@ export function Wordmark({ href = "/", className }: { href?: string; className?:
     >
       <span
         aria-hidden="true"
-        className="grid size-6 place-items-center rounded-sm bg-brand-foreground font-mono text-[11px] leading-none font-medium text-brand"
+        className={cn(
+          "grid size-6 place-items-center rounded-sm font-mono text-[11px] leading-none font-medium",
+          tile === "brand" ? "bg-brand text-brand-foreground" : "bg-brand-foreground text-brand",
+        )}
       >
         {">_"}
       </span>

@@ -46,6 +46,7 @@
     --color-violet: var(--violet);
     --color-violet-foreground: var(--violet-foreground);
     --color-violet-soft: var(--violet-soft);
+    --color-violet-line: var(--violet-line);
     --color-accent: var(--accent);
     --color-selected: var(--selected);
     --color-selected-foreground: var(--selected-foreground);
@@ -403,6 +404,29 @@
     opacity: 0.4;
         }
     }
+  @keyframes kit-type-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+        }
+  to {
+    clip-path: inset(0 0 0 0);
+        }
+    }
+  @keyframes kit-tick-in {
+  from {
+    stroke-dasharray: 24px;
+    stroke-dashoffset: 24px;
+        }
+  to {
+    stroke-dasharray: 24px;
+    stroke-dashoffset: 0;
+        }
+    }
+  @keyframes kit-fade-in {
+  from {
+    opacity: 0;
+        }
+    }
 }
 
 :root {
@@ -739,6 +763,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    animation-delay: 0s !important;
     }
 }
 
@@ -1464,16 +1489,42 @@
   }
 }
 
+/* The public home's own colours, which the generated design does not carry: the violet lines of the AI branch (the
+   graph, the fork's card) and the edges of the branch's cards, light and dark. A night band (the hero, the closing
+   call) takes the design's dark tokens by wearing `data-theme="pylab"` and `.dark` itself; `.home-night` then sets
+   the few that stay as the boards drew them: the pass green is the deep one with a white tick, and the window's
+   shadow is the long soft one. */
+[data-theme="pylab"] {
+  --violet-line: #8e51ff;
+  --violet-edge: #ddd6ff;
+  --violet-edge-strong: #c4b4ff;
+}
+[data-theme="pylab"].dark {
+  --violet-edge: #4d179a;
+}
+[data-theme="pylab"].home-night {
+  --success: #008236;
+  --success-foreground: #ffffff;
+  --shadow-popup: 0 30px 60px -12px rgb(0 0 0 / 0.5);
+}
+/* The levels' cards (the kit's LevelCard) take the exact violet lines: a fork's card, a branch's card, the exam's.
+   :where() keeps them below the cards' own hover (the edge turns cyan). */
+[data-slot="level-card"]:where([data-edge="fork"]) {
+  border-color: var(--violet-line);
+}
+[data-slot="level-card"]:where([data-tone="branch"][data-edge="plain"]) {
+  border-color: var(--violet-edge);
+}
+[data-slot="level-card"]:where([data-edge="dashed"]) {
+  border-color: var(--violet-edge-strong);
+}
+
 /* H1, the public home, and its movement (H2): each entrance plays once, only opacity, transform, clip-path and SVG
    strokes, and with reduced motion the page is drawn settled. */
 .home-dots {
-  background-image: radial-gradient(circle at 2px 2px, #314158 1.2px, transparent 1.3px);
+  background-image: radial-gradient(circle at 2px 2px, var(--halo) 1.2px, transparent 1.3px);
   background-size: 28px 28px;
   opacity: 0.5;
-}
-.home-type {
-  display: inline-block;
-  white-space: pre;
 }
 .home-line {
   position: absolute;
@@ -1509,8 +1560,8 @@
   right: 0;
   top: 0;
   height: calc(50% + 1.5px);
-  border-left: 3px solid #8e51ff;
-  border-bottom: 3px solid #8e51ff;
+  border-left: 3px solid var(--violet-line);
+  border-bottom: 3px solid var(--violet-line);
   border-bottom-left-radius: 16px;
 }
 /* The elbow where the AI branch leaves P3: out of the node, round the corner, down into the branch's lane. */
@@ -1520,8 +1571,8 @@
   width: calc(var(--lane-branch) - var(--lane-main) + 1.5px);
   top: calc(50% - 1.5px);
   bottom: 0;
-  border-top: 3px solid #8e51ff;
-  border-right: 3px solid #8e51ff;
+  border-top: 3px solid var(--violet-line);
+  border-right: 3px solid var(--violet-line);
   border-top-right-radius: 14px;
 }
 .home-card {
@@ -1545,14 +1596,6 @@
   from {
     opacity: 0;
     translate: 0 12px;
-  }
-}
-@keyframes home-type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
   }
 }
 @keyframes home-grow-y {
@@ -1580,19 +1623,6 @@
   /* A · the hero on arrival: the words rise, the lesson types itself, the tests turn green, the rail draws. */
   .home-rise {
     animation: home-rise calc(500ms * var(--motion-speed)) var(--ease-out) calc(var(--rise, 0) * 150ms) backwards;
-  }
-  .home-code {
-    animation: home-fade calc(400ms * var(--motion-speed)) var(--ease-out) 400ms backwards;
-  }
-  .home-type {
-    animation: home-type calc(var(--n) * 30ms) steps(var(--n)) var(--at) backwards;
-  }
-  .home-test {
-    animation: home-fade calc(200ms * var(--motion-speed)) var(--ease-out) calc(var(--done) + var(--i) * 120ms) backwards;
-  }
-  .home-test svg path {
-    animation: pylab-tick calc(180ms * var(--motion-speed)) var(--ease-out) calc(var(--done) + var(--i) * 120ms + 60ms)
-      backwards;
   }
   .home-rail {
     transform-origin: left;
