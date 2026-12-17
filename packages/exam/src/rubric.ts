@@ -19,7 +19,18 @@ export const RUBRIC_CRITERIA = [
   "targeted_exceptions",
   "public_type_hints",
 ] as const;
-export type RubricCriterionId = (typeof RUBRIC_CRITERIA)[number];
+/**
+ * The AI exam's criteria (#24): the AI track leaves from P3, whose lessons never teach type hints, so the fifth
+ * criterion is the one the track does teach: a model's answer is checked before the program uses it.
+ */
+export const AI_RUBRIC_CRITERIA = [
+  "clear_names",
+  "single_purpose_functions",
+  "no_repetition",
+  "targeted_exceptions",
+  "checked_model_answers",
+] as const;
+export type RubricCriterionId = (typeof RUBRIC_CRITERIA)[number] | (typeof AI_RUBRIC_CRITERIA)[number];
 
 export type RubricCriterion = {
   readonly id: RubricCriterionId;
@@ -64,6 +75,21 @@ export const RUBRIC_V1: RubricRules = {
       id: "public_type_hints",
       description:
         "Type hints on the public functions (names not starting with `_`): every parameter and the return value.",
+    },
+  ],
+  required: 4,
+  maxRuns: 3,
+  triesPerRun: 2,
+};
+
+/** The AI exam's rubric (#24): the first four criteria of RUBRIC_V1, then the model's answers checked; four needed. */
+export const RUBRIC_AI_V1: RubricRules = {
+  criteria: [
+    ...(RUBRIC_V1.criteria.slice(0, 4) as [RubricCriterion, ...RubricCriterion[]]),
+    {
+      id: "checked_model_answers",
+      description:
+        "Model answers are checked before use: the program reads the structured answer it asked for (a schema), checks that the value is one it can use (allowed, not empty), and keeps a limit on how many calls it makes.",
     },
   ],
   required: 4,
@@ -260,7 +286,7 @@ export function rubricFeedback(runs: readonly RubricRun[]): RubricFeedback | nul
  */
 export const ASSESSOR_INSTRUCTIONS = `# Who you are
 
-You are the assessor of PyLab. You review one P4–P5 final project that a learner wrote in Python, and only its open
+You are the assessor of PyLab. You review one final project (of a P4–P5 or AI exam) that a learner wrote in Python, and only its open
 part: readability (names, comments, layout) and structure (functions, modules, repetition, error handling).
 
 - The project's tests have already run in the sandbox. Their result is a fact you are given; never judge, guess or

@@ -4,6 +4,7 @@ import {
   CLAUDE_PRICES,
   estimateCostUsd,
   type ModelRef,
+  type ModelRouter,
   toAnthropicModelId,
 } from "@pylab/agent-kit";
 import { type AiProjectRequest, type AiResponse, aiProjectRequestSchema } from "@pylab/contracts";
@@ -129,13 +130,16 @@ function modelMessages(request: AiProjectRequest): ModelMessage[] {
 }
 
 /** The real model: the ModelRouter's `chat` model on the `ai_project` purpose (Haiku at low effort by default). */
-export function routerAiProjectModel(settings: AiCallSettings = aiCall("ai_project")): AiProjectModel {
+export function routerAiProjectModel(
+  settings: AiCallSettings = aiCall("ai_project"),
+  options: { router?: ModelRouter } = {},
+): AiProjectModel {
   return {
     ref: settings.ref,
     maxOutputTokens: settings.maxOutputTokens,
     async call(request, userId, signal) {
       // Built again for the learner, so the spend ledger's line names whose project it is.
-      const call = aiCall("ai_project", { userId });
+      const call = aiCall("ai_project", { userId, ...options });
       const tools = Object.fromEntries(
         (request.tools ?? []).map((spec) => [
           spec.name,
@@ -155,6 +159,9 @@ export function routerAiProjectModel(settings: AiCallSettings = aiCall("ai_proje
         providerOptions: call.providerOptions,
         instructions: call.system(SYSTEM),
         messages: modelMessages(request),
+        // A learner's program may open with its own system message (pylab_ai's `system=`): the SDK refuses one inside
+        // `messages` unless told otherwise, and every such call would have failed as an outage.
+        allowSystemInMessages: true,
         maxRetries: 0,
         abortSignal: signal,
         ...(Object.keys(tools).length ? { tools } : {}),
