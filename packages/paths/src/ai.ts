@@ -116,8 +116,3 @@ export function aiTrackMap(curriculum: AiTrackCurriculum, completed: ReadonlySet
     allDone: modules.length > 0 && modules.every((entry) => entry.status === "done"),
   };
 }
-
-/** The modules the AI exam needs: every module that is not optional (A1–A4). */
-export function aiExamModules(curriculum: AiTrackCurriculum): readonly AiModule[] {
-  return curriculum.aiModules.filter((module) => !module.optional);
-}
