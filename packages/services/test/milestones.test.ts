@@ -265,41 +265,60 @@ describe("the facts behind the rules", () => {
   });
 
   it("an AI lesson counts like a Python one for the constancy milestones (#13)", () => {
+    const ai = fake.aiModules[0];
+    const python = fake.modules[0];
+    if (!ai?.project || !python) throw new Error("no A1 or first Python module");
     // Five days in each of four weeks in a row, from Monday 23 November to Friday 18 December 2026.
     const mondays = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
     const days = mondays.flatMap((monday) =>
       [0, 1, 2, 3, 4].map((offset) => new Date(Date.parse(`${monday}T10:00:00Z`) + offset * 86_400_000).toISOString()),
     );
-    const factsOf = (lessonId: string, itemId: string) =>
+    // Every step of the module finished on the first day, and its first exercise passed on each of the twenty days.
+    const factsOf = (steps: readonly string[], itemId: string) =>
       milestoneFacts(
         fake,
-        [row(lessonId, { completedAt: at(days[0] ?? "") })],
+        steps.map((id) => row(id, { completedAt: at(days[0] ?? "") })),
         days.map((day) => attempt(itemId, true, day)),
         "2026-12-18",
         rome,
       );
-    const constancy = (facts: ReturnType<typeof milestoneFacts>) =>
+    const earned = (facts: ReturnType<typeof milestoneFacts>) =>
       evaluateMilestones(facts, null)
-        .filter((status) => MILESTONE_GROUPS[status.id] === "constancy")
-        .map((status) => [status.id, status.state]);
+        .filter((status) => MILESTONE_GROUPS[status.id] !== "method" && status.state === "earned")
+        .map((status) => status.id);
 
-    const ai = factsOf("a1-l1", "ex-a1-01");
-    const python = factsOf("p1-m1-l1", "ex-p1-01");
-    const counted = ["practiceDays", "bestWeekDays", "streakWeeks", "lessonsCompleted", "lessonsWithoutHelp"] as const;
-    expect(Object.fromEntries(counted.map((key) => [key, ai[key]]))).toEqual({
+    const aiFacts = factsOf([...ai.lessons.map((lesson) => lesson.id), ai.project.id], "ex-a1-01");
+    const pythonFacts = factsOf([...python.lessons.map((lesson) => lesson.id), python.project.id], "ex-p1-01");
+    // The item and the lessons are looked up in the curriculum: an AI one must be found like a Python one.
+    expect(aiFacts).toMatchObject({
       practiceDays: 20,
       bestWeekDays: 5,
       streakWeeks: 4,
-      lessonsCompleted: 1,
-      lessonsWithoutHelp: 1,
+      passedAttempts: 20,
+      bestFirstTryInLesson: 1,
+      modulesCompleted: 1,
+      lessonsCompleted: ai.lessons.length + 1,
+      lessonsWithoutHelp: ai.lessons.length + 1,
     });
-    for (const key of counted) expect(ai[key], key).toBe(python[key]);
-    expect(constancy(ai)).toEqual([
-      ["sessions-3", "earned"],
-      ["sessions-10", "earned"],
-      ["week-full", "earned"],
-      ["streak-4", "earned"],
+    for (const key of [
+      "practiceDays",
+      "bestWeekDays",
+      "streakWeeks",
+      "passedAttempts",
+      "bestFirstTryInLesson",
+      "modulesCompleted",
+    ] as const) {
+      expect(aiFacts[key], key).toBe(pythonFacts[key]);
+    }
+    expect(earned(aiFacts)).toEqual([
+      "first-run",
+      "first-lesson",
+      "first-module",
+      "sessions-3",
+      "sessions-10",
+      "week-full",
+      "streak-4",
     ]);
-    expect(constancy(ai)).toEqual(constancy(python));
+    expect(earned(aiFacts)).toEqual(earned(pythonFacts));
   });
 });
