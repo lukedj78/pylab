@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { type Db, type LessonProgressRow as LessonRow, profileRepository, schema } from "@pylab/db";
+import { evaluateMilestones, MILESTONE_GROUPS } from "@pylab/progress-policy";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -261,5 +262,44 @@ describe("the facts behind the rules", () => {
     const facts = milestoneFacts(fake, [], outcomes, "2026-12-14", rome);
     expect(facts.practiceDays).toBe(0);
     expect(facts.bestWeekDays).toBe(0);
+  });
+
+  it("an AI lesson counts like a Python one for the constancy milestones (#13)", () => {
+    // Five days in each of four weeks in a row, from Monday 23 November to Friday 18 December 2026.
+    const mondays = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
+    const days = mondays.flatMap((monday) =>
+      [0, 1, 2, 3, 4].map((offset) => new Date(Date.parse(`${monday}T10:00:00Z`) + offset * 86_400_000).toISOString()),
+    );
+    const factsOf = (lessonId: string, itemId: string) =>
+      milestoneFacts(
+        fake,
+        [row(lessonId, { completedAt: at(days[0] ?? "") })],
+        days.map((day) => attempt(itemId, true, day)),
+        "2026-12-18",
+        rome,
+      );
+    const constancy = (facts: ReturnType<typeof milestoneFacts>) =>
+      evaluateMilestones(facts, null)
+        .filter((status) => MILESTONE_GROUPS[status.id] === "constancy")
+        .map((status) => [status.id, status.state]);
+
+    const ai = factsOf("a1-l1", "ex-a1-01");
+    const python = factsOf("p1-m1-l1", "ex-p1-01");
+    const counted = ["practiceDays", "bestWeekDays", "streakWeeks", "lessonsCompleted", "lessonsWithoutHelp"] as const;
+    expect(Object.fromEntries(counted.map((key) => [key, ai[key]]))).toEqual({
+      practiceDays: 20,
+      bestWeekDays: 5,
+      streakWeeks: 4,
+      lessonsCompleted: 1,
+      lessonsWithoutHelp: 1,
+    });
+    for (const key of counted) expect(ai[key], key).toBe(python[key]);
+    expect(constancy(ai)).toEqual([
+      ["sessions-3", "earned"],
+      ["sessions-10", "earned"],
+      ["week-full", "earned"],
+      ["streak-4", "earned"],
+    ]);
+    expect(constancy(ai)).toEqual(constancy(python));
   });
 });
