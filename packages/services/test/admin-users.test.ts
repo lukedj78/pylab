@@ -61,7 +61,7 @@ describe("the user page (J5)", () => {
     await codeSubmissionRepository.record(db, anna.userId, {
       itemId: "p1-ex-001",
       context: "practice",
-      runner: "browser",
+      runner: "server",
       code: secret,
       results: [{ name: "ok", passed: true }],
     });

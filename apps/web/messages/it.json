@@ -685,6 +685,14 @@
     "dayLabel": "{day}: {cost}",
     "unpriced": "{count, plural, one {# chiamata} other {# chiamate}} a un modello senza prezzo noto non sono nei totali.",
     "note": "Stime ai prezzi di listino, in dollari, dal registro delle chiamate: non la fattura. Giorni e mesi sono in UTC.",
+    "sandbox": {
+      "title": "Sandbox del server questo mese",
+      "used": "{used} su {limit} · {share}",
+      "body": "Ogni risposta giusta in pratica viene confermata nella sandbox del server, come il test d'ingresso e gli esami. Il piano ne concede {limit} al mese; il conteggio riparte il primo del mese, in UTC.",
+      "warnTitle": "Le sandbox sono oltre l'80% del limite del mese",
+      "overTitle": "Il limite mensile di sandbox è esaurito",
+      "alertBody": "{used} sandbox del server su {limit} create questo mese ({share}). Oltre il limite i nuovi controlli falliscono finché non cambia il piano o il mese."
+    },
     "threshold": {
       "eyebrow": "Soglia di costo AI",
       "label": "Soglia per utente attivo, in dollari al mese",
@@ -1059,7 +1067,8 @@
     "hideRaw": "Nascondi il traceback",
     "hiddenFrames": "{count, plural, one {# riga del codice interno di Python nascosta} other {# righe del codice interno di Python nascoste}}",
     "askTutorExplain": "Chiedi al tutor di spiegarlo",
-    "checkQueued": "Verificato qui: {passed} test su {total}. Lo salvo quando torni online",
+    "checkQueued": "Verificato qui: {passed} test su {total}. Lo conferma il server quando torni online",
+    "verifying": "Verificato qui: {passed} test su {total}. Controllo sul server…",
     "waitingNetwork": "Aspetto la rete per verificare",
     "waitingNetworkUnsaved": "Aspetto la rete: il tuo codice resta qui",
     "testsAllPassed": "Tutti i {total} test superati",

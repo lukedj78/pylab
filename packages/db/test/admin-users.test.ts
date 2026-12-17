@@ -90,7 +90,7 @@ describe("the practice summary for the admin (J5)", () => {
     const run = {
       itemId: "p1-ex-001",
       context: "practice" as const,
-      runner: "browser" as const,
+      runner: "server" as const,
       code: "print(1)",
       results: [{ name: "ok", passed: true }],
     };

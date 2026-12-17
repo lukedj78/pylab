@@ -1,11 +1,11 @@
-import type { BrowserRun } from "@pylab/services";
+import type { BrowserRun, CheckOutcome } from "@pylab/services";
 
 /**
- * Checks made offline (#22, #54, PRD decision 7): Python graded them in the browser, and they are saved once the network
- * is back. One entry per person and item, the latest check winning; kept in this browser, so a reload does not lose
- * them, and tied to the person who made them, so on a shared computer nobody else's session ever sends them. As every
- * practice check graded in the browser, they count for practice, never for the exam (PRD decision 6). Items with
- * hidden tests are never queued: only the server can check them.
+ * Checks made offline (#22, #54, PRD decision 7): Python ran their visible tests in the browser, a preview that is kept
+ * and sent once the network is back. A failed test is recorded as it is; when every visible test passed, the server
+ * reruns all the tests then and only that run marks the item as solved (decision 6). One entry per person and item,
+ * the latest check winning; kept in this browser, so a reload does not lose them, and tied to the person who made
+ * them, so on a shared computer nobody else's session ever sends them. Items with hidden tests are never queued.
  */
 export type PendingCheck = {
   readonly learnerId: string;
@@ -74,4 +74,20 @@ export function flushChecks(learnerId: string, send: (check: PendingCheck) => Pr
     if (running === run) running = null;
   });
   return run;
+}
+
+/**
+ * What the server answered to a queued check, told to the exercise on screen (if it is still the one the check was
+ * made on) so a preview made offline is replaced by the real result, or by the reason there is none yet.
+ */
+export const CHECK_CONFIRMED = "pylab:check-confirmed";
+export type CheckConfirmed = {
+  readonly itemId: string;
+  readonly code: string;
+  readonly outcome: CheckOutcome | null;
+  readonly error: "limit" | "failed" | null;
+};
+
+export function announceConfirmed(detail: CheckConfirmed) {
+  window.dispatchEvent(new CustomEvent<CheckConfirmed>(CHECK_CONFIRMED, { detail }));
 }

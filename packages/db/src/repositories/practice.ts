@@ -159,7 +159,7 @@ export const practiceHistoryRepository = {
     }),
 
   /**
-   * Of the given items, those the learner has passed (a code run with every test green, or a right answer) and those
+   * Of the given items, those the learner has passed (a server run with every test green, or a right answer) and those
    * they answered at all (closed items: one answer is enough to move on, right or wrong).
    */
   itemStatus: (db: Db, userId: string, itemIds: readonly string[]) =>
@@ -176,6 +176,8 @@ export const practiceHistoryRepository = {
             eq(codeSubmissions.userId, userId),
             inArray(codeSubmissions.itemId, ids),
             eq(codeSubmissions.passed, true),
+            // Only the server's run solves an item: a pass stored from a browser report (before #6) does not.
+            eq(codeSubmissions.runner, "server"),
           ),
         );
       for (const row of code) passed.add(row.itemId);
@@ -191,8 +193,9 @@ export const practiceHistoryRepository = {
     }),
 
   /**
-   * The admin's summary of a learner's practice (board J5): how many practice items they solved (code with every test
-   * green, or a right answer), and when they last practised. Counts and a date only: never the code or the answers.
+   * The admin's summary of a learner's practice (board J5): how many practice items they solved (a server run with every
+   * test green, or a right answer: a browser pass stored before #6 does not count), and when they last practised.
+   * Counts and a date only: never the code or the answers.
    */
   summary: (db: Db, userId: string) =>
     withUser(db, userId, async (tx): Promise<{ solved: number; lastAt: Date | null }> => {
@@ -201,7 +204,7 @@ export const practiceHistoryRepository = {
           .select({
             ids: sql<
               string[]
-            >`coalesce(array_agg(distinct ${codeSubmissions.itemId}) filter (where ${codeSubmissions.passed}), '{}')`,
+            >`coalesce(array_agg(distinct ${codeSubmissions.itemId}) filter (where ${codeSubmissions.passed} and ${codeSubmissions.runner} = 'server'), '{}')`,
             last: sql<string | null>`max(${codeSubmissions.createdAt})`,
           })
           .from(codeSubmissions)

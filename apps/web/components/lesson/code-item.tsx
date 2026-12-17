@@ -2,7 +2,7 @@
 
 import { verdictOf } from "@pylab/feedback";
 import type { PythonError } from "@pylab/sandbox";
-import type { CheckOutcome } from "@pylab/services";
+import type { BrowserRun, CheckOutcome } from "@pylab/services";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { checkCodeAction } from "@/app/[locale]/app/lesson/[id]/actions";
@@ -16,7 +16,7 @@ import { TestResult, TestResults } from "@/components/ui/test-results";
 import { cn } from "@/lib/cn";
 import { useModKey } from "@/lib/use-mod-key";
 import { ErrorPanel } from "./error-panel";
-import { queueCheck } from "./offline-queue";
+import { CHECK_CONFIRMED, type CheckConfirmed, queueCheck } from "./offline-queue";
 import { type RunView, runCode } from "./run-code";
 import type { CodeClientItem, LessonContext } from "./types";
 import { PythonWarmup } from "./warmup";
@@ -29,15 +29,35 @@ type Checked = {
   received: Record<string, string>;
   error: PythonError | null;
   code: string;
-  /** Checked offline in the browser: saved once the network is back (offline-queue.ts). */
+  /** Checked offline in the browser: confirmed by the server once the network is back (offline-queue.ts). */
   queued?: boolean;
+  /** Every visible test is green in the browser, and the server has not answered yet: a preview, not a result. */
+  verifying?: boolean;
 };
+
+/** What the browser's own run says, as an outcome: only ever shown as a preview, never taken as solved. */
+function previewOf(run: BrowserRun): CheckOutcome {
+  const tests = run.results.map((test) => ({ name: test.name, passed: test.passed && !run.errorKind, hidden: false }));
+  const passedCount = tests.filter((test) => test.passed).length;
+  const missing = run.missing ?? [];
+  return {
+    passed: !run.errorKind && passedCount === tests.length && tests.length > 0 && missing.length === 0,
+    tests,
+    passedCount,
+    total: tests.length,
+    missing,
+    runner: "browser",
+    server: null,
+    newMilestones: [],
+  };
+}
 
 export const draftKey = (itemId: string) => `pylab:draft:${itemId}`;
 
 /**
  * A code item: the editor with Run and Check, the one-sentence feedback, the tests. Run shows the output; Check runs
- * the visible tests in the browser and, when the item has hidden tests, the server decides. Right only when every test
+ * the visible tests in the browser at once (a preview). A failed test is the answer; when they all pass, the server
+ * reruns every test, hidden ones included, and only its answer marks the item as solved. Right only when every test
  * is green. The code is kept in this browser as it is typed, so a reload, a lost network or an expired session never
  * loses it.
  */
@@ -69,6 +89,9 @@ export function CodeItem({
   const [checked, setChecked] = useState<Checked | null>(null);
   const [busy, setBusy] = useState<"run" | "check" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // What is on screen now, for the confirmation listener: it decides from the current check, not a stale one.
+  const checkedNow = useRef(checked);
+  checkedNow.current = checked;
   const ready = context.serverMode || context.python.state === "ready";
   // Offline, Python in the browser still checks the visible tests; only the server can check hidden ones.
   const canCheck = context.online || (!context.serverMode && item.hiddenTests === 0);
@@ -77,6 +100,27 @@ export function CodeItem({
     const saved = window.localStorage.getItem(draftKey(item.id));
     if (saved !== null) setCode(saved);
   }, [item.id]);
+
+  // A check made offline is confirmed by the server later, from the lesson page: its answer replaces the preview here.
+  useEffect(() => {
+    const confirmed = (event: Event) => {
+      const { itemId, code: sent, outcome, error } = (event as CustomEvent<CheckConfirmed>).detail;
+      if (itemId !== item.id) return;
+      if (outcome?.passed) context.onMilestones(outcome.newMilestones);
+      // Only the queued check on screen is replaced: a late answer for an older one changes nothing here.
+      const current = checkedNow.current;
+      if (!current?.queued || current.code !== sent) return;
+      if (outcome) {
+        setChecked({ ...current, outcome, queued: false, error: outcome.server?.error ?? current.error });
+        return;
+      }
+      // No answer from the server: a green preview leaves the screen (it never counted); a failed one stays as it is.
+      if (current.outcome.passed) setChecked(null);
+      setProblem(t(error === "limit" ? "limitReached" : "checkFailed"));
+    };
+    window.addEventListener(CHECK_CONFIRMED, confirmed);
+    return () => window.removeEventListener(CHECK_CONFIRMED, confirmed);
+  }, [item.id, t, context.onMilestones]);
 
   const change = (value: string) => {
     setCode(value);
@@ -107,6 +151,8 @@ export function CodeItem({
     if (!ready || busy || !canCheck) return;
     if (blankLeft) return setProblem(t("fillBlank"));
     const offline = !context.online;
+    // What was on screen before: back again if the server cannot confirm this check.
+    const before = checked;
     setBusy("check");
     setProblem(null);
     let browser = null;
@@ -145,30 +191,26 @@ export function CodeItem({
     if (offline) {
       setBusy(null);
       if (!browser) return setProblem(t("checkFailed"));
-      const run = browser;
-      queueCheck({ learnerId: context.learnerId, lessonId: context.lessonId, itemId: item.id, code, browser: run });
-      const tests = run.results.map((test) => ({
-        name: test.name,
-        passed: test.passed && !run.errorKind,
-        hidden: false,
-      }));
-      const passedCount = tests.filter((test) => test.passed).length;
-      const missing = run.missing ?? [];
-      const local: CheckOutcome = {
-        passed: !run.errorKind && passedCount === tests.length && tests.length > 0 && missing.length === 0,
-        tests,
-        passedCount,
-        total: tests.length,
-        missing,
-        runner: "browser",
-        server: null,
-        newMilestones: [],
-      };
-      return setChecked({ outcome: local, received, error, code, queued: true });
+      queueCheck({ learnerId: context.learnerId, lessonId: context.lessonId, itemId: item.id, code, browser });
+      return setChecked({ outcome: previewOf(browser), received, error, code, queued: true });
     }
-    const response = await checkCodeAction(context.lessonId, item.id, code, browser);
+    // Every visible test green: show it at once, and let the server confirm it before it counts.
+    const preview = browser ? previewOf(browser) : null;
+    if (preview?.passed) setChecked({ outcome: preview, received, error, code, verifying: true });
+    const response = await checkCodeAction(context.lessonId, item.id, code, browser).catch(() => null);
     setBusy(null);
+    if (!response) {
+      // The network dropped on the way: a check Python ran here waits in the queue, like one made offline.
+      if (browser && !context.serverMode && item.hiddenTests === 0) {
+        queueCheck({ learnerId: context.learnerId, lessonId: context.lessonId, itemId: item.id, code, browser });
+        return setChecked({ outcome: previewOf(browser), received, error, code, queued: true });
+      }
+      setChecked((current) => (current?.verifying ? before : current));
+      return setProblem(t("checkFailed"));
+    }
     if (!response.ok) {
+      // The preview was not confirmed: it stays off the screen, so a result never shows that the server did not give.
+      setChecked((current) => (current?.verifying ? before : current));
       if (response.error === "session") return context.onSessionLost();
       return setProblem(t(response.error === "limit" ? "limitReached" : "checkFailed"));
     }
@@ -180,14 +222,18 @@ export function CodeItem({
   };
 
   const outcome = checked?.outcome ?? null;
-  const verdict = outcome
-    ? verdictOf({
-        passedCount: outcome.passedCount,
-        total: outcome.total,
-        error: Boolean(checked?.error),
-        missing: outcome.missing.length,
-      })
-    : null;
+  // Green but not confirmed: the check is on its way to the server (or waits for the network to get there).
+  const verifying = Boolean((checked?.verifying || checked?.queued) && outcome?.passed);
+  // A result shows only once the server gave it; the preview before that is the green tests and a status line.
+  const verdict =
+    outcome && !verifying
+      ? verdictOf({
+          passedCount: outcome.passedCount,
+          total: outcome.total,
+          error: Boolean(checked?.error),
+          missing: outcome.missing.length,
+        })
+      : null;
   const passed = verdict === "passed";
   const canMoveOn = passed || solved || solutionShown;
   const unsaved = checked ? checked.code !== code : code !== item.starter;
@@ -199,6 +245,10 @@ export function CodeItem({
     </RunBarStatus>
   ) : !context.online && !canCheck ? (
     <RunBarStatus className="text-warning">{unsaved ? t("waitingNetworkUnsaved") : t("waitingNetwork")}</RunBarStatus>
+  ) : outcome && verifying ? (
+    <RunBarStatus data-testid="check-verifying">
+      {t("verifying", { passed: outcome.passedCount, total: outcome.total })}
+    </RunBarStatus>
   ) : outcome ? (
     <RunBarStatus tone={passed ? "success" : checked?.error ? "destructive" : "default"}>
       {passed

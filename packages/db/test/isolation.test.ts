@@ -5,7 +5,7 @@ import { testDatabase, USER_A, USER_B } from "./db.ts";
 const run = {
   itemId: "p1-ex-001",
   context: "practice" as const,
-  runner: "browser" as const,
+  runner: "server" as const,
   code: "def add(a, b):\n    return a + b\n",
   results: [
     { name: "adds two numbers", passed: true },
@@ -61,7 +61,7 @@ describe("access only for the owning user", () => {
         await tx.query(`select set_config('app.user', '${USER_A}', true)`);
         await tx.query(
           `insert into code_submissions (user_id, item_id, context, runner, passed, tests_passed, tests_total)
-           values ('${USER_A}', 'x', 'practice', 'browser', true, 1, 2)`,
+           values ('${USER_A}', 'x', 'practice', 'server', true, 1, 2)`,
         );
       }),
     ).rejects.toThrow(/code_submissions_passed_check/);

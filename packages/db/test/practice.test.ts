@@ -65,18 +65,51 @@ describe("lesson progress", () => {
 });
 
 describe("practice history", () => {
+  it("a pass stored from a browser report before #6 does not solve an item", async () => {
+    const { db, pg } = await testDatabase();
+    // The constraint only covers new rows: lift it to write the kind of row older versions stored.
+    await pg.exec("reset role");
+    await pg.exec('alter table code_submissions drop constraint "code_submissions_server_pass_check"');
+    await pg.exec(`insert into code_submissions (user_id, item_id, context, runner, passed, tests_passed, tests_total)
+      values ('${USER_A}', 'ex-p1-01', 'practice', 'browser', true, 1, 1)`);
+    await pg.exec("set role app_rls");
+    const status = await practiceHistoryRepository.itemStatus(db, USER_A, ["ex-p1-01"]);
+    expect(status.passed.size).toBe(0);
+    const outcomes = await practiceHistoryRepository.outcomesSince(db, USER_A, at("2000-01-01T00:00:00Z"));
+    expect(outcomes.map((o) => [o.itemId, o.passed, o.verified])).toEqual([["ex-p1-01", true, false]]);
+  });
+
   it("merges code runs and closed answers, oldest first, and finds the last finished lesson", async () => {
-    const { db } = await testDatabase();
+    const { db, pg } = await testDatabase();
     await itemAnswerRepository.record(db, USER_A, {
       itemId: "mc-p1-01",
       context: "practice",
       choice: 1,
       correct: false,
     });
-    await codeSubmissionRepository.record(db, USER_A, {
+    // A browser report is never a pass, even with every test green: only the server's run can be.
+    const reported = await codeSubmissionRepository.record(db, USER_A, {
       itemId: "ex-p1-01",
       context: "practice",
       runner: "browser",
+      code: "print('Hello')",
+      results: [{ name: "prints_two_lines", passed: true }],
+    });
+    expect(reported).toMatchObject({ passed: false, runner: "browser" });
+    // And the database refuses a browser pass written by hand.
+    await expect(
+      pg.transaction(async (tx) => {
+        await tx.query(`select set_config('app.user', '${USER_A}', true)`);
+        await tx.query(
+          `insert into code_submissions (user_id, item_id, context, runner, code, passed, tests_passed, tests_total)
+           values ('${USER_A}', 'ex-p1-01', 'practice', 'browser', 'print(1)', true, 1, 1)`,
+        );
+      }),
+    ).rejects.toThrow(/code_submissions_server_pass_check/);
+    await codeSubmissionRepository.record(db, USER_A, {
+      itemId: "ex-p1-01",
+      context: "practice",
+      runner: "server",
       code: "print('Hello')",
       results: [{ name: "prints_two_lines", passed: true }],
     });
@@ -93,7 +126,8 @@ describe("practice history", () => {
     const outcomes = await practiceHistoryRepository.outcomesSince(db, USER_A, at("2000-01-01T00:00:00Z"));
     expect(outcomes.map((o) => [o.itemId, o.passed, o.verified])).toEqual([
       ["mc-p1-01", false, true],
-      ["ex-p1-01", true, false],
+      ["ex-p1-01", false, false],
+      ["ex-p1-01", true, true],
       ["ex-p2-24", false, true],
     ]);
     await lessonProgressRepository.advance(db, USER_A, "p1-m1-l1", 5, true, at("2026-12-10T09:00:00Z"));

@@ -256,7 +256,7 @@ describe("the Measures page on the database", () => {
         userId,
         itemId: "item-2",
         context,
-        runner: "browser",
+        runner: "server",
         passed: true,
         testsPassed: 2,
         testsTotal: 2,

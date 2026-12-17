@@ -14,7 +14,7 @@ beforeEach(async () => {
 const submission = {
   itemId: "p1-ex-001",
   context: "practice" as const,
-  runner: "browser" as const,
+  runner: "server" as const,
   code: "def add(a, b):\n    return a + b\n",
   results: [{ name: "adds", passed: true }],
 };

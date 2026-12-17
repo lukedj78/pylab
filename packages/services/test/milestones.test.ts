@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { type Db, type LessonProgressRow as LessonRow, profileRepository, schema } from "@pylab/db";
 import { evaluateMilestones, MILESTONE_GROUPS } from "@pylab/progress-policy";
+import { createServerRunner, localProcessClient } from "@pylab/sandbox/server";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -37,6 +38,15 @@ async function database(): Promise<Db> {
 beforeEach(() => setAnalyticsAdapter(memoryAnalytics()));
 afterEach(() => setAnalyticsAdapter(undefined));
 
+/** The server sandbox, as a local python3: only a server run marks an item as solved (PRD Decisions 6). */
+const runner = createServerRunner({ client: localProcessClient() });
+
+function solutionOf(itemId: string): string {
+  const item = fake.getItem(itemId);
+  if (!item || !("solution" in item)) throw new Error(`${itemId} has no solution`);
+  return item.solution;
+}
+
 const L1 = "p1-m1-l1";
 const pass = { results: [{ name: "prints_the_number", passed: true }], errorKind: null };
 const fail = { results: [{ name: "prints_the_number", passed: false }], errorKind: null };
@@ -66,14 +76,14 @@ describe("milestones from practice", () => {
     await advanceLesson(anna, L1, 2, { db, now });
     const first = await checkPracticeCode(
       anna,
-      { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass },
-      { db, now },
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, now, runner },
     );
     expect(first.newMilestones).toEqual(["first-run"]);
     const again = await checkPracticeCode(
       anna,
-      { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass },
-      { db, now },
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, now, runner },
     );
     expect(again.newMilestones).toEqual([]);
   });
@@ -88,7 +98,11 @@ describe("milestones from practice", () => {
       (await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: fail }, { db }))
         .newMilestones,
     ).toEqual([]);
-    const ok = await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db });
+    const ok = await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, runner },
+    );
     // The closed answer earned nothing, so the first green code run brings both.
     expect([...ok.newMilestones].sort()).toEqual(["error-fixed", "first-run"]);
   });
@@ -100,11 +114,19 @@ describe("milestones from practice", () => {
     await advanceLesson(anna, L1, 1, { db, now });
     await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db, now });
     await advanceLesson(anna, L1, 2, { db, now });
-    await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db, now });
+    await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, now, runner },
+    );
     await advanceLesson(anna, L1, 3, { db, now });
     await answerClosedItem(anna, { lessonId: L1, itemId: "mc-p1-01", choice: 0 }, { db, now });
     await advanceLesson(anna, L1, 4, { db, now });
-    await checkPracticeCode(anna, { lessonId: L1, itemId: "bug-p1-01", code: "y", browser: fix }, { db, now });
+    await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "bug-p1-01", code: solutionOf("bug-p1-01"), browser: fix },
+      { db, now, runner },
+    );
     const done = await advanceLesson(anna, L1, 5, { db, now });
     expect(done).toMatchObject({ step: 4, completed: true });
     expect([...done.newMilestones].sort()).toEqual(["first-lesson", "no-hints"]);
@@ -126,7 +148,11 @@ describe("milestones from practice", () => {
     await advanceLesson(anna, L1, 1, { db });
     await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db });
     await advanceLesson(anna, L1, 2, { db });
-    await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db });
+    await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, runner },
+    );
     expect((await getMilestones(anna, { db })).find((v) => v.id === "first-run")?.isNew).toBe(true);
     await markMilestonesSeen(anna, ["first-run"], { db });
     expect((await getMilestones(anna, { db })).find((v) => v.id === "first-run")?.isNew).toBe(false);
@@ -160,7 +186,11 @@ describe("milestones from practice", () => {
     await advanceLesson(anna, L1, 1, { db, now });
     await answerClosedItem(anna, { lessonId: L1, itemId: "out-p1-01", choice: 1 }, { db, now });
     await advanceLesson(anna, L1, 2, { db, now });
-    await checkPracticeCode(anna, { lessonId: L1, itemId: "ex-p1-01", code: "x", browser: pass }, { db, now });
+    await checkPracticeCode(
+      anna,
+      { lessonId: L1, itemId: "ex-p1-01", code: solutionOf("ex-p1-01"), browser: pass },
+      { db, now, runner },
+    );
     const board = await getMilestoneBoard(anna, { db, now: new Date("2026-12-18T10:00:00Z") });
     expect(board.totalSessions).toBe(1);
     expect(board.weeks.at(-1)).toMatchObject({ start: "2026-12-14", practisedDays: 1, state: "current" });

@@ -23,9 +23,10 @@ const USER_OWNED = [
 
 /**
  * No row-level security: Better Auth's tables, its rate limiter and the sign-up invites (read outside any user context),
- * the admin record and the AI spend ledger (no user id, no content; append-only for the application role), and the
- * curriculum (no user id; read-only for the application role, which has no privilege on content_keys: content.test.ts;
- * its row-level security, not forced, binds only content_author: author.test.ts) and the author API keys.
+ * the admin record, the AI spend ledger and the monthly sandbox count (no user id, no content; the ledger is
+ * append-only for the application role), and the curriculum (no user id; read-only for the application role, which
+ * has no privilege on content_keys: content.test.ts; its row-level security, not forced, binds only content_author:
+ * author.test.ts) and the author API keys.
  */
 const UNOWNED = [
   "account",
@@ -39,6 +40,7 @@ const UNOWNED = [
   "content_releases",
   "passkey",
   "rate_limit",
+  "sandbox_usage",
   "session",
   "signup_invite",
   "user",

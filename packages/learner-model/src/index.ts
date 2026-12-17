@@ -20,7 +20,7 @@ export interface Attempt {
   readonly verified: boolean;
 }
 
-/** The attempts that may count towards the exam: only those the server graded (PRD Decisions 6, choice B of #50). */
+/** The attempts that may count towards the exam: only those the server graded (PRD Decisions 6, revised in #6). */
 export function examAttempts<T extends Attempt>(attempts: readonly T[]): T[] {
   return attempts.filter((attempt) => attempt.verified);
 }

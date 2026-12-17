@@ -27,6 +27,7 @@ export * from "./practice.ts";
 export * from "./review.ts";
 export * from "./sandbox.ts";
 export * from "./sandbox-check.ts";
+export * from "./sandbox-usage.ts";
 export * from "./session.ts";
 export * from "./tutor.ts";
 export * from "./usage-limits.ts";

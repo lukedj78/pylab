@@ -34,12 +34,15 @@ test("X4: offline, the check runs in the browser and is saved when the network i
   await typeCode(page, "en", SOLUTION);
   await page.getByTestId("check").click();
   await expect(page.getByTestId("check-queued")).toContainText("1 of 1 tests");
-  // Moving on needs the server: not while offline.
-  await expect(page.getByTestId("next-step")).toBeDisabled();
+  // Moving on needs the server's confirmation: not while offline.
+  await expect(page.getByTestId("next-step")).toHaveCount(0);
 
   await context.setOffline(false);
   await expect(page.getByText(say("en", "Lesson.offlineTitle"))).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("pylab:pending-checks"))).toBeNull();
+  // The server's answer replaces the offline preview on screen: only now is the exercise solved and Next opens.
+  await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "passed");
+  await expect(page.getByTestId("next-step")).toBeEnabled();
   // Saved on the server: after a reload the exercise is solved and the learner can move on.
   await page.reload();
   await expect(page.getByTestId("next-step")).toBeEnabled({ timeout: 45_000 });

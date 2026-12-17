@@ -9,6 +9,7 @@ import {
   type TrustedRunner,
   vercelSandboxClient,
 } from "@pylab/sandbox/server";
+import { countingClient, recordSandboxCreation } from "./sandbox-usage.ts";
 
 const g = globalThis as unknown as {
   __pylabServerRunner?: SandboxRunner;
@@ -18,7 +19,8 @@ const g = globalThis as unknown as {
 
 /**
  * The server sandbox (PRD §Sandbox): Vercel Sandbox in Frankfurt with no network, or a local python3 in development
- * and tests (SANDBOX_PROVIDER=local, refused in production). Built on first use from the environment.
+ * and tests (SANDBOX_PROVIDER=local, refused in production). Built on first use from the environment. Every sandbox it
+ * creates is counted in the month's total (sandbox-usage.ts), which the admin page checks against the plan's allowance.
  */
 export function serverRunner(): SandboxRunner {
   if (!g.__pylabServerRunner) {
@@ -34,14 +36,20 @@ export function serverRunner(): SandboxRunner {
 
 type SandboxEnv = ReturnType<typeof readSandboxEnv>;
 
+/**
+ * The sandbox client, counting every sandbox it creates (practice confirmations, placement, exams, draft checks) in
+ * the monthly count against the hosting plan's allowance (#6).
+ */
 function sandboxClient(env: SandboxEnv) {
-  return env.SANDBOX_PROVIDER === "local"
-    ? localProcessClient({ allowInProduction: localSandboxInProduction(env) })
-    : vercelSandboxClient(
-        env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
-          ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
-          : undefined,
-      );
+  const client =
+    env.SANDBOX_PROVIDER === "local"
+      ? localProcessClient({ allowInProduction: localSandboxInProduction(env) })
+      : vercelSandboxClient(
+          env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID && env.VERCEL_TOKEN
+            ? { teamId: env.VERCEL_TEAM_ID, projectId: env.VERCEL_PROJECT_ID, token: env.VERCEL_TOKEN }
+            : undefined,
+        );
+  return countingClient(client, () => recordSandboxCreation());
 }
 
 const sandboxLimits = (env: SandboxEnv) => ({

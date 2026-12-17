@@ -685,6 +685,14 @@
     "dayLabel": "{day}: {cost}",
     "unpriced": "{count, plural, one {# call} other {# calls}} to a model with no known price are not in the totals.",
     "note": "Estimates at list prices, in US dollars, from the call ledger: not the invoice. Days and months are UTC.",
+    "sandbox": {
+      "title": "Server sandboxes this month",
+      "used": "{used} of {limit} · {share}",
+      "body": "Every right answer in practice is confirmed in the server sandbox, as are the placement test and the exams. The plan allows {limit} a month; the count starts again on the first, in UTC.",
+      "warnTitle": "Sandboxes are above 80% of the month's allowance",
+      "overTitle": "The month's sandbox allowance is used up",
+      "alertBody": "{used} of {limit} server sandboxes created this month ({share}). Past the allowance, new checks will fail until the plan or the month changes."
+    },
     "threshold": {
       "eyebrow": "AI cost target",
       "label": "Target per active user, in dollars per month",
@@ -1059,7 +1067,8 @@
     "hideRaw": "Hide the traceback",
     "hiddenFrames": "{count, plural, one {# line of Python's own code hidden} other {# lines of Python's own code hidden}}",
     "askTutorExplain": "Ask the tutor to explain it",
-    "checkQueued": "Checked here: {passed} of {total} tests. Saved when you are back online",
+    "checkQueued": "Checked here: {passed} of {total} tests. The server confirms it when you are back online",
+    "verifying": "Checked here: {passed} of {total} tests. Verifying on the server…",
     "waitingNetwork": "Waiting for the network to check",
     "waitingNetworkUnsaved": "Waiting for the network: your code is kept here",
     "testsAllPassed": "All {total} tests passed",
